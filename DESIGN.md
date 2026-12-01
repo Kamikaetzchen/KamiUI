@@ -196,13 +196,14 @@ In-game tests confirm that CDM active state tracks casts and manual
 removals during combat when its viewer has a visible parent. A hidden
 parent stops these updates. Cooldowns keeps both native buff viewers
 parented normally and suppresses their alpha and mouse input instead;
-Essential and Utility retain the hidden parent. On Warriors with Auras
-loaded, Cooldowns enables the CDM CVar and attempts to add Battle Shout
-(cooldown ID 199688, verified against rank metadata) through Blizzard's
-settings data provider outside combat. Preserve existing tracked buff/bar
-assignments and other layout entries. Report failures and retain manual
-configuration and the timer fallback. Automatic configuration and alpha
-suppression are pending in-game verification.
+Essential and Utility retain the hidden parent. Automatic CDM enablement
+and Battle Shout category assignment have been removed to isolate taint
+observed in Blizzard's aura and totem update paths after automatic setup.
+Enable CDM manually and add Battle Shout under Tracked Buffs or Tracked
+Bars in /cdm. Existing saved layouts are not changed. Alpha suppression,
+recursive mouse disabling, tooltip suppression and layout hooks remain
+unchanged for this test; their combat compatibility is not yet verified.
+Keep the timer fallback.
 Use /kami auras cdm to dump viewer existence, visibility, alpha, pool
 entries, spell IDs and active state. No secret values are formatted.
 Do not infer absence from secret data. No changes to
