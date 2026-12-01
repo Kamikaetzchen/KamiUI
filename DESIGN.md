@@ -202,16 +202,18 @@ taint, but errors persisted until recursive mouse disabling, tooltip
 suppression and layout hooks were also removed. The owner confirmed
 alpha-only suppression works in combat, including manual aura removal,
 with no observed Lua errors and working minimap pings.
-For the next isolation test, restore only automatic CDM configuration
-for Warriors with Auras loaded, outside combat. Enable the CVar if off;
-add Battle Shout (cooldown ID 199688, validated against rank metadata)
-through Blizzard's settings provider if not already tracked. Preserve
-existing tracked buff/bar assignments and other layout entries. Save
-only a changed category. Report actual configuration changes once,
-not unchanged successful checks; deduplicate setup failures and allow
-manual configuration. No changes to the alpha-only suppression, hidden
-parents, apply scheduling, reminder or timer fallback. Automatic
-configuration with alpha-only suppression is pending in-game testing.
+Restoring automatic CVar enablement and category assignment with
+alpha-only suppression reproduced Blizzard aura-update taint even
+outside combat. Remove all automatic CDM configuration and settings
+provider access. Auras checks CDM enablement and existing tracked buff
+frames read-only once per UI session after login (or after learning
+Battle Shout). If disabled, ask the owner to enable CDM and verify the
+Battle Shout assignment in /cdm; if enabled but no frame is found, ask
+the owner to track Battle Shout. Distinguish an unavailable check from a
+missing tracked frame. Stay silent when correctly configured. No
+settings writes, layout changes, or extra combat reads for the check.
+Keep alpha-only suppression, hidden parents and timer fallback.
+Login advice is pending in-game testing.
 Use /kami auras cdm to dump viewer existence, visibility, alpha, pool
 entries, spell IDs and active state. No secret values are formatted.
 Do not infer absence from secret data. No changes to

@@ -486,7 +486,77 @@ local function RefreshPlayer()
     RefreshAura("player refresh")
 end
 
-UI:RegisterEvent("PLAYER_ENTERING_WORLD", RefreshPlayer)
+-- Only advise on configuration. Do not call Blizzard's settings
+-- provider, change CVars, or invoke its layout/refresh methods.
+local function CheckTrackedShout()
+    if not C_CooldownViewer
+        or not C_CooldownViewer.GetCooldownViewerCooldownInfo then
+        return nil
+    end
+    local complete = true
+    for _, name in ipairs(VIEWERS) do
+        local viewer = _G[name]
+        local pool = viewer and viewer.itemFramePool
+        if not pool or not pool.EnumerateActive then
+            complete = false
+        else
+            for item in pool:EnumerateActive() do
+                if IsShoutFrame(item) then return true end
+                if not UI:CanAccessValue(item.cooldownID) then
+                    complete = false
+                end
+            end
+        end
+    end
+    if complete then return false end
+    return nil
+end
+
+local function CheckCDMSetup()
+    local enabled = C_CVar
+        and UI:SafeCall(C_CVar.GetCVarBool, "cooldownViewerEnabled")
+    if Readable(enabled, "boolean") and not enabled then
+        UI:Print("Battle Shout reminder: enable Cooldown Manager"
+            .. " and make sure Battle Shout is under Tracked Buffs"
+            .. " or Tracked Bars in /cdm for live combat detection.")
+        return
+    end
+    if not Readable(enabled, "boolean") then
+        UI:Print("Battle Shout reminder: could not check CDM settings."
+            .. " Verify that CDM is enabled and Battle Shout is tracked"
+            .. " in /cdm for live combat detection.")
+        return
+    end
+
+    local ok, tracked = pcall(CheckTrackedShout)
+    if ok and tracked == true then return end
+    if ok and tracked == false then
+        UI:Print("Battle Shout reminder: no tracked Battle Shout frame"
+            .. " found. Add Battle Shout under Tracked Buffs or"
+            .. " Tracked Bars in /cdm for live combat detection.")
+    else
+        UI:Print("Battle Shout reminder: could not verify tracked buffs."
+            .. " Check Battle Shout in /cdm for live combat detection.")
+    end
+end
+
+-- Once per UI session, after login initialization. Low-level Warriors
+-- receive the check when they first learn Battle Shout instead.
+local worldEntered = false
+local setupCheckQueued = false
+local function QueueSetupCheck()
+    if not worldEntered or not known or setupCheckQueued then return end
+    setupCheckQueued = true
+    C_Timer.After(3, function()
+        UI:RunOutOfCombat("auras:cdm-setup-check", CheckCDMSetup)
+    end)
+end
+
+UI:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+    RefreshPlayer()
+    worldEntered = true
+    QueueSetupCheck()
+end)
 UI:RegisterEvent("ADDON_LOADED", function(_, addon)
     if addon == "Blizzard_CooldownViewer" then
         if inCombat then QueueCDMRead() end
@@ -501,7 +571,10 @@ end)
 UIParent:HookScript("OnSizeChanged", function()
     if frame then PositionReminder(frame) end
 end)
-UI:RegisterEvent("SPELLS_CHANGED", RefreshPlayer)
+UI:RegisterEvent("SPELLS_CHANGED", function()
+    RefreshPlayer()
+    QueueSetupCheck()
+end)
 UI:RegisterEvent("PLAYER_REGEN_DISABLED", function()
     inCombat = true
     lastDebug = nil
