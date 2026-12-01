@@ -177,52 +177,36 @@ radial menu until a separate design round.
 
 ### Battle Shout reminder
 
-Auras includes a Warrior-only, mouse-transparent reminder anchored
-at 75% of screen width and 75% of screen height from bottom left.
-Use a 64-unit metallic
-icon with a gold rim and pulsing additive glow. It is not a secure
-action button and has no click or cast behavior. Show only in combat
-when a learned Battle Shout is known or estimated to be missing;
-recognize all seven ranks, regardless of caster when readable.
-Use aura events and a single scheduled expiry. When Forever restricts
-aura reads, retain the last readable expiry and estimate successful
-own casts using the last observed own duration (180 seconds initially).
-When direct reads are unknown, consult existing CDM tracked buff
-icon/bar frames before falling back to the timer. Trust a negative
-CDM reading only after observing that tracked cooldown active in the
-same combat; different ranks and missing frames remain limitations.
-Coalesce a delayed read after aura events to allow CDM to refresh.
-In-game tests confirm that CDM active state tracks casts and manual
-removals during combat when its viewer has a visible parent. A hidden
-parent stops these updates. Cooldowns keeps both native buff viewers
-parented normally and suppresses only their alpha instead;
-Essential and Utility retain the hidden parent. Automatic CDM enablement
-and Battle Shout category assignment were initially removed to isolate
-taint, but errors persisted until recursive mouse disabling, tooltip
-suppression and layout hooks were also removed. The owner confirmed
-alpha-only suppression works in combat, including manual aura removal,
-with no observed Lua errors and working minimap pings.
-Restoring automatic CVar enablement and category assignment with
-alpha-only suppression reproduced Blizzard aura-update taint even
-outside combat. Remove all automatic CDM configuration and settings
-provider access. Auras checks CDM enablement and existing tracked buff
-frames read-only once per UI session after login (or after learning
-Battle Shout). If disabled, ask the owner to enable CDM and verify the
-Battle Shout assignment in /cdm; if enabled but no frame is found, ask
-the owner to track Battle Shout. Distinguish an unavailable check from a
-missing tracked frame. Stay silent when correctly configured. No
-settings writes, layout changes, or extra combat reads for the check.
-Keep alpha-only suppression, hidden parents and timer fallback.
-Login advice is pending in-game testing.
-Use /kami auras cdm to dump viewer existence, visibility, alpha, pool
-entries, spell IDs and active state. No secret values are formatted.
-Do not infer absence from secret data. No changes to
-existing aura bars or protected aura containers. Position, size and combat
-behavior pending in-game feedback.
-Temporary combat diagnostics default on: report direct presence or
-confirmed absence, restricted/unknown reads, CDM state, cached expiry
-or own-cast estimates and display decisions. Deduplicate unchanged states; toggle
-for the current session with /kami auras debug. Do not log secret data.
+Cooldowns owns the Warrior-only Battle Shout reminder. Auras remains
+responsible for player/target aura displays. The reminder is a 64-unit,
+mouse-transparent metallic icon with a gold rim and pulsing glow,
+anchored at 75% of screen width and height from bottom left. It has no
+secure action, click or cast behavior.
+
+Read only the native CDM buff icon/bar viewers' public cooldown metadata
+and readable isActive state. Battle Shout's observed cooldown entry
+links all seven ranks. Show only in combat with the spell learned and
+a reliably matched inactive frame; active or unknown states hide it.
+Trust a readable inactive state without requiring an earlier positive
+observation. This initial-missing case and buffs from other Warriors
+still need in-game verification after the refactor.
+UNIT_AURA is only an update signal; coalesce a delayed CDM read to
+allow Blizzard's refresh to complete. No direct aura queries, secret
+aura payloads, cast detection, cached expiry, duration estimates,
+periodic polling or debug commands remain.
+
+In-game tests confirmed alpha-only suppression keeps CDM working,
+including buff removal during combat, without observed Lua errors.
+Hidden parents prevent buff viewer updates. Preserve native buff
+viewer parents and SetAlpha(0); Essential and Utility retain the
+hidden parent. Do not call internal layout/tooltip methods or
+automatically configure CDM: previous tests reproduced taint.
+Keep a read-only configuration hint once per UI session after login
+or learning Battle Shout. If disabled, advise enabling CDM and
+tracking Battle Shout under Tracked Buffs or Tracked Bars in /cdm;
+if tracking cannot be verified, advise checking its assignment.
+Stay silent when correctly configured. No settings writes.
+The CDM is required for the reminder; there is no timer fallback.
 
 ### Class tint experiment
 

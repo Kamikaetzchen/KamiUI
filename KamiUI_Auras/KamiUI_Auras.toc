@@ -2,9 +2,8 @@
 ## Title: KamiUI - Auras
 ## Notes: Buff and debuff module for KamiUI
 ## Author: Kami Katze
-## Version: 0.2.4
+## Version: 0.2.5
 ## IconTexture: Interface\Icons\Spell_Holy_WordFortitude
 ## RequiredDeps: KamiUI
 
 Auras.lua
-BuffReminder.lua

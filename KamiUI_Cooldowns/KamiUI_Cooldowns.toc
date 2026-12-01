@@ -2,9 +2,10 @@
 ## Title: KamiUI - Cooldowns
 ## Notes: Cooldown viewer integration for KamiUI
 ## Author: Kami Katze
-## Version: 0.2.4
+## Version: 0.3.0
 ## IconTexture: Interface\Icons\INV_Misc_PocketWatch_01
 ## RequiredDeps: KamiUI
 ## OptionalDeps: Blizzard_CooldownViewer
 
 Cooldowns.lua
+BuffReminder.lua

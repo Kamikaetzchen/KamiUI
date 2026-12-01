@@ -15,10 +15,10 @@ KamiUI is split into a small core and independent feature addons.
 | KamiUI_DamageMeter | Blizzard damage meter styling and layout |
 | KamiUI_SwingTimer | Native Forever swing timer styling and layout |
 | KamiUI_XPBar | Custom experience bar and max-level visibility |
-| KamiUI_Cooldowns | Blizzard cooldown viewer integration and tracked cooldown displays |
+| KamiUI_Cooldowns | Blizzard cooldown viewer integration; Warrior Battle Shout reminder |
 | KamiUI_Bags | Unified inventory and bank, Bagnon-style |
 | KamiUI_Characters | Account-wide alt data, Altoholic-style |
-| KamiUI_Auras | Player/target buffs and debuffs; Warrior Battle Shout reminder |
+| KamiUI_Auras | Player/target buffs and debuffs |
 | KamiUI_Nameplates | Friendly and hostile nameplates |
 | KamiUI_RareAlert | Database-free rare NPC detection (nameplates, target, mouseover), sound and screen alert |
 | KamiUI_Tooltips | Unit, item, spell and hyperlink tooltips |

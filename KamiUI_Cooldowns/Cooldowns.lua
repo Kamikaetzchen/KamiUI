@@ -53,8 +53,7 @@ function Module:Initialize()
         end
     end)
     UI:RegisterEvent("ADDON_LOADED", function(_, addonName)
-        if addonName == "Blizzard_CooldownViewer"
-            or addonName == "KamiUI_Auras" then
+        if addonName == "Blizzard_CooldownViewer" then
             C_Timer.After(0, SetupAfterLayout)
         end
     end)
