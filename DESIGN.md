@@ -175,6 +175,22 @@ apply new native skin layout outside combat. The owner deferred the
 Minimap, action bars, unit frames, XP bar, timers, auras, nameplates and
 radial menu until a separate design round.
 
+### Battle Shout reminder
+
+Auras includes a Warrior-only, mouse-transparent reminder anchored
+300 UI units to the right of screen center. Use a 64-unit metallic
+icon with a gold rim and pulsing additive glow. It is not a secure
+action button and has no click or cast behavior. Show only in combat
+when a learned Battle Shout is known or estimated to be missing;
+recognize all seven ranks, regardless of caster when readable.
+Use aura events and a single scheduled expiry. When Forever restricts
+aura reads, retain the last readable expiry and estimate successful
+own casts using the last observed own duration (180 seconds initially).
+Do not infer absence from secret data; externally refreshed or removed
+buffs may remain unknown until readable again. No changes to existing
+aura bars or protected aura containers. Position, size and combat
+behavior pending in-game feedback.
+
 ### Class tint experiment
 
 Try the logged-in player's class tint on the newly converted compact
