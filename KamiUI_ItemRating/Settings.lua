@@ -178,6 +178,30 @@ local function ClearInputFocus(frame)
     end
 end
 
+-- Clicking the checkbox changes tooltip visibility, not editor selection.
+-- Popup rows are reused; always resolve the currently assigned entry.
+local function StyleProfileRow(button, entry)
+    if not button.visibilityCheck then
+        local check = CreateFrame("CheckButton", nil, button,
+            "UICheckButtonTemplate")
+        check:SetSize(22, 22)
+        check:SetPoint("LEFT", button, "LEFT", 2, 0)
+        check:SetFrameLevel(button:GetFrameLevel() + 1)
+        check:RegisterForClicks("LeftButtonUp")
+        check:SetScript("OnClick", function(self)
+            local current = button.dropdownEntry
+            if current then
+                Module:SetProfileVisible(current.classFile, current.spec,
+                    self:GetChecked() == true)
+            end
+        end)
+        button.visibilityCheck = check
+    end
+    button.visibilityCheck:SetChecked(
+        Module:IsProfileVisible(entry.classFile, entry.spec)
+    )
+end
+
 local function CreateSettingsWindow()
     local profile = Profile()
     if not profile then return nil end
@@ -188,8 +212,11 @@ local function CreateSettingsWindow()
         maxSources = math.max(maxSources, #entry.references)
     end
     local rowWidth = ROW_BASE_WIDTH + SOURCE_WIDTH * maxSources
-    local frame = Components:CreateWindow(
+    local tint = Palette:GetPlayerClassTint()
+    local frame, header = Components:CreateWindow(
         "KamiUIItemRatingSettings", {
+            metallic = true,
+            borderColor = tint,
             width = rowWidth + 44,
             height = 510,
             strata = "DIALOG",
@@ -202,24 +229,36 @@ local function CreateSettingsWindow()
     frame.sourceHeadings = {}
     frame.sourceCells = {}
 
-    Components:CreateWindowCloseButton(frame, {
-        point = "TOPRIGHT",
-        x = -6, y = -6,
+    Components:CreateHeaderCloseButton(header, {
+        metallic = true,
+        frameColor = tint,
         onClick = function() frame:Hide() end,
     })
     Components:RegisterEscapeClose(frame)
 
+    local profileButton = CreateFrame("Button", nil, frame)
+    profileButton:SetSize(math.min(300, rowWidth - 18), 22)
+    Components:StyleButton(profileButton, {
+        metallic = true, frameColor = tint, text = "Profile",
+    })
     local dropdown = Components:CreateDropdown(frame, {
-        buttonWidth = math.min(300, rowWidth - 18),
-        buttonHeight = 22,
+        button = profileButton,
+        metallicMenu = true,
+        menuFrameColor = tint,
         menuParent = UIParent,
         menuFrameStrata = "DIALOG",
+        menuFrameLevel = frame:GetFrameLevel() + 20,
+        rowHeight = 24,
+        textInset = 28,
+        selectedBackgroundAlpha = 0.6,
         minWidth = math.min(300, rowWidth - 18),
+        styleRow = StyleProfileRow,
         getEntries = function()
             return Module:GetClassProfiles()
         end,
-        getText = function(entry)
-            return ClassLabel() .. " - " .. entry.label
+        getText = function(entry, _, selected)
+            return (selected and "> " or "")
+                .. ClassLabel() .. " - " .. entry.label
         end,
         getButtonText = function()
             local current = Profile()
@@ -241,10 +280,17 @@ local function CreateSettingsWindow()
     )
     frame.profileDropdown = dropdown
 
+    local visibilityHint = frame:CreateFontString(
+        nil, "OVERLAY", "GameFontNormalSmall"
+    )
+    visibilityHint:SetPoint("TOPLEFT", frame, "TOPLEFT", 17, -68)
+    Styles:ApplyText(visibilityHint, "muted", Palette.muted)
+    visibilityHint:SetText("Checkboxes: show ratings in item tooltips.")
+
     local assumptions = frame:CreateFontString(
         nil, "OVERLAY", "GameFontNormalSmall"
     )
-    assumptions:SetPoint("TOPLEFT", frame, "TOPLEFT", 17, -70)
+    assumptions:SetPoint("TOPLEFT", frame, "TOPLEFT", 17, -82)
     Styles:ApplyText(assumptions, "muted", Palette.muted)
     frame.assumptions = assumptions
 
@@ -267,7 +313,9 @@ local function CreateSettingsWindow()
         local copy = CreateFrame("Button", nil, frame)
         copy:SetSize(76, 20)
         copy:SetPoint("TOPLEFT", frame, "TOPLEFT", x + 7, -114)
-        Components:StyleButton(copy, { text = "Use" })
+        Components:StyleButton(copy, {
+            metallic = true, frameColor = tint, text = "Use",
+        })
         copy:SetScript("OnClick", function()
             local selected = Profile()
             local reference = selected and selected.references[index]
@@ -337,7 +385,9 @@ local function CreateSettingsWindow()
         input:SetMaxLetters(12)
         input.statKey = key
         input.statLabel = label
-        Components:StyleInput(input)
+        Components:StyleInput(input, {
+            metallic = true, frameColor = tint,
+        })
         if input.SetTextInsets then
             input:SetTextInsets(6, 3, 0, 0)
         end
@@ -380,7 +430,9 @@ local function CreateSettingsWindow()
     local reset = CreateFrame("Button", nil, frame)
     reset:SetSize(115, 23)
     reset:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 17, 14)
-    Components:StyleButton(reset, { text = "Reset Defaults" })
+    Components:StyleButton(reset, {
+        metallic = true, frameColor = tint, text = "Reset Defaults",
+    })
     reset:SetScript("OnClick", function()
         ClearInputFocus(frame)
         local current = Profile()
@@ -393,7 +445,9 @@ local function CreateSettingsWindow()
     local close = CreateFrame("Button", nil, frame)
     close:SetSize(79, 23)
     close:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -17, 14)
-    Components:StyleButton(close, { text = "Close" })
+    Components:StyleButton(close, {
+        metallic = true, frameColor = tint, text = "Close",
+    })
     close:SetScript("OnClick", function() frame:Hide() end)
 
     frame:HookScript("OnShow", RefreshInputs)
@@ -415,8 +469,11 @@ function Module:RefreshSettings()
 end
 
 local function CreateUnsupportedClassWindow()
+    local tint = Palette:GetPlayerClassTint()
     local frame, header = Components:CreateWindow(
         "KamiUIItemRatingUnsupportedClass", {
+            metallic = true,
+            borderColor = tint,
             width = 290,
             height = 110,
             strata = "DIALOG",
@@ -436,9 +493,13 @@ local function CreateUnsupportedClassWindow()
     local close = CreateFrame("Button", nil, frame)
     close:SetSize(72, 20)
     close:SetPoint("BOTTOM", frame, "BOTTOM", 0, 10)
-    Components:StyleButton(close, { metallic = true, text = "Close" })
+    Components:StyleButton(close, {
+        metallic = true, frameColor = tint, text = "Close",
+    })
     close:SetScript("OnClick", function() frame:Hide() end)
-    Components:CreateWindowCloseButton(header, {
+    Components:CreateHeaderCloseButton(header, {
+        metallic = true,
+        frameColor = tint,
         onClick = function() frame:Hide() end,
     })
     Components:RegisterEscapeClose(frame)

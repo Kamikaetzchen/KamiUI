@@ -10,8 +10,9 @@ WoW Forever equipment comparisons with fixed, editable stat weights.
 4. **Restoration (3 min)** — DoubleZug's Mobalytics three-minute
    fully raid-buffed healing simulation.
 
-On a Druid, an equipment tooltip shows **all four Item Rating lines**
-in that order, even if a different profile is selected in the editor.
+On a Druid, an equipment tooltip shows all four Item Rating lines
+by default, in that order. Individual lines can be hidden without
+changing the selected editor profile.
 Each line shows its own score and the difference from the equipped slot;
 rings and trinkets include both alternative slots. A two-handed weapon
 comparison includes the worn offhand.
@@ -25,7 +26,13 @@ No new class weights are implied by the dialog.
 
 * The dropdown selects the profile whose values you are editing. The
   choice is stored account-wide in `KamiUIDB.itemRating.editorSpec.DRUID`.
-  The dropdown does **not** restrict which ratings appear in tooltips.
+  Click a profile name to edit its weights; click the checkbox next to
+  it to show or hide its tooltip line without closing the dropdown.
+  All available profiles are visible by default. Hidden profiles remain
+  editable, and every rating can be hidden. Visibility is saved per
+  class and profile in `KamiUIDB.itemRating.hiddenProfiles`, separately
+  from weight overrides and editor selection. Level restrictions still
+  apply; Reset Defaults changes weights only.
 * **Current** contains the actual editable weights. Each profile stores
   independent overrides under
   `KamiUIDB.itemRating.profiles.DRUID.<profileID>`.
@@ -126,7 +133,7 @@ automatically assigned a Healing weight.
 
 Leveling (Enhancement, level 20 solo, 5 Nov 2026) is listed first below
 level 60 and hidden at level 60 in both tooltips and the editor. The
-other three profiles remain visible at all levels. The selected editor
+other three profiles remain available at all levels. The selected editor
 profile falls back to the first available one without deleting overrides.
 Leveling uses a fixed AP-normalized reference, not dynamic level scaling.
 Its local weapon DPS estimate (14 AP per DPS) is not a SixtySim weight.

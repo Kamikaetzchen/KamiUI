@@ -256,6 +256,46 @@ function Module:GetClassProfiles(classFile)
     return profiles
 end
 
+-- Visibility is independent of the selected editor and saved weights.
+-- Existing and newly registered profiles are visible unless hidden.
+function Module:IsProfileVisible(classFile, spec)
+    local db = Database()
+    local hidden = db.hiddenProfiles and db.hiddenProfiles[classFile]
+    return not (hidden and hidden[spec] == true)
+end
+
+function Module:SetProfileVisible(classFile, spec, visible)
+    if not self.profiles[classFile]
+        or not self.profiles[classFile][spec] then
+        return false
+    end
+
+    local db = Database()
+    db.hiddenProfiles = db.hiddenProfiles or {}
+    local hidden = db.hiddenProfiles[classFile]
+    if visible then
+        if hidden then
+            hidden[spec] = nil
+            if not next(hidden) then db.hiddenProfiles[classFile] = nil end
+        end
+    else
+        hidden = hidden or {}
+        db.hiddenProfiles[classFile] = hidden
+        hidden[spec] = true
+    end
+    return true
+end
+
+function Module:GetVisibleProfiles(classFile)
+    local visible = {}
+    for _, profile in ipairs(self:GetClassProfiles(classFile)) do
+        if self:IsProfileVisible(profile.classFile, profile.spec) then
+            visible[#visible + 1] = profile
+        end
+    end
+    return visible
+end
+
 function Module:GetSelectedProfile()
     local _, classFile = UnitClass("player")
     if not UI:CanAccessValue(classFile) then return nil end
@@ -281,8 +321,8 @@ function Module:SetSelectedProfile(classFile, spec)
     return true
 end
 
--- Kept for compatibility with other callers. Tooltip uses every
--- profile for the current class, independently of the editor selection.
+-- Kept for compatibility with other callers. Tooltip visibility is
+-- independent of the editor selection.
 function Module:GetActiveProfile()
     return self:GetSelectedProfile()
 end

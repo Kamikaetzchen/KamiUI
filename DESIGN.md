@@ -103,6 +103,17 @@ interactions, cached snapshots, search dimming, XP bars and
 checkboxes. Search inputs, popup surfaces and native bank purchases are
 outside this first rollout.
 
+### Item Rating editor
+
+Use the shared metallic window, header close button, dropdown button
+and popup, input rims and action buttons. Tint the frames with the
+logged-in player's class color, like Characters. Keep the existing
+scrollbar and native checkbox artwork. Each dropdown row has a separate
+checkbox for tooltip visibility; clicking the profile label selects
+the editor independently. Hidden profiles remain editable and the
+checkbox keeps the dropdown open. Preserve the existing weight table,
+source columns and saved overrides. Appearance pending in-game feedback.
+
 ### Professions rollout
 
 Use a neutral metallic window and recipe-list panel. Preserve the gold

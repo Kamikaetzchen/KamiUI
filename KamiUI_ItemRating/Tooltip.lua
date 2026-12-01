@@ -84,15 +84,14 @@ function Module:AppendRating(tooltip, data)
         return
     end
 
-    local profiles = self:GetClassProfiles()
+    local profiles = self:GetVisibleProfiles()
     if #profiles == 0 then return end
 
     local link = GetLink(tooltip, data)
     if not link then return end
     local itemCache = {}
 
-    -- Show every spec of the player's class, regardless of which
-    -- profile is being edited. The editor dropdown affects only edits.
+    -- Score only enabled profiles, regardless of which one is edited.
     for _, profile in ipairs(profiles) do
         local result = self:RateItem(link, profile, itemCache)
         if result then
