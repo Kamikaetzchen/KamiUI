@@ -197,17 +197,21 @@ removals during combat when its viewer has a visible parent. A hidden
 parent stops these updates. Cooldowns keeps both native buff viewers
 parented normally and suppresses only their alpha instead;
 Essential and Utility retain the hidden parent. Automatic CDM enablement
-and Battle Shout category assignment have been removed to isolate taint
-observed in Blizzard's aura and totem update paths after automatic setup.
-Enable CDM manually and add Battle Shout under Tracked Buffs or Tracked
-Bars in /cdm. Existing saved layouts are not changed. Taint persisted
-without automatic configuration, including a blocked managed-frame
-layout operation. For the next isolation test, use only SetAlpha(0)
-on the buff viewers: remove recursive mouse disabling, tooltip
-suppression and layout hooks. Retain the existing hidden-parent
-handling for Essential and Utility and out-of-combat apply scheduling.
-Transparent frames may still receive mouse input during this test.
-Combat compatibility remains unverified. Keep the timer fallback.
+and Battle Shout category assignment were initially removed to isolate
+taint, but errors persisted until recursive mouse disabling, tooltip
+suppression and layout hooks were also removed. The owner confirmed
+alpha-only suppression works in combat, including manual aura removal,
+with no observed Lua errors and working minimap pings.
+For the next isolation test, restore only automatic CDM configuration
+for Warriors with Auras loaded, outside combat. Enable the CVar if off;
+add Battle Shout (cooldown ID 199688, validated against rank metadata)
+through Blizzard's settings provider if not already tracked. Preserve
+existing tracked buff/bar assignments and other layout entries. Save
+only a changed category. Report actual configuration changes once,
+not unchanged successful checks; deduplicate setup failures and allow
+manual configuration. No changes to the alpha-only suppression, hidden
+parents, apply scheduling, reminder or timer fallback. Automatic
+configuration with alpha-only suppression is pending in-game testing.
 Use /kami auras cdm to dump viewer existence, visibility, alpha, pool
 entries, spell IDs and active state. No secret values are formatted.
 Do not infer absence from secret data. No changes to
