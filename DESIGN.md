@@ -190,6 +190,10 @@ Do not infer absence from secret data; externally refreshed or removed
 buffs may remain unknown until readable again. No changes to existing
 aura bars or protected aura containers. Position, size and combat
 behavior pending in-game feedback.
+Temporary combat diagnostics default on: report direct presence or
+confirmed absence, restricted/unknown reads, cached expiry or own-cast
+estimates and display decisions. Deduplicate unchanged states; toggle
+for the current session with /kami auras debug. Do not log secret data.
 
 ### Class tint experiment
 
