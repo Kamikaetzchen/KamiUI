@@ -195,15 +195,19 @@ Coalesce a delayed read after aura events to allow CDM to refresh.
 In-game tests confirm that CDM active state tracks casts and manual
 removals during combat when its viewer has a visible parent. A hidden
 parent stops these updates. Cooldowns keeps both native buff viewers
-parented normally and suppresses their alpha and mouse input instead;
+parented normally and suppresses only their alpha instead;
 Essential and Utility retain the hidden parent. Automatic CDM enablement
 and Battle Shout category assignment have been removed to isolate taint
 observed in Blizzard's aura and totem update paths after automatic setup.
 Enable CDM manually and add Battle Shout under Tracked Buffs or Tracked
-Bars in /cdm. Existing saved layouts are not changed. Alpha suppression,
-recursive mouse disabling, tooltip suppression and layout hooks remain
-unchanged for this test; their combat compatibility is not yet verified.
-Keep the timer fallback.
+Bars in /cdm. Existing saved layouts are not changed. Taint persisted
+without automatic configuration, including a blocked managed-frame
+layout operation. For the next isolation test, use only SetAlpha(0)
+on the buff viewers: remove recursive mouse disabling, tooltip
+suppression and layout hooks. Retain the existing hidden-parent
+handling for Essential and Utility and out-of-combat apply scheduling.
+Transparent frames may still receive mouse input during this test.
+Combat compatibility remains unverified. Keep the timer fallback.
 Use /kami auras cdm to dump viewer existence, visibility, alpha, pool
 entries, spell IDs and active state. No secret values are formatted.
 Do not infer absence from secret data. No changes to

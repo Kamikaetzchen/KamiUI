@@ -9,32 +9,13 @@ local buffViewers = {
     "BuffIconCooldownViewer",
     "BuffBarCooldownViewer",
 }
-local queued = false
-local hooks = setmetatable({}, { __mode = "k" })
 
 local function Readable(value, kind)
     return UI:CanAccessValue(value) and type(value) == kind
 end
 
--- CDM enablement and tracked buffs are configured manually for now.
--- Avoid touching Blizzard's settings provider while isolating taint.
-local function SuppressBuffViewer(viewer)
-    -- Keep native parent and shown state so the backend remains active.
-    UI:SuppressFrame(viewer, { children = true })
-    if viewer.SetTooltipsShown then
-        viewer:SetTooltipsShown(false)
-    end
-end
-
-local function QueueApply()
-    if queued then return end
-    queued = true
-    C_Timer.After(0, function()
-        queued = false
-        Module:Apply()
-    end)
-end
-
+-- CDM enablement and tracked buffs remain manually configured.
+-- Use only the native alpha setter while isolating viewer taint.
 function Module:Apply()
     UI:RunOutOfCombat("cooldowns:apply", function()
         for _, name in ipairs(hiddenViewers) do
@@ -43,17 +24,7 @@ function Module:Apply()
         for _, name in ipairs(buffViewers) do
             local viewer = _G[name]
             if viewer then
-                -- New layout entries can acquire new mouse-enabled children.
-                -- Reapply after Blizzard refreshes the pool, not on every aura.
-                if not hooks[viewer] and hooksecurefunc
-                    and viewer.RefreshLayout then
-                    hooksecurefunc(viewer, "RefreshLayout", QueueApply)
-                    hooks[viewer] = true
-                end
-                local ok = pcall(SuppressBuffViewer, viewer)
-                if not ok then
-                    UI:Print("CDM buff viewer suppression incomplete: " .. name)
-                end
+                viewer:SetAlpha(0)
             end
         end
     end)
