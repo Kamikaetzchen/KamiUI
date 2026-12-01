@@ -178,7 +178,8 @@ radial menu until a separate design round.
 ### Battle Shout reminder
 
 Auras includes a Warrior-only, mouse-transparent reminder anchored
-300 UI units to the right of screen center. Use a 64-unit metallic
+at 75% of screen width and 75% of screen height from bottom left.
+Use a 64-unit metallic
 icon with a gold rim and pulsing additive glow. It is not a secure
 action button and has no click or cast behavior. Show only in combat
 when a learned Battle Shout is known or estimated to be missing;
@@ -186,13 +187,19 @@ recognize all seven ranks, regardless of caster when readable.
 Use aura events and a single scheduled expiry. When Forever restricts
 aura reads, retain the last readable expiry and estimate successful
 own casts using the last observed own duration (180 seconds initially).
-Do not infer absence from secret data; externally refreshed or removed
-buffs may remain unknown until readable again. No changes to existing
-aura bars or protected aura containers. Position, size and combat
+When direct reads are unknown, consult existing CDM tracked buff
+icon/bar frames before falling back to the timer. Trust a negative
+CDM reading only after observing that tracked cooldown active in the
+same combat; different ranks and missing frames remain limitations.
+Coalesce a delayed read after aura events to allow CDM to refresh.
+Suppress tracked buff viewer roots using alpha outside combat, without
+hiding, reparenting, enabling or configuring CDM. Other cooldown viewers
+remain untouched. Do not infer absence from secret data. No changes to
+existing aura bars or protected aura containers. Position, size and combat
 behavior pending in-game feedback.
 Temporary combat diagnostics default on: report direct presence or
-confirmed absence, restricted/unknown reads, cached expiry or own-cast
-estimates and display decisions. Deduplicate unchanged states; toggle
+confirmed absence, restricted/unknown reads, CDM state, cached expiry
+or own-cast estimates and display decisions. Deduplicate unchanged states; toggle
 for the current session with /kami auras debug. Do not log secret data.
 
 ### Class tint experiment

@@ -9,7 +9,7 @@ if not UI:CanAccessValue(classFile) or classFile ~= "WARRIOR" then
 end
 
 local SIZE = 64
-local X, Y = 300, 0
+local X_FRACTION, Y_FRACTION = 0.75, 0.75
 local BASE_DURATION = 180
 local RANKS = { 6673, 5242, 6192, 11549, 11550, 11551, 25289 }
 local rankSet = {}
@@ -22,6 +22,12 @@ local expires
 local ownDuration = BASE_DURATION
 local timer
 local frame
+local RefreshAura
+local cdmActive
+local cdmRead = "not checked"
+local cdmSeen = {}
+local castGraceUntil = 0
+local deferredRead = false
 
 -- Temporary diagnostics: enabled by default for in-game testing.
 local debugEnabled = true
@@ -34,10 +40,13 @@ local function DebugState(eligible, missing, now, trigger)
 
     local state = not eligible and "inactive"
         or missing and "SHOW (missing)"
-        or expires ~= nil and "HIDE (active)"
+        or (cdmActive == true or expires ~= nil) and "HIDE (active)"
         or "HIDE (unknown)"
     local source = expirySource
-    if trigger == "expiry timer" then
+    if cdmActive ~= nil then
+        source = "live CDM"
+    elseif trigger == "expiry timer"
+        and auraRead:sub(1, 7) == "unknown" then
         source = "cached expiry timer (" .. expirySource .. ")"
     elseif auraRead:sub(1, 7) == "unknown" and expires ~= nil then
         source = "cached (" .. expirySource .. ")"
@@ -45,11 +54,11 @@ local function DebugState(eligible, missing, now, trigger)
 
     -- Do not include remaining seconds or the event in the dedup key.
     local message = state .. " | Aura: " .. auraRead
-        .. " | Source: " .. source
+        .. " | CDM: " .. cdmRead .. " | Source: " .. source
     if message == lastDebug then return end
     lastDebug = message
 
-    local remaining = expires and expires > now
+    local remaining = cdmActive == nil and expires and expires > now
         and expires < math.huge
         and string.format(" | %.1fs left", expires - now) or ""
     UI:Print("Battle Shout [combat] " .. message
@@ -65,6 +74,13 @@ local function ReadableTable(value)
         and not (issecrettable and issecrettable(value))
 end
 
+local function PositionReminder(reminder)
+    reminder:ClearAllPoints()
+    reminder:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
+        UIParent:GetWidth() * X_FRACTION,
+        UIParent:GetHeight() * Y_FRACTION)
+end
+
 local function CreateReminder()
     local reminder = Components:CreateItemSlot(UIParent, {
         name = "KamiUIBattleShoutReminder",
@@ -75,7 +91,7 @@ local function CreateReminder()
         rarityGlow = false,
         highlight = false,
     })
-    reminder:SetPoint("CENTER", UIParent, "CENTER", X, Y)
+    PositionReminder(reminder)
     reminder:SetFrameStrata("HIGH")
     reminder:EnableMouse(false)
     local icon = C_Spell and UI:SafeCall(C_Spell.GetSpellTexture, RANKS[1])
@@ -118,7 +134,8 @@ local function UpdateDisplay(trigger)
         and UI:SafeCall(UnitIsDeadOrGhost, "player")
     local eligible = known and inCombat
         and not (Readable(dead, "boolean") and dead)
-    local missing = expires ~= nil and expires <= now
+    local missing = cdmActive == false
+        or (cdmActive == nil and expires ~= nil and expires <= now)
 
     if eligible and missing then
         frame = frame or CreateReminder()
@@ -130,12 +147,11 @@ local function UpdateDisplay(trigger)
     DebugState(eligible, missing, now, trigger or "refresh")
 
     -- One scheduled expiry, not a periodic aura scan or OnUpdate.
-    if eligible and expires and expires > now and expires < math.huge then
+    if eligible and cdmActive == nil and expires and expires > now
+        and expires < math.huge then
         timer = C_Timer.NewTimer(expires - now, function()
             timer = nil
-            -- The timer is not a new aura API observation.
-            auraRead = "unknown (not rechecked at expiry)"
-            UpdateDisplay("expiry timer")
+            RefreshAura("expiry timer")
         end)
     end
 end
@@ -224,20 +240,162 @@ local function ReadBattleShout()
     return nil, "unknown (scan limit)"
 end
 
-local function RefreshAura(trigger)
+-- CDM is a read-only secondary source. A tracked frame may represent
+-- only one rank, so do not equate an absent frame with a missing buff.
+-- Consult only the two buff viewers, never action/cooldown buttons.
+local VIEWERS = { "BuffIconCooldownViewer", "BuffBarCooldownViewer" }
+
+local function MatchesRank(id)
+    return Readable(id, "number") and rankSet[id] == true
+end
+
+local function IsShoutFrame(item)
+    local cid = item.cooldownID
+    if not Readable(cid, "number") then return false end
+    local info = UI:SafeCall(
+        C_CooldownViewer.GetCooldownViewerCooldownInfo, cid
+    )
+    if MatchesRank(item.auraSpellID) then return true, cid end
+    if not ReadableTable(info) then return false end
+    if MatchesRank(info.spellID) or MatchesRank(info.overrideSpellID)
+        or MatchesRank(info.linkedSpellID) then
+        return true, cid
+    end
+    if ReadableTable(info.linkedSpellIDs) then
+        for _, id in ipairs(info.linkedSpellIDs) do
+            if MatchesRank(id) then return true, cid end
+        end
+    end
+    return false
+end
+
+local function ReadCDMFrames()
+    local matched, inactive, uncertain = 0, 0, 0
+    local observedInactive = false
+    for _, name in ipairs(VIEWERS) do
+        local viewer = _G[name]
+        local pool = viewer and viewer.itemFramePool
+        if pool and pool.EnumerateActive then
+            for item in pool:EnumerateActive() do
+                local match, cid = IsShoutFrame(item)
+                if match then
+                    matched = matched + 1
+                    local active = item.isActive
+                    local instance = item.auraInstanceID
+                    local expiry = ReadExpiry(item.auraDataCached)
+                    if expiry and expiry > GetTime() then
+                        cdmSeen[cid] = true
+                        return true, "present (cached aura)", expiry
+                    elseif Readable(active, "boolean") and active then
+                        cdmSeen[cid] = true
+                        return true, "present (active frame)"
+                    elseif (Readable(active, "boolean") and not active)
+                        or (UI:CanAccessValue(instance)
+                            and instance == nil) then
+                        inactive = inactive + 1
+                        if cdmSeen[cid] then observedInactive = true end
+                    else
+                        uncertain = uncertain + 1
+                    end
+                end
+            end
+        end
+    end
+    if matched == 0 then return nil, "unknown (no tracked frame)" end
+    if uncertain == 0 and inactive == matched and observedInactive then
+        return false, "missing (previously active frame)"
+    end
+    return nil, "unknown (inactive unconfirmed or restricted)"
+end
+
+local function ReadCDM()
+    if not C_CooldownViewer
+        or not C_CooldownViewer.GetCooldownViewerCooldownInfo then
+        return nil, "unknown (API unavailable)"
+    end
+    local enabled = C_CVar
+        and UI:SafeCall(C_CVar.GetCVarBool, "cooldownViewerEnabled")
+    if Readable(enabled, "boolean") and not enabled then
+        return nil, "unknown (disabled)"
+    end
+    local available = UI:SafeCall(
+        C_CooldownViewer.IsCooldownViewerAvailable
+    )
+    if Readable(available, "boolean") and not available then
+        return nil, "unknown (unavailable)"
+    end
+    -- Frame pools and metadata may be protected in some client builds.
+    -- A failed read is unknown; never inspect or stringify secret data.
+    local ok, active, result, expiry = pcall(ReadCDMFrames)
+    if not ok then return nil, "unknown (frame read failed)" end
+    return active, result, expiry
+end
+
+-- Preserve the Blizzard backend; hiding/reparenting its viewers can
+-- empty their pools. Suppress only the buff viewers' visible roots,
+-- outside combat. Leave CDM settings, anchors and enable state alone.
+local function SuppressBuffViewers()
+    if InCombatLockdown and InCombatLockdown() then return end
+    if EditModeManagerFrame and EditModeManagerFrame:IsShown() then
+        return
+    end
+    for _, name in ipairs(VIEWERS) do
+        local viewer = _G[name]
+        if viewer then UI:SuppressFrame(viewer) end
+    end
+end
+
+RefreshAura = function(trigger)
+    cdmActive = nil
+    cdmRead = "not checked"
     if known then
         local expiry, result = ReadBattleShout()
         auraRead = result
-        -- Secret data is unknown, not evidence that the buff is missing.
         if expiry ~= nil then
             expires = expiry
             expirySource = inCombat and "live combat aura"
                 or "last out-of-combat aura"
+            -- Observe the tracked frame even when direct data wins.
+            if inCombat then
+                local _, status = ReadCDM()
+                cdmRead = status
+            end
+        elseif inCombat then
+            local active, status, cdmExpiry = ReadCDM()
+            cdmRead = status
+            -- A cast event can precede Blizzard's aura refresh.
+            if active == false and GetTime() < castGraceUntil then
+                active = nil
+                cdmRead = "unknown (post-cast grace)"
+            end
+            cdmActive = active
+            if active == false then
+                expires = 0
+                expirySource = "last CDM missing"
+            elseif active == true and cdmExpiry then
+                expires = cdmExpiry
+                expirySource = "last CDM aura expiry"
+            elseif active == true and expires and expires <= GetTime() then
+                -- A live positive reading supersedes an expired guess.
+                expires = nil
+                expirySource = "CDM present; expiry unknown"
+            end
         end
     else
         auraRead = "not checked (spell not known)"
     end
     UpdateDisplay(trigger)
+end
+
+-- UNIT_AURA can arrive before Blizzard has refreshed its viewer pools.
+-- Coalesce a delayed second read without adding permanent polling.
+local function QueueCDMRead()
+    if deferredRead or not inCombat or not known then return end
+    deferredRead = true
+    C_Timer.After(0.15, function()
+        deferredRead = false
+        if inCombat then RefreshAura("deferred CDM read") end
+    end)
 end
 
 local function RefreshPlayer()
@@ -247,20 +405,42 @@ local function RefreshPlayer()
     RefreshAura("player refresh")
 end
 
-UI:RegisterEvent("PLAYER_ENTERING_WORLD", RefreshPlayer)
+UI:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+    SuppressBuffViewers()
+    RefreshPlayer()
+end)
+UI:RegisterEvent("ADDON_LOADED", function(_, addon)
+    if addon == "Blizzard_CooldownViewer" then
+        SuppressBuffViewers()
+        if inCombat then QueueCDMRead() end
+    end
+end)
+UI:RegisterEvent("DISPLAY_SIZE_CHANGED", function()
+    if frame then PositionReminder(frame) end
+end)
+UI:RegisterEvent("UI_SCALE_CHANGED", function()
+    if frame then PositionReminder(frame) end
+end)
+UIParent:HookScript("OnSizeChanged", function()
+    if frame then PositionReminder(frame) end
+end)
 UI:RegisterEvent("SPELLS_CHANGED", RefreshPlayer)
 UI:RegisterEvent("PLAYER_REGEN_DISABLED", function()
     inCombat = true
     lastDebug = nil
+    cdmSeen = {}
     RefreshAura("combat start")
+    QueueCDMRead()
 end)
 UI:RegisterEvent("PLAYER_REGEN_ENABLED", function()
     inCombat = false
+    SuppressBuffViewers()
     RefreshAura("combat end")
 end)
 UI:RegisterEvent("UNIT_AURA", function(_, unit)
     if Readable(unit, "string") and unit == "player" then
         RefreshAura("UNIT_AURA")
+        QueueCDMRead()
     end
 end)
 UI:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID)
@@ -273,13 +453,19 @@ UI:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID)
     -- successful self cast and last observed own duration (180s default).
     known = true
     expires = GetTime() + ownDuration
+    castGraceUntil = GetTime() + 0.3
+    cdmActive = nil
+    cdmRead = "not checked (awaiting viewer refresh)"
     expirySource = "successful own cast estimate"
     auraRead = "unknown (awaiting aura read)"
     UpdateDisplay("Battle Shout cast")
     C_Timer.After(0, function() RefreshAura("post-cast aura read") end)
+    QueueCDMRead()
 end)
 UI:RegisterEvent("PLAYER_DEAD", function()
     expires = 0
+    cdmActive = nil
+    cdmRead = "not checked (death)"
     expirySource = "death"
     auraRead = "not checked (death)"
     UpdateDisplay("death")
@@ -295,4 +481,5 @@ UI:RegisterCommand("auras", "debug", function()
     if debugEnabled then RefreshAura("debug enabled") end
 end, "toggle Battle Shout diagnostics")
 
+SuppressBuffViewers()
 RefreshPlayer()
