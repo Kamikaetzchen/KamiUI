@@ -108,10 +108,12 @@ outside this first rollout.
 Use the shared metallic window, header close button, dropdown button
 and popup, input rims and action buttons. Tint the frames with the
 logged-in player's class color, like Characters. Keep the existing
-scrollbar and native checkbox artwork. Each dropdown row has a separate
-checkbox for tooltip visibility; clicking the profile label selects
-the editor independently. Hidden profiles remain editable and the
-checkbox keeps the dropdown open. Store visibility per character GUID,
+scrollbar and use the shared square Auto Equip-style checkbox with a
+square checked indicator, not chamfered or native Blizzard artwork.
+Each dropdown row has a separate checkbox for tooltip visibility;
+clicking the profile label selects the editor independently. Hidden
+profiles remain editable and the checkbox keeps the dropdown open.
+Closing the editor, including Escape, closes its dropdown. Store visibility per character GUID,
 not per class; preserve the account-wide weight table, source columns
 and saved overrides. Appearance pending in-game feedback.
 

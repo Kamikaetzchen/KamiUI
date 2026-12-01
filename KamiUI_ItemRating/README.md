@@ -28,6 +28,8 @@ No new class weights are implied by the dialog.
   choice is stored account-wide in `KamiUIDB.itemRating.editorSpec.DRUID`.
   Click a profile name to edit its weights; click the checkbox next to
   it to show or hide its tooltip line without closing the dropdown.
+  The checkbox uses the same square artwork as Characters' Auto Equip.
+  Closing the editor (including Escape) also closes its dropdown.
   All available profiles are visible by default. Hidden profiles remain
   editable, and every rating can be hidden. Visibility is saved per
   character GUID and profile in

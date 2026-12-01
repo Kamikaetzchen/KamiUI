@@ -182,29 +182,33 @@ end
 -- Popup rows are reused; always resolve the currently assigned entry.
 local function StyleProfileRow(button, entry)
     if not button.visibilityCheck then
-        local check = CreateFrame("CheckButton", nil, button,
-            "UICheckButtonTemplate")
-        check:SetSize(22, 22)
+        local check = Components:CreateCheckbox(button, {
+            size = 14,
+            width = 22,
+            height = 24,
+        })
         check:SetPoint("LEFT", button, "LEFT", 2, 0)
         check:SetFrameLevel(button:GetFrameLevel() + 1)
         check:RegisterForClicks("LeftButtonUp")
-        check:SetScript("OnClick", function(self)
+        check:HookScript("OnClick", function(self)
             local current = button.dropdownEntry
             if current then
                 local saved = Module:SetProfileVisible(
                     current.classFile, current.spec, self:GetChecked() == true
                 )
                 if not saved then
-                    self:SetChecked(Module:IsProfileVisible(
-                        current.classFile, current.spec
-                    ))
+                    Components:SetToggleState(self,
+                        Module:IsProfileVisible(
+                            current.classFile, current.spec
+                        )
+                    )
                     UI:Print("Cannot save rating visibility without player GUID.")
                 end
             end
         end)
         button.visibilityCheck = check
     end
-    button.visibilityCheck:SetChecked(
+    Components:SetToggleState(button.visibilityCheck,
         Module:IsProfileVisible(entry.classFile, entry.spec)
     )
 end
@@ -252,7 +256,7 @@ local function CreateSettingsWindow()
         button = profileButton,
         metallicMenu = true,
         menuFrameColor = tint,
-        menuParent = UIParent,
+        menuParent = frame,
         menuFrameStrata = "DIALOG",
         menuFrameLevel = frame:GetFrameLevel() + 20,
         rowHeight = 24,
@@ -459,11 +463,8 @@ local function CreateSettingsWindow()
 
     frame:HookScript("OnShow", RefreshInputs)
     RefreshInputs(frame)
-    frame:SetScript("OnHide", function(self)
-        for _, input in ipairs(self.weightInputs) do
-            if input:HasFocus() then input:ClearFocus() end
-        end
-    end)
+    -- Preserve the shared dropdown's OnHide close hook.
+    frame:HookScript("OnHide", ClearInputFocus)
 
     Module.settingsWindow = frame
     return frame
