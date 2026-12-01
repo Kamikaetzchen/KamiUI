@@ -192,9 +192,10 @@ icon/bar frames before falling back to the timer. Trust a negative
 CDM reading only after observing that tracked cooldown active in the
 same combat; different ranks and missing frames remain limitations.
 Coalesce a delayed read after aura events to allow CDM to refresh.
-Suppress tracked buff viewer roots using alpha outside combat, without
-hiding, reparenting, enabling or configuring CDM. Other cooldown viewers
-remain untouched. Do not infer absence from secret data. No changes to
+For diagnostic testing, leave Blizzard's buff viewer roots unchanged
+(including alpha and input). Use /kami auras cdm to dump viewer existence,
+visibility, alpha, pool entries, spell IDs and active state. No secret
+values are formatted. Other cooldown viewers remain untouched. Do not infer absence from secret data. No changes to
 existing aura bars or protected aura containers. Position, size and combat
 behavior pending in-game feedback.
 Temporary combat diagnostics default on: report direct presence or

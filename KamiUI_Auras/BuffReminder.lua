@@ -331,17 +331,98 @@ local function ReadCDM()
     return active, result, expiry
 end
 
--- Preserve the Blizzard backend; hiding/reparenting its viewers can
--- empty their pools. Suppress only the buff viewers' visible roots,
--- outside combat. Leave CDM settings, anchors and enable state alone.
-local function SuppressBuffViewers()
-    if InCombatLockdown and InCombatLockdown() then return end
-    if EditModeManagerFrame and EditModeManagerFrame:IsShown() then
+-- Temporary read-only diagnostics. Never format secret values or
+-- change the viewers' alpha, input, anchors or enabled state.
+local function DebugValue(value)
+    if not UI:CanAccessValue(value) then return "secret" end
+    local kind = type(value)
+    if kind == "nil" or kind == "number" or kind == "boolean"
+        or kind == "string" then
+        return tostring(value)
+    end
+    return kind
+end
+
+local function DebugMethod(object, method)
+    local ok, value = pcall(function() return object[method](object) end)
+    return ok and DebugValue(value) or "unavailable"
+end
+
+local function DumpCDMItem(item, index)
+    local cid = item.cooldownID
+    local info
+    if Readable(cid, "number") and C_CooldownViewer then
+        info = UI:SafeCall(
+            C_CooldownViewer.GetCooldownViewerCooldownInfo, cid
+        )
+    end
+    local spell, override, linked, linkedIDs = "?", "?", "?", "?"
+    if ReadableTable(info) then
+        spell = DebugValue(info.spellID)
+        override = DebugValue(info.overrideSpellID)
+        linked = DebugValue(info.linkedSpellID)
+        if ReadableTable(info.linkedSpellIDs) then
+            local ids = {}
+            for _, id in ipairs(info.linkedSpellIDs) do
+                ids[#ids + 1] = DebugValue(id)
+            end
+            linkedIDs = table.concat(ids, ",")
+        else
+            linkedIDs = DebugValue(info.linkedSpellIDs)
+        end
+    end
+    local match = IsShoutFrame(item)
+    UI:Print(string.format(
+        "  #%d cid=%s spell=%s override=%s linked=%s [%s]"
+            .. " auraSpell=%s match=%s",
+        index, DebugValue(cid), spell, override, linked, linkedIDs,
+        DebugValue(item.auraSpellID), DebugValue(match)
+    ))
+    UI:Print("    active=" .. DebugValue(item.isActive)
+        .. " instance=" .. DebugValue(item.auraInstanceID)
+        .. " shown=" .. DebugMethod(item, "IsShown")
+        .. " visible=" .. DebugMethod(item, "IsVisible")
+        .. " alpha=" .. DebugMethod(item, "GetAlpha")
+        .. " effectiveAlpha=" .. DebugMethod(item, "GetEffectiveAlpha"))
+end
+
+local function DumpCDMViewer(name)
+    local viewer = _G[name]
+    if not viewer then
+        UI:Print(name .. ": missing")
         return
     end
+    UI:Print(name .. ": shown=" .. DebugMethod(viewer, "IsShown")
+        .. " visible=" .. DebugMethod(viewer, "IsVisible")
+        .. " alpha=" .. DebugMethod(viewer, "GetAlpha")
+        .. " effectiveAlpha=" .. DebugMethod(viewer, "GetEffectiveAlpha")
+        .. " children=" .. DebugMethod(viewer, "GetNumChildren"))
+    local pool = viewer.itemFramePool
+    if not pool or not pool.EnumerateActive then
+        UI:Print("  itemFramePool: unavailable")
+        return
+    end
+    local count = 0
+    for item in pool:EnumerateActive() do
+        count = count + 1
+        local ok = pcall(DumpCDMItem, item, count)
+        if not ok then
+            UI:Print("  #" .. count .. ": frame read failed")
+        end
+    end
+    UI:Print("  Enumerated active pool frames: " .. count)
+end
+
+local function DumpCDM()
+    local enabled = C_CVar
+        and UI:SafeCall(C_CVar.GetCVarBool, "cooldownViewerEnabled")
+    UI:Print("CDM enabled=" .. DebugValue(enabled)
+        .. " combat=" .. DebugValue(inCombat))
+    local _, status = ReadCDM()
+    UI:Print("Battle Shout CDM: " .. status)
     for _, name in ipairs(VIEWERS) do
-        local viewer = _G[name]
-        if viewer then UI:SuppressFrame(viewer) end
+        local ok = pcall(DumpCDMViewer, name)
+        if not ok then UI:Print(name .. ": viewer read failed") end
     end
 end
 
@@ -405,13 +486,9 @@ local function RefreshPlayer()
     RefreshAura("player refresh")
 end
 
-UI:RegisterEvent("PLAYER_ENTERING_WORLD", function()
-    SuppressBuffViewers()
-    RefreshPlayer()
-end)
+UI:RegisterEvent("PLAYER_ENTERING_WORLD", RefreshPlayer)
 UI:RegisterEvent("ADDON_LOADED", function(_, addon)
     if addon == "Blizzard_CooldownViewer" then
-        SuppressBuffViewers()
         if inCombat then QueueCDMRead() end
     end
 end)
@@ -434,7 +511,6 @@ UI:RegisterEvent("PLAYER_REGEN_DISABLED", function()
 end)
 UI:RegisterEvent("PLAYER_REGEN_ENABLED", function()
     inCombat = false
-    SuppressBuffViewers()
     RefreshAura("combat end")
 end)
 UI:RegisterEvent("UNIT_AURA", function(_, unit)
@@ -481,5 +557,7 @@ UI:RegisterCommand("auras", "debug", function()
     if debugEnabled then RefreshAura("debug enabled") end
 end, "toggle Battle Shout diagnostics")
 
-SuppressBuffViewers()
+UI:RegisterCommand("auras", "cdm", DumpCDM,
+    "dump tracked CDM buff frames")
+
 RefreshPlayer()
