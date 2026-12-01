@@ -191,8 +191,15 @@ local function StyleProfileRow(button, entry)
         check:SetScript("OnClick", function(self)
             local current = button.dropdownEntry
             if current then
-                Module:SetProfileVisible(current.classFile, current.spec,
-                    self:GetChecked() == true)
+                local saved = Module:SetProfileVisible(
+                    current.classFile, current.spec, self:GetChecked() == true
+                )
+                if not saved then
+                    self:SetChecked(Module:IsProfileVisible(
+                        current.classFile, current.spec
+                    ))
+                    UI:Print("Cannot save rating visibility without player GUID.")
+                end
             end
         end)
         button.visibilityCheck = check

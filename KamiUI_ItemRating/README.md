@@ -30,9 +30,13 @@ No new class weights are implied by the dialog.
   it to show or hide its tooltip line without closing the dropdown.
   All available profiles are visible by default. Hidden profiles remain
   editable, and every rating can be hidden. Visibility is saved per
-  class and profile in `KamiUIDB.itemRating.hiddenProfiles`, separately
-  from weight overrides and editor selection. Level restrictions still
-  apply; Reset Defaults changes weights only.
+  character GUID and profile in
+  `KamiUIDB.itemRating.hiddenProfilesByCharacter`, independently of
+  account-wide weight overrides and editor selection. On first access,
+  each character copies the old class-wide hidden profiles (if any);
+  subsequent changes never affect other characters. Without a readable
+  or cached player GUID, no visibility changes are saved.
+  Level restrictions still apply; Reset Defaults changes weights only.
 * **Current** contains the actual editable weights. Each profile stores
   independent overrides under
   `KamiUIDB.itemRating.profiles.DRUID.<profileID>`.

@@ -111,8 +111,9 @@ logged-in player's class color, like Characters. Keep the existing
 scrollbar and native checkbox artwork. Each dropdown row has a separate
 checkbox for tooltip visibility; clicking the profile label selects
 the editor independently. Hidden profiles remain editable and the
-checkbox keeps the dropdown open. Preserve the existing weight table,
-source columns and saved overrides. Appearance pending in-game feedback.
+checkbox keeps the dropdown open. Store visibility per character GUID,
+not per class; preserve the account-wide weight table, source columns
+and saved overrides. Appearance pending in-game feedback.
 
 ### Professions rollout
 

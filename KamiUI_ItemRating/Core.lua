@@ -256,11 +256,33 @@ function Module:GetClassProfiles(classFile)
     return profiles
 end
 
--- Visibility is independent of the selected editor and saved weights.
--- Existing and newly registered profiles are visible unless hidden.
-function Module:IsProfileVisible(classFile, spec)
+-- Use the canonical GUID only, never the temporary realm/name fallback.
+local function GetCharacterHiddenProfiles(classFile)
+    local key = UI:GetCurrentCharacterKey()
+    if type(key) ~= "string" or not key:match("^Player%-%d+%-%x+$") then
+        return nil
+    end
+
     local db = Database()
-    local hidden = db.hiddenProfiles and db.hiddenProfiles[classFile]
+    db.hiddenProfilesByCharacter = db.hiddenProfilesByCharacter or {}
+    local hidden = db.hiddenProfilesByCharacter[key]
+    if not hidden then
+        hidden = {}
+        -- Copy the old class-wide preferences once per character.
+        -- Retain the old table as a migration seed for unseen alts.
+        local legacy = db.hiddenProfiles and db.hiddenProfiles[classFile]
+        for spec, value in pairs(legacy or {}) do
+            if value == true then hidden[spec] = true end
+        end
+        db.hiddenProfilesByCharacter[key] = hidden
+    end
+    -- Keep empty tables: all visible is also a migrated preference.
+    return hidden
+end
+
+-- Visibility is independent of the selected editor and saved weights.
+function Module:IsProfileVisible(classFile, spec)
+    local hidden = GetCharacterHiddenProfiles(classFile)
     return not (hidden and hidden[spec] == true)
 end
 
@@ -270,17 +292,12 @@ function Module:SetProfileVisible(classFile, spec, visible)
         return false
     end
 
-    local db = Database()
-    db.hiddenProfiles = db.hiddenProfiles or {}
-    local hidden = db.hiddenProfiles[classFile]
+    local hidden = GetCharacterHiddenProfiles(classFile)
+    if not hidden then return false end
+
     if visible then
-        if hidden then
-            hidden[spec] = nil
-            if not next(hidden) then db.hiddenProfiles[classFile] = nil end
-        end
+        hidden[spec] = nil
     else
-        hidden = hidden or {}
-        db.hiddenProfiles[classFile] = hidden
         hidden[spec] = true
     end
     return true
