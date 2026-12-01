@@ -192,10 +192,20 @@ icon/bar frames before falling back to the timer. Trust a negative
 CDM reading only after observing that tracked cooldown active in the
 same combat; different ranks and missing frames remain limitations.
 Coalesce a delayed read after aura events to allow CDM to refresh.
-For diagnostic testing, leave Blizzard's buff viewer roots unchanged
-(including alpha and input). Use /kami auras cdm to dump viewer existence,
-visibility, alpha, pool entries, spell IDs and active state. No secret
-values are formatted. Other cooldown viewers remain untouched. Do not infer absence from secret data. No changes to
+In-game tests confirm that CDM active state tracks casts and manual
+removals during combat when its viewer has a visible parent. A hidden
+parent stops these updates. Cooldowns keeps both native buff viewers
+parented normally and suppresses their alpha and mouse input instead;
+Essential and Utility retain the hidden parent. On Warriors with Auras
+loaded, Cooldowns enables the CDM CVar and attempts to add Battle Shout
+(cooldown ID 199688, verified against rank metadata) through Blizzard's
+settings data provider outside combat. Preserve existing tracked buff/bar
+assignments and other layout entries. Report failures and retain manual
+configuration and the timer fallback. Automatic configuration and alpha
+suppression are pending in-game verification.
+Use /kami auras cdm to dump viewer existence, visibility, alpha, pool
+entries, spell IDs and active state. No secret values are formatted.
+Do not infer absence from secret data. No changes to
 existing aura bars or protected aura containers. Position, size and combat
 behavior pending in-game feedback.
 Temporary combat diagnostics default on: report direct presence or
