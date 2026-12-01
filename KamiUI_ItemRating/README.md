@@ -157,3 +157,57 @@ corresponding enhancement, elemental and restoration stat pages.
 The leveling source predates November talent changes; all benchmarks
 are estimates from their respective gear and talent setups. Raw stat
 availability in the Forever client still determines scoring.
+
+## Warrior profiles (0.10.0)
+
+Seven fixed, independently editable profiles. Leveling and Tank Leveling
+assume Protection with a one-handed weapon and shield, and disappear at
+60. The former values HP5 and Spirit for solo downtime; the latter
+assumes a healer and emphasizes shield mitigation, avoidance, stamina and
+threat. Both are local heuristic weights, not level-specific simulations.
+Pawn Forever Protection leveling (retrieved Dec 1, 2026) is a reference;
+the raw percentage conversions match the module's existing divisors.
+
+Raid Threat, Arms and Fury use SixtySim's Nov 28, 2026 level-60,
+raid-buffed, one-boss one-minute benchmarks. Source weights remain
+available; negative threat weights are omitted by the nonnegative
+engine. Default Hit is increased for uncapped Prot and Arms gear
+(0.85 and 1.14 respectively); caps are not evaluated dynamically.
+Flat weapon damage defaults are local estimates, not simulator outputs.
+Main-hand speed is a local linear use of the published derivative.
+Fury distinguishes explicit off-hand weapon DPS; generic one-hand
+items use main-hand scoring/comparison, as before. Ranged weapon DPS
+does not count as melee DPS. Incompatible weapons are not scored for
+shield, two-hand or dual-wield profiles.
+
+Prot Survival is a local defensive-only projection of Pawn max weights,
+with a small Strength contribution to block and explicit health.
+It is not a simulation of TMI, damage taken or effective health.
+Block Value is weighted even below Shield Slam due to mitigation.
+
+Prot Balanced defaults to a 50/50 blend. Normalize the Threat and
+Survival default weight tables to 1000 each using the same fixed
+reference gear vector, then combine the normalized coefficients.
+The vector uses Kovarel Horde pre-raid listed gear totals (Nov 20):
+141 Strength, 34 Agility, 250 Stamina, 6280 Armor, 69 Defense,
+30 Hit, 14 Crit, 21 bonus Block Value and 11 Expertise; approximate
+40 weapon DPS and 2.0 speed. Unlisted stats are zero for this partial
+benchmark. These assumptions set the scale only. Use 40/60 or 60/40
+reference columns to bias the profile; all weights remain editable.
+The three presets are derived from defaults, not live user overrides.
+No extra slider or dynamic coupling in this version.
+
+Native item fields take priority; Warrior-only EN/DE tooltip fallbacks
+cover weapon DPS/speed, base armor, shield block value and health
+regeneration where missing. Native stat keys and tooltip formats
+must still be verified in the client. Existing Druid and Shaman scoring
+is unchanged. Default visibility behavior remains unchanged.
+
+References:
+- https://sixtysim.com/guides/warrior/protection/stats/
+- https://sixtysim.com/guides/warrior/arms/stats/
+- https://sixtysim.com/guides/warrior/fury/stats/
+- https://github.com/turlockmike/pawn-forever/blob/main/Pawn_Forever/Weights.lua
+- https://kovarel.com/wow-forever/bis/warrior/protection
+- https://www.icy-veins.com/wow-forever/protection-warrior-leveling/
+- https://mobalytics.gg/wow-forever/classes/regen-troll-warrior-spirit-stacking-guide

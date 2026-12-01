@@ -92,9 +92,10 @@ end
 
 -- Weapon speed is an intrinsic item property, not a combat stat.
 -- Read the original tooltip, never the equipped player's swing timer.
-local function ReadMainHandWeaponStats(link, stats, equipLoc)
+local function ReadMainHandWeaponStats(link, stats, equipLoc, allowOffhand)
     if equipLoc ~= "INVTYPE_WEAPON" and equipLoc ~= "INVTYPE_2HWEAPON"
-        and equipLoc ~= "INVTYPE_WEAPONMAINHAND" then
+        and equipLoc ~= "INVTYPE_WEAPONMAINHAND"
+        and not (allowOffhand and equipLoc == "INVTYPE_WEAPONOFFHAND") then
         return
     end
     if not C_TooltipInfo or not C_TooltipInfo.GetHyperlink then return end
@@ -128,6 +129,90 @@ local function ReadMainHandWeaponStats(link, stats, equipLoc)
     end
 end
 
+-- Only fill missing native fields from the original tooltip.
+-- HP5 is per five seconds; Spirit is scored separately.
+local function ReadWarriorDefensiveStats(link, stats, equipLoc)
+    if not C_TooltipInfo or not C_TooltipInfo.GetHyperlink then return end
+    local data = UI:SafeCall(C_TooltipInfo.GetHyperlink, link)
+    if not UI:CanAccessValue(data) or type(data) ~= "table"
+        or not UI:CanAccessValue(data.lines)
+        or type(data.lines) ~= "table" then return end
+
+    local hasArmor = Number(stats.RESISTANCE0_NAME) ~= nil
+    local hasBlock = Number(stats.ITEM_MOD_BLOCK_VALUE_SHORT) ~= nil
+    local hasRegen = Number(stats.ITEM_MOD_HEALTH_REGEN_SHORT) ~= nil
+    local regen = 0
+
+    for _, line in ipairs(data.lines) do
+        if UI:CanAccessValue(line) and type(line) == "table" then
+            local raw = line.leftText
+            if UI:CanAccessValue(raw) and type(raw) == "string" then
+                local value = raw:gsub("|c%x%x%x%x%x%x%x%x", "")
+                    :gsub("|r", ""):lower()
+                if not hasArmor then
+                    local armor = value:match("^(%d+)%s+armor$")
+                        or value:match("^(%d+)%s+rüstung$")
+                    if armor then
+                        stats.RESISTANCE0_NAME = tonumber(armor)
+                    end
+                end
+                if not hasBlock and equipLoc == "INVTYPE_SHIELD" then
+                    local block = value:match("^(%d+)%s+block$")
+                        or value:match("^(%d+)%s+blockwert$")
+                    if block then
+                        stats.ITEM_MOD_BLOCK_VALUE_SHORT = tonumber(block)
+                    end
+                end
+                if not hasRegen then
+                    local hp5 = value:match(
+                        "restores%s+(%d+)%s+health%s+per%s+5%s+sec"
+                    ) or value:match(
+                        "restores%s+(%d+)%s+health%s+every%s+5%s+sec"
+                    ) or value:match(
+                        "(%d+)%s+health%s+per%s+5%s+sec"
+                    ) or value:match(
+                        "(%d+)%s+gesundheit%s+alle%s+5%s+sek"
+                    ) or value:match(
+                        "alle%s+5%s+sek[^%d]*(%d+)%s+gesundheit"
+                    )
+                    if hp5 then regen = regen + tonumber(hp5) end
+                end
+            end
+        end
+    end
+    if not hasRegen and regen > 0 then
+        stats.ITEM_MOD_HEALTH_REGEN_SHORT = regen
+    end
+end
+
+local function IsMeleeWeapon(equipLoc)
+    return equipLoc == "INVTYPE_WEAPON"
+        or equipLoc == "INVTYPE_WEAPONMAINHAND"
+        or equipLoc == "INVTYPE_WEAPONOFFHAND"
+        or equipLoc == "INVTYPE_2HWEAPON"
+end
+
+local function IsCompatibleWeapon(profile, equipLoc, slot)
+    local setup = profile.weaponSetup
+    if not setup then return true end
+    if setup == "shield" then
+        return equipLoc ~= "INVTYPE_2HWEAPON"
+            and equipLoc ~= "INVTYPE_WEAPONOFFHAND"
+            and equipLoc ~= "INVTYPE_HOLDABLE"
+            and not (slot == 17 and IsMeleeWeapon(equipLoc))
+    elseif setup == "twoHand" then
+        return (not IsMeleeWeapon(equipLoc)
+            or equipLoc == "INVTYPE_2HWEAPON")
+            and equipLoc ~= "INVTYPE_SHIELD"
+            and equipLoc ~= "INVTYPE_HOLDABLE"
+    elseif setup == "dualWield" then
+        return equipLoc ~= "INVTYPE_2HWEAPON"
+            and equipLoc ~= "INVTYPE_SHIELD"
+            and equipLoc ~= "INVTYPE_HOLDABLE"
+    end
+    return true
+end
+
 local function GetEquipLoc(itemLink)
     if not C_Item or not C_Item.GetItemInfoInstant then
         return nil
@@ -144,7 +229,7 @@ local function GetEquipLoc(itemLink)
     return equipLoc
 end
 
-function Module:RateItem(itemLink, profile, itemCache)
+function Module:RateItem(itemLink, profile, itemCache, slot)
     if not itemLink or not UI:CanAccessValue(itemLink)
         or type(itemLink) ~= "string"
         or not C_Item or not C_Item.GetItemStats then
@@ -177,15 +262,20 @@ function Module:RateItem(itemLink, profile, itemCache)
             stats.ITEM_MOD_WEAPON_DAMAGE_SHORT = flatDamage
         end
 
-        -- Shaman profiles need the actual weapon DPS and base speed.
-        -- Keep existing druid weapon scoring behavior unchanged.
+        -- Keep existing Druid and Shaman scoring behavior unchanged.
         if profile.classFile == "SHAMAN" then
             ReadMainHandWeaponStats(itemLink, stats, equipLoc)
+        elseif profile.classFile == "WARRIOR" then
+            ReadMainHandWeaponStats(itemLink, stats, equipLoc, true)
+            ReadWarriorDefensiveStats(itemLink, stats, equipLoc)
         end
         item = { equipLoc = equipLoc, stats = stats }
         if itemCache then itemCache[itemLink] = item end
     end
     local equipLoc, stats = item.equipLoc, item.stats
+    if not IsCompatibleWeapon(profile, equipLoc, slot) then return nil end
+    local warrior = profile.classFile == "WARRIOR"
+    local offhand = equipLoc == "INVTYPE_WEAPONOFFHAND" or slot == 17
 
     local score = 0
     local recognized = false
@@ -193,6 +283,17 @@ function Module:RateItem(itemLink, profile, itemCache)
     local spellDamageScore
     for key, weight in pairs(profile.weights) do
         local amount = Number(stats[key])
+        if warrior then
+            -- Ranged DPS does not contribute to melee weapon DPS.
+            -- Keep the intrinsic weapon stats separate for the off hand.
+            if key == "ITEM_MOD_DAMAGE_PER_SECOND_SHORT"
+                or key == "KAMI_MAIN_HAND_SPEED" then
+                if offhand or not IsMeleeWeapon(equipLoc) then amount = nil end
+            elseif key == "KAMI_OFF_HAND_DPS" then
+                amount = offhand and IsMeleeWeapon(equipLoc)
+                    and Number(stats.ITEM_MOD_DAMAGE_PER_SECOND_SHORT) or nil
+            end
+        end
         if amount then
             -- Every profile weight is per raw point from GetItemStats.
             local weighted = amount * weight
@@ -244,7 +345,7 @@ function Module:GetEquippedComparisons(itemResult, profile, itemCache)
     for _, slot in ipairs(slots) do
         local equipped = UI:SafeCall(GetInventoryItemLink, "player", slot)
         if equipped and UI:CanAccessValue(equipped) then
-            local equippedResult = self:RateItem(equipped, profile, itemCache)
+            local equippedResult = self:RateItem(equipped, profile, itemCache, slot)
             if equippedResult and equippedResult.score ~= nil then
                 local oldScore = equippedResult.score
 
@@ -256,7 +357,9 @@ function Module:GetEquippedComparisons(itemResult, profile, itemCache)
                         GetInventoryItemLink, "player", 17
                     )
                     if offhand and UI:CanAccessValue(offhand) then
-                        local offhandResult = self:RateItem(offhand, profile, itemCache)
+                        local offhandResult = self:RateItem(
+                            offhand, profile, itemCache, 17
+                        )
                         if offhandResult and offhandResult.score then
                             oldScore = oldScore + offhandResult.score
                         end

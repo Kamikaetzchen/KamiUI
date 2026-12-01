@@ -20,6 +20,7 @@ Module.statFields = {
     { "ITEM_MOD_EXPERTISE_RATING_SHORT", "Expertise Rating" },
     { "ITEM_MOD_ARMOR_PENETRATION_RATING_SHORT", "Armor Pen. Rating" },
     { "ITEM_MOD_DAMAGE_PER_SECOND_SHORT", "Weapon DPS" },
+    { "KAMI_OFF_HAND_DPS", "Off Hand DPS" },
     { "ITEM_MOD_WEAPON_DAMAGE_SHORT", "Weapon Damage" },
     { "KAMI_MAIN_HAND_SPEED", "Main Hand Speed (s)" },
     { "ITEM_MOD_SPELL_POWER_SHORT", "Spell Power" },
@@ -34,6 +35,8 @@ Module.statFields = {
     { "ITEM_MOD_BLOCK_RATING_SHORT", "Block Rating" },
     { "ITEM_MOD_BLOCK_VALUE_SHORT", "Block Value" },
     { "ITEM_MOD_MANA_REGENERATION_SHORT", "Mana Regen" },
+    { "ITEM_MOD_HEALTH_REGEN_SHORT", "Health Regen (HP5)" },
+    { "ITEM_MOD_HEALTH_SHORT", "Health" },
 }
 
 function Module:NewWeightTable(source, extra)
