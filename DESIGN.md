@@ -105,6 +105,15 @@ interactions, cached snapshots, search dimming, XP bars and
 checkboxes. Bags/Bank header search uses the shared metallic input;
 popup surfaces and native bank purchases remain separate work.
 
+### Character pet page
+
+Add a live-only Pet tab immediately after Character when the current
+player has a pet UI. Retain the current window size; use 74-unit bottom
+tabs with the Pet tab and 76 without. Use a class-tinted metallic model
+panel on the left with XP and companion information beneath it, and
+shared stat sections on the right. Keep native pet actions and spellbook
+separate. No cached pet data. Initial appearance awaits in-game feedback.
+
 ### Item Rating editor
 
 Use the shared metallic window, header close button, dropdown button

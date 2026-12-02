@@ -1,3 +1,5 @@
+local _, addon = ...
+local PetPane = addon.PetPane
 local UI = KamiUI
 local Palette = UI.Palette
 local Styles = UI.Styles
@@ -911,6 +913,9 @@ local function UpdatePlayerInfo(frame)
     frame.KamiMetallicPanel:SetFrameColor(tint)
     if frame.modelPanel then
         frame.modelPanel.KamiMetallicPanel:SetFrameColor(tint)
+    end
+    if frame.petPane then
+        frame.petPane.modelPanel.KamiMetallicPanel:SetFrameColor(tint)
     end
     for _, button in ipairs(frame.equipmentSlots or {}) do
         Components:SetItemSlotFrameColor(button, tint)
@@ -3754,13 +3759,33 @@ local function HideNativeCharacterPages(frame, exceptPage)
     end
 end
 
+local function LayoutOuterTabs(frame, hasPet)
+    local tabWidth = hasPet and 74 or 76
+    local index = 0
+
+    for _, tab in ipairs(frame.tabs or {}) do
+        local visible = tab.page ~= "pet" or hasPet
+        tab:SetShown(visible)
+        if visible then
+            tab:SetWidth(tabWidth)
+            tab:ClearAllPoints()
+            tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT",
+                CONTENT_INSET + index * tabWidth, 1)
+            index = index + 1
+        end
+    end
+    frame.hasPetTab = hasPet
+end
+
 SetOuterPage = function(frame, page)
     if page ~= "character" and Module.CloseEquipmentFlyout then
         Module:CloseEquipmentFlyout()
     end
     local _, _, isCurrent = Module:GetViewedCharacter()
+    local hasPet = isCurrent and PetPane.Available() or false
     local validPages = {
         character = true,
+        pet = hasPet,
         reputation = true,
         skills = true,
         pvp = true,
@@ -3785,7 +3810,9 @@ SetOuterPage = function(frame, page)
         end
     end
 
+    local previousPage = frame.page
     frame.page = page
+    LayoutOuterTabs(frame, hasPet)
     HideNativeCharacterPages(frame, nativePage and page or nil)
 
     if frame.characterPane then
@@ -3794,6 +3821,10 @@ SetOuterPage = function(frame, page)
 
     if frame.sidebar then
         frame.sidebar:SetShown(page == "character")
+    end
+
+    if frame.petPane then
+        frame.petPane:SetShown(page == "pet")
     end
 
     if frame.reputationPane then
@@ -3817,6 +3848,12 @@ SetOuterPage = function(frame, page)
         frame.details:Show()
         frame.titleButton:SetShown(isCurrent)
         frame.titleArrow:SetShown(isCurrent)
+    elseif page == "pet" then
+        frame.titleButton:Hide()
+        frame.titleArrow:Hide()
+        frame.titleMenu:Hide()
+        frame.details:Show()
+        PetPane.Refresh(frame, previousPage ~= "pet")
     elseif page == "reputation" then
         frame.name:SetText("Reputation")
         frame.name:SetTextColor(0.88, 0.72, 0.16)
@@ -3847,21 +3884,6 @@ SetOuterPage = function(frame, page)
         tab:SetEnabled(available)
 
         Components:SetTabState(tab, active, available)
-    end
-end
-
-local function LayoutOuterTabs(frame)
-    local tabWidth = 76
-
-    for index, tab in ipairs(frame.tabs or {}) do
-        tab:ClearAllPoints()
-        tab:SetPoint(
-            "TOPLEFT",
-            frame,
-            "BOTTOMLEFT",
-            CONTENT_INSET + (index - 1) * tabWidth,
-            1
-        )
     end
 end
 
@@ -4695,6 +4717,7 @@ local function CreateFrameUI()
 
     local tabs = {
         { label = "Character", page = "character", enabled = true },
+        { label = "Pet", page = "pet", enabled = true },
         { label = "Reputation", page = "reputation", enabled = true },
         { label = "Skills", page = "skills", enabled = true },
         { label = "PvP", page = "pvp", enabled = true },
@@ -4746,8 +4769,8 @@ local function CreateFrameUI()
     CreateSidebar(frame)
     CreateReputationPane(frame)
     CreateSkillsPane(frame)
+    PetPane.Create(frame)
     SetOuterPage(frame, "character")
-    LayoutOuterTabs(frame)
 
     frame:SetScript("OnShow", function()
         PlaySound(SOUNDKIT.IG_CHARACTER_INFO_OPEN)
@@ -4843,6 +4866,64 @@ function Module:Initialize()
             Module:Refresh()
         end
     end)
+
+    local function RefreshPetPage(updateModel)
+        local frame = Module.frame
+        if not frame or not frame:IsShown() then return end
+        local _, _, current = Module:GetViewedCharacter()
+        local hasPet = current and PetPane.Available() or false
+        if hasPet ~= frame.hasPetTab then
+            LayoutOuterTabs(frame, hasPet)
+            if frame.page == "pet" and not hasPet then
+                SetOuterPage(frame, "character")
+                return
+            end
+        end
+        if frame.page == "pet" and hasPet then
+            PetPane.Refresh(frame, updateModel)
+        end
+    end
+
+    UI:RegisterEvent("UNIT_PET", function(_, unit)
+        if UI:CanAccessValue(unit) and unit == "player" then
+            RefreshPetPage(true)
+        end
+    end)
+
+    UI:RegisterEvent("UNIT_MODEL_CHANGED", function(_, unit)
+        if UI:CanAccessValue(unit) and unit == "pet" then
+            RefreshPetPage(true)
+        end
+    end)
+
+    for _, event in ipairs({
+        "UNIT_PET_EXPERIENCE",
+        "UNIT_HAPPINESS",
+        "UNIT_PET_TRAINING_POINTS",
+        "PET_STATS_UPDATE",
+        "UNIT_LEVEL",
+        "UNIT_NAME_UPDATE",
+        "UNIT_STATS",
+        "UNIT_RESISTANCES",
+        "UNIT_MAXHEALTH",
+        "UNIT_MAXPOWER",
+        "UNIT_ATTACK_SPEED",
+        "UNIT_AURA",
+        "PLAYER_REGEN_ENABLED",
+    }) do
+        -- Register only events supported by the client when it exposes
+        -- the event validation API (some Forever events differ).
+        local valid = not C_EventUtils or not C_EventUtils.IsEventValid
+            or UI:SafeCall(C_EventUtils.IsEventValid, event) == true
+        if valid then
+            UI:RegisterEvent(event, function(_, unit)
+                if UI:CanAccessValue(unit)
+                    and (not unit or unit == "pet" or unit == "player") then
+                    RefreshPetPage(false)
+                end
+            end)
+        end
+    end
 
     UI:RegisterEvent("PLAYER_LEVEL_UP", function()
         UpdateCurrentCharacter()

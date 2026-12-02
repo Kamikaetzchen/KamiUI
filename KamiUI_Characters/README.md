@@ -1,4 +1,27 @@
-# KamiUI - Characters: Auto Equip
+# KamiUI - Characters
+
+## Pet page
+
+The Pet tab appears immediately after Character when the current player
+has an active pet with a pet UI. It is not shown for cached characters.
+Seven tabs use 74 UI-unit widths to fit the 533-unit window; without the
+Pet tab, keep the existing 76-unit tabs. Dismissing the pet returns
+an open Pet page to Character.
+
+The live, read-only page uses the shared metallic model frame, sections,
+and class tint. Show the pet model, name, level, family, XP, happiness
+and damage percentage, loyalty, available/total training points, diet,
+combat stats, primary attributes and resistances. Hunter-specific data
+may be unavailable for other pet classes. No pet snapshots are saved.
+Use Forever's C_PetInfo APIs and GetPetExperience; display unavailable
+or restricted values as -- rather than estimating them. Refresh on pet
+and stat events; no polling or changes to Blizzard's protected pet UI.
+
+API references: Gethe/wow-ui-source, forever branch, Camelot PaperDollFrame,
+PetExpBar and PetInfoDocumentation. Initial layout and live updates await
+in-game validation.
+
+## Auto Equip
 
 The per-character **Auto Equip** checkbox at the bottom-left of the
 character pane enables context-sensitive equipment swapping. The setting

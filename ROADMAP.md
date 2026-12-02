@@ -61,6 +61,10 @@ They do not require reopening completed design or implementation work.
   The owner confirmed the final CDM-only reminder works in game;
   no further implementation is planned.
 
+- [ ] Pet page: verify tab visibility/order and width with and without a
+  pet, model, XP, happiness/loyalty/training/diet and pet stats, updates
+  during play, cached-character navigation and restricted combat data.
+
 ## Maintenance
 
 Remove resolved tasks once confirmed. Keep durable rules in DESIGN.md
