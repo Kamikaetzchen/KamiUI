@@ -19,9 +19,9 @@ center. Keep legacy assets available during the metallic preview.
 
 atlas.lua is metadata only, not loaded by the addon. The current opt-in
 renderer uses standalone textures via KamiUI/Media.lua and
-KamiUI/Components/Metallic.lua. The Characters preview has been tested
-visually by the owner, including the thinner-border revision; other
-module integrations are not yet verified. See [DESIGN.md](../../../DESIGN.md)
+KamiUI/Components/Metallic.lua. The owner approved the revised Characters preview, raised text buttons,
+Professions inputs and Account character overview. The shared artwork is
+used by multiple modules; see ROADMAP.md for remaining specific tests. See [DESIGN.md](../../../DESIGN.md)
 and [ROADMAP.md](../../../ROADMAP.md) for design rules and open tasks.
 
 ## Neutral runtime derivatives
@@ -61,8 +61,9 @@ and text-button state now has a matching `*_frame_*` and `*_fill_*`
 standalone 128 x 32 TGA derived from the existing state by separating its
 interior pixels from the bevel pixels using the original alpha values.
 The two textures preserve original pixel RGB and alpha at source-pixel
-centers, with the same cap/UV geometry; only the frame receives the tint.
-The fill stays neutral. Check filtering at actual UI scale in game.
+centers, with the same cap/UV geometry; the frame receives its full runtime tint.
+Raised text-button fills receive a gentler tint from the frame color
+(70% blend from white); neutral panel and slot fills stay independent. Check filtering at actual UI scale in game.
 
 The text-button frame/fill derivatives now use stronger raised lighting:
 bright top, dark lower face, increased rim contrast, and inverted pressed

@@ -50,7 +50,9 @@ and atlas metadata for dimensions, UVs and alpha conventions.
 - Use dedicated thin, chamfered three-slice text-button artwork for all
   button states; do not stretch square item slots or full window frames.
   Reuse suitable controls for dropdowns and inputs before adding assets.
-  Keep checkbox/radio styling unchanged for now. Keep ornaments separate.
+  Reuse the shared square checkbox where applicable; retain existing
+  radio and native-control styling unless explicitly changed. Keep
+  ornaments separate.
 - Keep all states of an asset geometrically consistent. Vary lighting,
   tint and opacity, not dimensions.
 - Separate empty statusbar borders, neutral backgrounds and rectangular
@@ -87,8 +89,8 @@ recessed. Preserve the geometry and alpha. Apply the frame's RGB tint
 also to the face, blended 70% toward that tint from white via
 `Palette.buttonFillTintStrength`. Neutral controls remain neutral.
 Use the shared metallic button style for the Characters close button;
-the character selector uses the existing masked icon frame. Leave
-checkboxes unchanged.
+the character selector uses the existing masked icon frame. Reuse shared
+square checkbox artwork instead of adding new toggle assets.
 
 ### Inventory, bank and account rollout
 
@@ -100,8 +102,8 @@ versions of the existing family colors. Account uses neutral outer
 window, tab and close-button frames with a neutral translucent fill.
 Only individual character rows use class tints. Preserve native item
 interactions, cached snapshots, search dimming, XP bars and
-checkboxes. Search inputs, popup surfaces and native bank purchases are
-outside this first rollout.
+checkboxes. Bags/Bank header search uses the shared metallic input;
+popup surfaces and native bank purchases remain separate work.
 
 ### Item Rating editor
 
@@ -113,9 +115,10 @@ square checked indicator, not chamfered or native Blizzard artwork.
 Each dropdown row has a separate checkbox for tooltip visibility;
 clicking the profile label selects the editor independently. Hidden
 profiles remain editable and the checkbox keeps the dropdown open.
-Closing the editor, including Escape, closes its dropdown. Store visibility per character GUID,
-not per class; preserve the account-wide weight table, source columns
-and saved overrides. Appearance pending in-game feedback.
+Closing the editor, including Escape, closes its dropdown. Store visibility
+per character GUID for every supported class, not per class. Preserve
+account-wide weights, editor selection per class, source columns and
+saved overrides.
 
 ### Professions rollout
 
@@ -172,8 +175,8 @@ HUD control sizes and existing meter bar geometry. Preserve native map
 and quest actions, anchors, resize grips, and pooled navigation. Use
 mouse-transparent art for native map close/maximize/minimize controls;
 apply new native skin layout outside combat. The owner deferred the
-Minimap, action bars, unit frames, XP bar, timers, auras, nameplates and
-radial menu until a separate design round.
+Minimap, action bars, unit frames, XP bar, timers, swing timer, auras,
+cooldown viewers, nameplates and radial menu until a separate design round.
 
 ### Battle Shout reminder
 
@@ -188,8 +191,9 @@ and readable isActive state. Battle Shout's observed cooldown entry
 links all seven ranks. Show only in combat with the spell learned and
 a reliably matched inactive frame; active or unknown states hide it.
 Trust a readable inactive state without requiring an earlier positive
-observation. This initial-missing case and buffs from other Warriors
-still need in-game verification after the refactor.
+observation. The owner confirmed the final CDM-only reminder works in
+game. Initial-missing and other-Warrior buff cases have no separately
+recorded test results.
 UNIT_AURA is only an update signal; coalesce a delayed CDM read to
 allow Blizzard's refresh to complete. No direct aura queries, secret
 aura payloads, cast detection, cached expiry, duration estimates,
@@ -215,9 +219,8 @@ HUD and native windows: Targets, DamageMeter, ThreatMeter, Objective
 Tracker, Chat tabs, World Map, quest panels, loot and tooltips. Preserve
 semantic action colors (red reset and close glyphs), class/quality
 colors in data displays, existing background alpha, and inventory/bank
-semantic tints. The existing tooltip art is combined, so its dark fill
-receives the same RGB multiplier. Centralize the experimental tint
-through Palette:GetPlayerClassTint for easy adjustment after feedback.
+semantic tints. Centralize the player class tint through Palette:GetPlayerClassTint.
+Tooltips now use a separate frame and fill, as described below.
 
 ### Context-sensitive tooltip tint
 
@@ -290,5 +293,5 @@ increase the row pitch to 43 units (two-unit gap) and inset the gold
 amount three more units from the right. Preserve the 41-unit row height,
 32-unit profession icons, shortened XP bars, window size, ten visible
 rows and mouse-wheel scrolling without a scrollbar or page buttons.
-The frame remains visible at max level. Revised appearance pending
-in-game feedback.
+The frame remains visible at max level. The owner approved the revised
+character overview appearance.

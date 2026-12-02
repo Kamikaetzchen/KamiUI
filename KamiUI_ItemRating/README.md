@@ -1,7 +1,11 @@
 # KamiUI - Item Rating
 
 WoW Forever equipment comparisons with fixed, editable stat weights.
-**v0.7.0** includes four independent profiles for Druids:
+Supports Druid (4 profiles), Shaman (4 profiles) and Warrior (7 profiles).
+See the TOC for the current version. The shared tooltip visibility and
+editor behavior apply to all supported classes, including future profiles.
+
+Druid profiles:
 
 1. **Feral Cat** — SixtySim DPS reference (one boss, one minute).
 2. **Bear Threat** — SixtySim TPS reference (one boss, one minute).
@@ -25,7 +29,8 @@ an explicit unavailable-profile dialog instead of silently doing nothing.
 No new class weights are implied by the dialog.
 
 * The dropdown selects the profile whose values you are editing. The
-  choice is stored account-wide in `KamiUIDB.itemRating.editorSpec.DRUID`.
+  choice is stored account-wide per class in
+  `KamiUIDB.itemRating.editorSpec[classFile]`.
   Click a profile name to edit its weights; click the checkbox next to
   it to show or hide its tooltip line without closing the dropdown.
   The checkbox uses the same square artwork as Characters' Auto Equip.
@@ -41,7 +46,7 @@ No new class weights are implied by the dialog.
   Level restrictions still apply; Reset Defaults changes weights only.
 * **Current** contains the actual editable weights. Each profile stores
   independent overrides under
-  `KamiUIDB.itemRating.profiles.DRUID.<profileID>`.
+  `KamiUIDB.itemRating.profiles[classFile][profileID]`.
 * The read-only source column (SixtySim, Pawn Forever or Mobalytics)
   displays reference values. **Use** copies only published weights to
   Current; reference cells shown as `--` stay unchanged.
@@ -123,12 +128,13 @@ automatically assigned a Healing weight.
   TPS, mitigation or HPS increases.** They do not consider stat caps,
   current equipment, real fight length, talent deviations, procs or
   set-bonus effects.
-* The four profile scores have different units; compare items **within**
+* Different profile scores have different units; compare items **within**
   the same profile only, never Cat against Resto.
 * Items whose important value is an unscored effect show
   `Unscored effect` when there are no recognised numeric stats.
 * Native `C_Item.GetItemStats` must expose a stat for it to be scored,
-  except the preserved English/German flat-weapon-damage tooltip fallback.
+  except the English/German original-tooltip fallbacks for flat weapon
+  damage and selected Shaman/Warrior weapon or defensive stats.
 * Item Rating does not use dynamic talents, forms, Kings aura reads,
   live Crit/AP proxies, or a rotation model. The assumed raid setup
   is already reflected in each source.

@@ -1,28 +1,41 @@
 # KamiUI Modules
 
-KamiUI is split into a small core and independent feature addons.
+KamiUI is split into a shared core and independent feature addons.
+All feature addons require the KamiUI core. Consult their TOC files for
+additional dependencies, optional integrations and current versions.
 
 | Addon | Scope |
 | --- | --- |
-| KamiUI_UnitFrames | Player, target, pet, focus, secondary, party and raid frames |
-| KamiUI_RadialMenu | Q/E consumable wheels with per-character favorites |
+| KamiUI | Shared utilities, character identity, UI components, media, events and scheduling |
+| KamiUI_Account | Account-wide character overview, XP, item level, gold, professions and item finder |
 | KamiUI_ActionBars | Action bars, pet/stance bars, micro menu and bag bar |
-| KamiUI_Minimap | Minimap styling, layout and minimap overlays |
-| KamiUI_WorldMap | World map styling and customization |
-| KamiUI_Chat | Chat frames, tabs and chat styling |
-| KamiUI_ItemRating | Feral Cat item scores and equipped-item comparisons (AP-equivalent, provisional) |
-| KamiUI_ThreatMeter | Threat display and threat meter |
-| KamiUI_DamageMeter | Blizzard damage meter styling and layout |
-| KamiUI_SwingTimer | Native Forever swing timer styling and layout |
-| KamiUI_XPBar | Custom experience bar and max-level visibility |
-| KamiUI_Cooldowns | Blizzard cooldown viewer integration; Warrior Battle Shout reminder |
-| KamiUI_Bags | Unified inventory and bank, Bagnon-style |
-| KamiUI_Characters | Account-wide alt data, Altoholic-style |
 | KamiUI_Auras | Player/target buffs and debuffs |
+| KamiUI_Bags | Unified inventory and bank, Bagnon-style |
+| KamiUI_Characters | Character equipment, account-wide snapshots and Auto Equip |
+| KamiUI_Chat | Chat frames, tabs and chat styling |
+| KamiUI_Cooldowns | Blizzard cooldown viewer integration and Warrior Battle Shout reminder |
+| KamiUI_DamageMeter | Blizzard damage meter styling and layout |
+| KamiUI_InfoPanel | Location, XP, bags, durability, gold, performance and clock |
+| KamiUI_ItemRating | Editable Druid, Shaman and Warrior equipment scores and comparisons; per-character tooltip visibility |
+| KamiUI_Loot | Loot window styling and item slots |
+| KamiUI_Minimap | Minimap styling, layout and overlays |
 | KamiUI_Nameplates | Friendly and hostile nameplates |
-| KamiUI_RareAlert | Database-free rare NPC detection (nameplates, target, mouseover), sound and screen alert |
+| KamiUI_ObjectiveTracker | Objective tracker styling and controls |
+| KamiUI_Professions | Current and cached profession overview and crafting |
+| KamiUI_Quests | Native quest list, detail and NPC quest panels |
+| KamiUI_RadialMenu | Q/E consumable wheels with per-character favorites |
+| KamiUI_RareAlert | Database-free rare NPC detection, sound and screen alert |
+| KamiUI_SpellMetrics | Spell tooltip and action-bar damage/resource estimates |
+| KamiUI_SwingTimer | Native Forever swing timer styling and layout |
+| KamiUI_ThreatMeter | Threat display and threat meter |
+| KamiUI_Timers | Native aura and totem timer bars |
 | KamiUI_Tooltips | Unit, item, spell and hyperlink tooltips |
-| KamiUI_InfoPanel | Top information panel with location, XP, bags, durability, gold, performance and clock |
+| KamiUI_UnitFrames | Player, target, pet, focus, secondary, party and raid frames |
+| KamiUI_WorldMap | World map styling and customization |
+| KamiUI_XPBar | Custom experience bar and max-level visibility |
 
-All feature addons require the KamiUI core. Bags and Tooltips may optionally use
-KamiUI_Characters for account-wide item and character information.
+Account requires Characters and Bags and optionally integrates Professions
+and InfoPanel. Bags and Tooltips may optionally use Characters for
+account-wide item and character information. ItemRating also optionally
+uses Characters. Cooldowns optionally depends on Blizzard_CooldownViewer;
+its Battle Shout reminder requires manual CDM enablement and tracking.

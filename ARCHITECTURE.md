@@ -57,7 +57,11 @@ hide realm names and restrict API values.
   gameplay interactions when changing visuals.
 - Avoid frequent full rescans or texture allocation in hot paths; reuse
   cached data and widgets, and refresh on appropriate events.
-- Keep account-wide and character-specific settings separate.
+- Keep account-wide and character-specific settings separate. Item Rating
+  stores weights per class/profile and editor selection per class;
+  tooltip visibility is per full player GUID for all supported classes.
+  Legacy class visibility is copied once per character; empty visibility
+  tables must be retained. Do not persist visibility under fallback keys.
 
 ## Validation
 
