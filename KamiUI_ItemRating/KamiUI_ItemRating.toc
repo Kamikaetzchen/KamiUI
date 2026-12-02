@@ -2,7 +2,7 @@
 ## Title: KamiUI - Item Rating
 ## Notes: Multi-spec item scores and equipped-item comparisons
 ## Author: Kami Katze
-## Version: 0.10.1
+## Version: 0.11.0
 ## IconTexture: Interface\Icons\Ability_Druid_CatForm
 ## RequiredDeps: KamiUI
 ## OptionalDeps: KamiUI_Characters
@@ -16,6 +16,7 @@ Profiles\ShamanEnhancement.lua
 Profiles\ShamanElemental.lua
 Profiles\ShamanRestoration.lua
 Profiles\Warrior.lua
+Profiles\Hunter.lua
 Rating.lua
 Tooltip.lua
 Settings.lua

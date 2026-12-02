@@ -70,3 +70,7 @@ They do not require reopening completed design or implementation work.
 Remove resolved tasks once confirmed. Keep durable rules in DESIGN.md
 and ARCHITECTURE.md; record workflow rules in AGENTS.md. Use Git history
 for completed work rather than maintaining a second changelog.
+
+- [ ] Hunter Item Rating: verify four profiles, both references, level-60
+  hiding, ranged/melee DPS, ranged AP and scoped hit/crit item formats;
+  check comparisons against live equipment and tune heuristic weights.

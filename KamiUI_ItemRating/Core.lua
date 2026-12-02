@@ -13,13 +13,19 @@ Module.statFields = {
     { "ITEM_MOD_INTELLECT_SHORT", "Intellect" },
     { "ITEM_MOD_SPIRIT_SHORT", "Spirit" },
     { "ITEM_MOD_ATTACK_POWER_SHORT", "Attack Power" },
+    { "ITEM_MOD_RANGED_ATTACK_POWER_SHORT", "Ranged Attack Power", "HUNTER" },
     { "ITEM_MOD_FERAL_ATTACK_POWER_SHORT", "Feral Attack Power" },
     { "ITEM_MOD_CRIT_RATING_SHORT", "Crit Rating" },
     { "ITEM_MOD_HIT_RATING_SHORT", "Hit Rating" },
+    { "ITEM_MOD_HIT_RANGED_SHORT", "Ranged Hit Rating", "HUNTER" },
+    { "ITEM_MOD_HIT_MELEE_SHORT", "Melee Hit Rating", "HUNTER" },
+    { "ITEM_MOD_CRIT_RANGED_SHORT", "Ranged Crit Rating", "HUNTER" },
+    { "ITEM_MOD_CRIT_MELEE_SHORT", "Melee Crit Rating", "HUNTER" },
     { "ITEM_MOD_HASTE_RATING_SHORT", "Haste Rating" },
     { "ITEM_MOD_EXPERTISE_RATING_SHORT", "Expertise Rating" },
     { "ITEM_MOD_ARMOR_PENETRATION_RATING_SHORT", "Armor Pen. Rating" },
     { "ITEM_MOD_DAMAGE_PER_SECOND_SHORT", "Weapon DPS" },
+    { "KAMI_RANGED_DPS", "Ranged Weapon DPS", "HUNTER" },
     { "KAMI_OFF_HAND_DPS", "Off Hand DPS" },
     { "ITEM_MOD_WEAPON_DAMAGE_SHORT", "Weapon Damage" },
     { "KAMI_MAIN_HAND_SPEED", "Main Hand Speed (s)" },
@@ -39,12 +45,14 @@ Module.statFields = {
     { "ITEM_MOD_HEALTH_SHORT", "Health" },
 }
 
-function Module:NewWeightTable(source, extra)
+function Module:NewWeightTable(source, extra, classFile)
     local weights = {}
     for _, field in ipairs(self.statFields) do
-        local key = field[1]
-        weights[key] = (extra and extra[key])
-            or (source and source[key]) or 0
+        if not field[3] or field[3] == classFile then
+            local key = field[1]
+            weights[key] = (extra and extra[key])
+                or (source and source[key]) or 0
+        end
     end
     return weights
 end

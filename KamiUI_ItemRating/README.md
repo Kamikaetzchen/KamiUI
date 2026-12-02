@@ -1,7 +1,8 @@
 # KamiUI - Item Rating
 
 WoW Forever equipment comparisons with fixed, editable stat weights.
-Supports Druid (4 profiles), Shaman (4 profiles) and Warrior (7 profiles).
+Supports Druid (4 profiles), Shaman (4 profiles), Warrior (7 profiles)
+and Hunter (4 profiles).
 See the TOC for the current version. The shared tooltip visibility and
 editor behavior apply to all supported classes, including future profiles.
 
@@ -219,3 +220,31 @@ References:
 - https://kovarel.com/wow-forever/bis/warrior/protection
 - https://www.icy-veins.com/wow-forever/protection-warrior-leveling/
 - https://mobalytics.gg/wow-forever/classes/regen-troll-warrior-spirit-stacking-guide
+
+## Hunter profiles (0.11.0)
+
+Leveling, Beast Mastery, Marksmanship and Survival. Leveling is hidden
+at 60. Each has editable Current, SixtySim and Pawn Forever columns.
+Leveling uses the agreed offensive BM solo/dungeon heuristic (Agility 1,
+ranged DPS 7.5, RAP .45, Intellect .5, MP5 .6, Spirit .2, Stamina .1).
+The SixtySim reference is normalized from the Nov 5 level-20 BM solo
+simulation; endgame uses the Nov 28 one-minute single-boss benchmarks.
+Pawn uses BM leveling and the respective max scales, retrieved Dec 2.
+Reference values are sparse; only published supported stats are copied.
+Pawn rating conversions follow existing fixed Forever divisors.
+Endgame ranged DPS defaults use 14 x RAP (4.76 BM/MM, 2.8 Survival)
+as a heuristic; Survival melee DPS 5 is provisional. Hit defaults
+assume uncapped gear; scoped melee/ranged weights are local estimates
+unless published. No dynamic caps or level scaling.
+
+Hunter-only editor fields distinguish ranged AP, melee/ranged DPS, and
+scoped hit/crit. Native stats take priority; passive scoped EN/DE
+tooltip lines and legacy missile-weapon percentage bonuses are fallback
+inputs. Equal generic/scoped bonuses use the stronger contribution
+rather than double counting (ambiguous equal independent bonuses may
+be underestimated). Generic Weapon DPS means melee DPS for Hunter.
+No scoring changes intended for existing classes. Test actual Forever
+item keys, tooltip variants and weapon comparisons in game.
+
+Sources: https://sixtysim.com/guides/hunter/ and
+https://github.com/turlockmike/pawn-forever/blob/main/Pawn_Forever/Weights.lua

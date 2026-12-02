@@ -92,10 +92,13 @@ end
 
 -- Weapon speed is an intrinsic item property, not a combat stat.
 -- Read the original tooltip, never the equipped player's swing timer.
-local function ReadMainHandWeaponStats(link, stats, equipLoc, allowOffhand)
+local function ReadMainHandWeaponStats(link, stats, equipLoc, allowOffhand,
+    allowRanged)
     if equipLoc ~= "INVTYPE_WEAPON" and equipLoc ~= "INVTYPE_2HWEAPON"
         and equipLoc ~= "INVTYPE_WEAPONMAINHAND"
-        and not (allowOffhand and equipLoc == "INVTYPE_WEAPONOFFHAND") then
+        and not (allowOffhand and equipLoc == "INVTYPE_WEAPONOFFHAND")
+        and not (allowRanged and (equipLoc == "INVTYPE_RANGED"
+            or equipLoc == "INVTYPE_RANGEDRIGHT")) then
         return
     end
     if not C_TooltipInfo or not C_TooltipInfo.GetHyperlink then return end
@@ -192,6 +195,108 @@ local function IsMeleeWeapon(equipLoc)
         or equipLoc == "INVTYPE_2HWEAPON"
 end
 
+local function IsRangedWeapon(equipLoc)
+    return equipLoc == "INVTYPE_RANGED"
+        or equipLoc == "INVTYPE_RANGEDRIGHT"
+end
+
+-- Original-tooltip fallback for passive, explicitly scoped bonuses.
+-- Do not infer ranged stats from a generic attack power or rating line.
+local HUNTER_BONUSES = {
+    { key = "ITEM_MOD_RANGED_ATTACK_POWER_SHORT",
+        labels = { "ranged attack power", "fernkampfangriffskraft" } },
+    { key = "ITEM_MOD_HIT_RANGED_SHORT", divisor = 10,
+        labels = { "ranged hit", "ranged hit rating",
+            "fernkampftrefferwertung" } },
+    { key = "ITEM_MOD_HIT_MELEE_SHORT", divisor = 10,
+        labels = { "melee hit", "melee hit rating",
+            "nahkampftrefferwertung" } },
+    { key = "ITEM_MOD_CRIT_RANGED_SHORT", divisor = 14,
+        labels = { "ranged crit", "ranged crit rating",
+            "ranged critical strike", "ranged critical strike rating",
+            "kritische fernkampftrefferwertung" } },
+    { key = "ITEM_MOD_CRIT_MELEE_SHORT", divisor = 14,
+        labels = { "melee crit", "melee crit rating",
+            "melee critical strike", "melee critical strike rating",
+            "kritische nahkampftrefferwertung" } },
+}
+
+local function ReadHunterStats(link, stats, equipLoc)
+    ReadMainHandWeaponStats(link, stats, equipLoc, true, true)
+    if not C_TooltipInfo or not C_TooltipInfo.GetHyperlink then return end
+    local data = UI:SafeCall(C_TooltipInfo.GetHyperlink, link)
+    if not UI:CanAccessValue(data) or type(data) ~= "table"
+        or not UI:CanAccessValue(data.lines)
+        or type(data.lines) ~= "table" then return end
+
+    local found = {}
+    for _, line in ipairs(data.lines) do
+        if UI:CanAccessValue(line) and type(line) == "table" then
+            local raw = line.leftText
+            if UI:CanAccessValue(raw) and type(raw) == "string" then
+                local value = raw:gsub("|c%x%x%x%x%x%x%x%x", "")
+                    :gsub("|r", ""):lower()
+                local body = value:match("^equip:%s*(.+)$")
+                    or value:match("^anlegen:%s*(.+)$")
+                    or value:match("^(%+.+)$")
+                if body then
+                    body = body:gsub("%.$", "")
+                    for _, bonus in ipairs(HUNTER_BONUSES) do
+                        local amount
+                        for _, label in ipairs(bonus.labels) do
+                            amount = body:match("^%+([%d.,]+)%s+" .. label .. "$")
+                                or body:match("^increases%s+" .. label
+                                    .. "%s+by%s+([%d.,]+)$")
+                            if amount then break end
+                        end
+                        local percent
+                        if bonus.key == "ITEM_MOD_CRIT_RANGED_SHORT" then
+                            percent = body:match("^improves your chance to get "
+                                .. "a critical strike with missile weapons by "
+                                .. "([%d.,]+)%%$")
+                                or body:match("^%+([%d.,]+)%%%s+critical strike "
+                                    .. "with missile weapons$")
+                        elseif bonus.key == "ITEM_MOD_HIT_RANGED_SHORT" then
+                            percent = body:match("^improves your chance to hit "
+                                .. "with missile weapons by ([%d.,]+)%%$")
+                        end
+                        if bonus.divisor and not amount and not percent then
+                            for _, label in ipairs(bonus.labels) do
+                                percent = body:match("^%+([%d.,]+)%%%s+"
+                                    .. label .. "$")
+                                    or body:match("^increases%s+" .. label
+                                        .. "%s+by%s+([%d.,]+)%%$")
+                                if percent then break end
+                            end
+                        end
+                        local n = tonumber(((amount or percent or "")
+                            :gsub(",", ".")))
+                        if n then
+                            if percent then n = n * bonus.divisor end
+                            found[bonus.key] = (found[bonus.key] or 0) + n
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for key, amount in pairs(found) do
+        if not Number(stats[key]) then stats[key] = amount end
+    end
+end
+
+-- Unified and scoped rating keys may alias the same native item bonus.
+-- Keep distinct bonuses when their amounts differ; when equal, count
+-- the stronger contribution only. Ranged-only and melee-only are not
+-- aliases of one another.
+local HUNTER_SCOPED = {
+    ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "ITEM_MOD_ATTACK_POWER_SHORT",
+    ITEM_MOD_HIT_RANGED_SHORT = "ITEM_MOD_HIT_RATING_SHORT",
+    ITEM_MOD_HIT_MELEE_SHORT = "ITEM_MOD_HIT_RATING_SHORT",
+    ITEM_MOD_CRIT_RANGED_SHORT = "ITEM_MOD_CRIT_RATING_SHORT",
+    ITEM_MOD_CRIT_MELEE_SHORT = "ITEM_MOD_CRIT_RATING_SHORT",
+}
+
 local function IsCompatibleWeapon(profile, equipLoc, slot)
     local setup = profile.weaponSetup
     if not setup then return true end
@@ -268,6 +373,8 @@ function Module:RateItem(itemLink, profile, itemCache, slot)
         elseif profile.classFile == "WARRIOR" then
             ReadMainHandWeaponStats(itemLink, stats, equipLoc, true)
             ReadWarriorDefensiveStats(itemLink, stats, equipLoc)
+        elseif profile.classFile == "HUNTER" then
+            ReadHunterStats(itemLink, stats, equipLoc)
         end
         item = { equipLoc = equipLoc, stats = stats }
         if itemCache then itemCache[itemLink] = item end
@@ -275,12 +382,14 @@ function Module:RateItem(itemLink, profile, itemCache, slot)
     local equipLoc, stats = item.equipLoc, item.stats
     if not IsCompatibleWeapon(profile, equipLoc, slot) then return nil end
     local warrior = profile.classFile == "WARRIOR"
+    local hunter = profile.classFile == "HUNTER"
     local offhand = equipLoc == "INVTYPE_WEAPONOFFHAND" or slot == 17
 
     local score = 0
     local recognized = false
     local healingScore
     local spellDamageScore
+    local hunterAliases = {}
     for key, weight in pairs(profile.weights) do
         local amount = Number(stats[key])
         if warrior then
@@ -294,10 +403,23 @@ function Module:RateItem(itemLink, profile, itemCache, slot)
                     and Number(stats.ITEM_MOD_DAMAGE_PER_SECOND_SHORT) or nil
             end
         end
+        if hunter then
+            if key == "ITEM_MOD_DAMAGE_PER_SECOND_SHORT"
+                and not IsMeleeWeapon(equipLoc) then
+                amount = nil
+            elseif key == "KAMI_RANGED_DPS" then
+                amount = IsRangedWeapon(equipLoc)
+                    and Number(stats.ITEM_MOD_DAMAGE_PER_SECOND_SHORT) or nil
+            end
+        end
         if amount then
             -- Every profile weight is per raw point from GetItemStats.
             local weighted = amount * weight
-            if profile.exclusiveHealingPower
+            local generic = hunter and HUNTER_SCOPED[key]
+            if generic and amount == Number(stats[generic]) then
+                hunterAliases[generic] = math.max(
+                    hunterAliases[generic] or 0, weighted)
+            elseif profile.exclusiveHealingPower
                 and (key == "ITEM_MOD_SPELL_POWER_SHORT"
                     or key == "ITEM_MOD_SPELL_HEALING_DONE_SHORT") then
                 -- Some items expose both API keys for the same spell
@@ -312,6 +434,10 @@ function Module:RateItem(itemLink, profile, itemCache, slot)
             end
             recognized = true
         end
+    end
+    for key, weighted in pairs(hunterAliases) do
+        local genericScore = Number(stats[key]) * (profile.weights[key] or 0)
+        score = score + math.max(0, weighted - genericScore)
     end
     if healingScore then score = score + healingScore end
     if spellDamageScore then score = score + spellDamageScore end

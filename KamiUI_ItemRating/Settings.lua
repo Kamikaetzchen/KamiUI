@@ -9,7 +9,13 @@ local SOURCE_WIDTH = 96
 local SOURCE_X = 238
 local ROW_BASE_WIDTH = 242
 
-local FIELDS = Module.statFields
+local FIELDS = {}
+local _, classFile = UnitClass("player")
+for _, field in ipairs(Module.statFields) do
+    if not field[3] or field[3] == classFile then
+        FIELDS[#FIELDS + 1] = field
+    end
+end
 
 local CAP_INFO = {
     ITEM_MOD_HIT_RATING_SHORT = {
