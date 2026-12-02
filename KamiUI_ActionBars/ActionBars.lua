@@ -864,6 +864,15 @@ local function UpdatePetBar()
 
         local start, duration, enable = GetPetActionCooldown(index)
         CooldownFrame_Set(button.cooldown, start, duration, enable)
+
+        -- Match Blizzard's pet bar cooldown refresh for the hovered
+        -- button. Its existing OnEnter hook preserves the cursor anchor.
+        if not GameTooltip:IsForbidden()
+            and GameTooltip:IsShown()
+            and GameTooltip:IsOwned(button)
+            and type(button.OnEnter) == "function" then
+            button:OnEnter(button)
+        end
     end
 end
 

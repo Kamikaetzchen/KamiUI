@@ -170,9 +170,12 @@ Preserve the skill rank and character name in the crafting title.
 ### Action bars
 
 Use the shared cursor-right tooltip anchor for regular and pet action
-buttons. Pet buttons retain Blizzard's native tooltip content and
-refresh behavior; re-anchor only their owned GameTooltip after hover
-or refresh. Do not rebuild tooltip data or change secure pet actions.
+buttons. Pet buttons retain Blizzard's native tooltip content.
+During pet bar updates, refresh the currently visible, owned GameTooltip
+through the native button OnEnter method, matching Blizzard's cooldown
+update path. Reapply the cursor anchor through the existing hook.
+Do not parse tooltip data, add polling or change secure pet actions.
+Live cooldown refresh still needs in-game validation.
 
 Keep pet buttons unlocked like regular action buttons, independently of
 Blizzard's lockActionBars setting. Allow native pet action pickup and
