@@ -679,6 +679,12 @@ local function LayoutBar6(bar)
     end
 end
 
+local function AnchorPetTooltip(button)
+    if not GameTooltip:IsForbidden() and GameTooltip:IsOwned(button) then
+        GameTooltip:SetAnchorType(Styles.Tooltip.anchor)
+    end
+end
+
 local function CreatePetBar()
     if Module.petBar or not PetActionButtonMixin then
         return
@@ -704,6 +710,13 @@ local function CreatePetBar()
         button:SetID(index)
         button.index = index
         button:SetSize(Layout.SECONDARY_BUTTON_SIZE, Layout.SECONDARY_BUTTON_SIZE)
+
+        -- Preserve the native tooltip content and re-anchor after hover
+        -- and native tooltip refreshes, without calling SetOwner again.
+        button:HookScript("OnEnter", AnchorPetTooltip)
+        if type(button.OnEnter) == "function" then
+            hooksecurefunc(button, "OnEnter", AnchorPetTooltip)
+        end
 
         button:SetScript("OnDragStart", function(self)
             if InCombatLockdown and InCombatLockdown() then
