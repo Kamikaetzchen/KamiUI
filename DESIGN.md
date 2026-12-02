@@ -179,10 +179,10 @@ Blizzard's lockActionBars setting. Allow native pet action pickup and
 drop outside combat only. Empty slots are transparent at rest; reveal
 them while dragging a pet action outside combat. Keep the buttons and
 their layout intact, changing alpha rather than protected visibility.
-Refresh after pickup/drop and grid events; pet-specific grid events
-are optional because Forever may not support them. Watch for cursor
-release only during an active pet drag, including cancellation with
-Escape. Do not register CURSOR_UPDATE (unsupported in Forever).
+Use the existing pet bar update events; no additional grid events or
+cursor polling. The owner confirmed unlocked dragging, transparent
+empty slots and their reveal during dragging in game. Do not register
+CURSOR_UPDATE (unsupported in Forever).
 
 ### Compact and native windows
 

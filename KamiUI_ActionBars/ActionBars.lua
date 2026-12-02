@@ -685,31 +685,6 @@ local function AnchorPetTooltip(button)
     end
 end
 
-local UpdatePetBar
-local petGridCheckPending = false
-
-local function ShouldShowPetGrid()
-    local cursorType = UI:SafeCall(GetCursorInfo)
-    return UI:CanAccessValue(cursorType)
-        and cursorType == "petaction"
-        and not (InCombatLockdown and InCombatLockdown())
-end
-
--- Some clients do not emit pet grid events. While a pet action is
--- on the cursor, watch only for its release (including Escape).
-local function CheckPetGrid()
-    if ShouldShowPetGrid() then
-        C_Timer.After(0.1, CheckPetGrid)
-    else
-        petGridCheckPending = false
-        UpdatePetBar()
-    end
-end
-
-local function QueuePetBarUpdate()
-    C_Timer.After(0, UpdatePetBar)
-end
-
 local function CreatePetBar()
     if Module.petBar or not PetActionButtonMixin then
         return
@@ -752,7 +727,6 @@ local function CreatePetBar()
             -- Match our unlocked regular action bars.
             self:SetChecked(false)
             PickupPetAction(self:GetID())
-            QueuePetBarUpdate()
         end)
 
         button:SetScript("OnReceiveDrag", function(self)
@@ -760,10 +734,9 @@ local function CreatePetBar()
                 return
             end
 
-            if ShouldShowPetGrid() then
+            if GetCursorInfo() == "petaction" then
                 self:SetChecked(false)
                 PickupPetAction(self:GetID())
-                QueuePetBarUpdate()
             end
         end)
 
@@ -842,17 +815,16 @@ local function CreatePetBar()
     Module.petBar = frame
 end
 
-UpdatePetBar = function()
+local function UpdatePetBar()
     local frame = Module.petBar
     if not frame then
         return
     end
 
-    local showGrid = ShouldShowPetGrid()
-    if showGrid and not petGridCheckPending then
-        petGridCheckPending = true
-        C_Timer.After(0.1, CheckPetGrid)
-    end
+    local cursorType = UI:SafeCall(GetCursorInfo)
+    local showGrid = UI:CanAccessValue(cursorType)
+        and cursorType == "petaction"
+        and not (InCombatLockdown and InCombatLockdown())
 
     for index, button in ipairs(frame.buttons) do
         local name, texture, isToken, isActive, autoCastAllowed,
@@ -1577,17 +1549,6 @@ function Module:Initialize()
     }) do
         UI:RegisterEvent(event, UpdatePetBar)
     end
-
-    -- The regular grid events are already used by LibActionButton.
-    UI:RegisterEvent("ACTIONBAR_SHOWGRID", QueuePetBarUpdate)
-    UI:RegisterEvent("ACTIONBAR_HIDEGRID", QueuePetBarUpdate)
-
-    -- Pet grid events are client-dependent; keep optional registrations
-    -- off the shared dispatcher so an unknown event cannot abort setup.
-    local petGridEvents = CreateFrame("Frame")
-    petGridEvents:SetScript("OnEvent", QueuePetBarUpdate)
-    pcall(petGridEvents.RegisterEvent, petGridEvents, "PET_BAR_SHOWGRID")
-    pcall(petGridEvents.RegisterEvent, petGridEvents, "PET_BAR_HIDEGRID")
 
     UI:RegisterEvent("UNIT_PET", function(_, unit)
         if unit == "player" then
