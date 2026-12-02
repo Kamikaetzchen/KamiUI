@@ -221,7 +221,18 @@ local HUNTER_BONUSES = {
             "kritische nahkampftrefferwertung" } },
 }
 
+-- Unified and scoped keys may alias a native item bonus.
+-- Equal unresolved bonuses are counted once at the stronger weight.
+local HUNTER_SCOPED = {
+    ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "ITEM_MOD_ATTACK_POWER_SHORT",
+    ITEM_MOD_HIT_RANGED_SHORT = "ITEM_MOD_HIT_RATING_SHORT",
+    ITEM_MOD_HIT_MELEE_SHORT = "ITEM_MOD_HIT_RATING_SHORT",
+    ITEM_MOD_CRIT_RANGED_SHORT = "ITEM_MOD_CRIT_RATING_SHORT",
+    ITEM_MOD_CRIT_MELEE_SHORT = "ITEM_MOD_CRIT_RATING_SHORT",
+}
+
 local function ReadHunterStats(link, stats, equipLoc)
+
     ReadMainHandWeaponStats(link, stats, equipLoc, true, true)
     if not C_TooltipInfo or not C_TooltipInfo.GetHyperlink then return end
     local data = UI:SafeCall(C_TooltipInfo.GetHyperlink, link)
@@ -230,6 +241,7 @@ local function ReadHunterStats(link, stats, equipLoc)
         or type(data.lines) ~= "table" then return end
 
     local found = {}
+    local genericShown = {}
     for _, line in ipairs(data.lines) do
         if UI:CanAccessValue(line) and type(line) == "table" then
             local raw = line.leftText
@@ -241,6 +253,24 @@ local function ReadHunterStats(link, stats, equipLoc)
                     or value:match("^(%+.+)$")
                 if body then
                     body = body:gsub("%.$", "")
+                    local function Matches(label)
+                        return body:match("^%+[%d.,]+%s+" .. label .. "$")
+                            or body:match("^increases%s+" .. label
+                                .. "%s+by%s+[%d.,]+$")
+                    end
+                    if Matches("attack power")
+                        or Matches("angriffskraft") then
+                        genericShown.ITEM_MOD_ATTACK_POWER_SHORT = true
+                    end
+                    if Matches("hit rating") or Matches("hit")
+                        or Matches("trefferwertung") then
+                        genericShown.ITEM_MOD_HIT_RATING_SHORT = true
+                    end
+                    if Matches("crit rating")
+                        or Matches("critical strike rating")
+                        or Matches("kritische trefferwertung") then
+                        genericShown.ITEM_MOD_CRIT_RATING_SHORT = true
+                    end
                     for _, bonus in ipairs(HUNTER_BONUSES) do
                         local amount
                         for _, label in ipairs(bonus.labels) do
@@ -282,20 +312,16 @@ local function ReadHunterStats(link, stats, equipLoc)
     end
     for key, amount in pairs(found) do
         if not Number(stats[key]) then stats[key] = amount end
+        local generic = HUNTER_SCOPED[key]
+        -- An explicit scoped tooltip can disambiguate a generic API
+        -- alias. Do not remove a separately displayed general bonus.
+        if not genericShown[generic]
+            and Number(stats[generic]) == amount
+            and Number(stats[key]) == amount then
+            stats[generic] = nil
+        end
     end
 end
-
--- Unified and scoped rating keys may alias the same native item bonus.
--- Keep distinct bonuses when their amounts differ; when equal, count
--- the stronger contribution only. Ranged-only and melee-only are not
--- aliases of one another.
-local HUNTER_SCOPED = {
-    ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "ITEM_MOD_ATTACK_POWER_SHORT",
-    ITEM_MOD_HIT_RANGED_SHORT = "ITEM_MOD_HIT_RATING_SHORT",
-    ITEM_MOD_HIT_MELEE_SHORT = "ITEM_MOD_HIT_RATING_SHORT",
-    ITEM_MOD_CRIT_RANGED_SHORT = "ITEM_MOD_CRIT_RATING_SHORT",
-    ITEM_MOD_CRIT_MELEE_SHORT = "ITEM_MOD_CRIT_RATING_SHORT",
-}
 
 local function IsCompatibleWeapon(profile, equipLoc, slot)
     local setup = profile.weaponSetup

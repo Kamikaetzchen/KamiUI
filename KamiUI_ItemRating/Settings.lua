@@ -13,7 +13,12 @@ local FIELDS = {}
 local _, classFile = UnitClass("player")
 for _, field in ipairs(Module.statFields) do
     if not field[3] or field[3] == classFile then
-        FIELDS[#FIELDS + 1] = field
+        if classFile == "HUNTER"
+            and field[1] == "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" then
+            FIELDS[#FIELDS + 1] = { field[1], "Melee Weapon DPS" }
+        else
+            FIELDS[#FIELDS + 1] = field
+        end
     end
 end
 

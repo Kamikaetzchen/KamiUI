@@ -240,9 +240,10 @@ unless published. No dynamic caps or level scaling.
 Hunter-only editor fields distinguish ranged AP, melee/ranged DPS, and
 scoped hit/crit. Native stats take priority; passive scoped EN/DE
 tooltip lines and legacy missile-weapon percentage bonuses are fallback
-inputs. Equal generic/scoped bonuses use the stronger contribution
+inputs. An explicit scoped tooltip can disambiguate an equal generic API alias;
+unresolved equal generic/scoped bonuses use the stronger contribution
 rather than double counting (ambiguous equal independent bonuses may
-be underestimated). Generic Weapon DPS means melee DPS for Hunter.
+be underestimated). The Hunter editor labels melee DPS explicitly.
 No scoring changes intended for existing classes. Test actual Forever
 item keys, tooltip variants and weapon comparisons in game.
 
