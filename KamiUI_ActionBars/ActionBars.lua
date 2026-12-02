@@ -718,17 +718,15 @@ local function CreatePetBar()
             hooksecurefunc(button, "OnEnter", AnchorPetTooltip)
         end
 
+        button:RegisterForDrag("LeftButton", "RightButton")
         button:SetScript("OnDragStart", function(self)
             if InCombatLockdown and InCombatLockdown() then
                 return
             end
 
-            if not Settings.GetValue("lockActionBars")
-                or IsModifiedClick("PICKUPACTION")
-            then
-                self:SetChecked(false)
-                PickupPetAction(self:GetID())
-            end
+            -- Match our unlocked regular action bars.
+            self:SetChecked(false)
+            PickupPetAction(self:GetID())
         end)
 
         button:SetScript("OnReceiveDrag", function(self)
@@ -823,6 +821,11 @@ local function UpdatePetBar()
         return
     end
 
+    local cursorType = UI:SafeCall(GetCursorInfo)
+    local showGrid = UI:CanAccessValue(cursorType)
+        and cursorType == "petaction"
+        and not (InCombatLockdown and InCombatLockdown())
+
     for index, button in ipairs(frame.buttons) do
         local name, texture, isToken, isActive, autoCastAllowed,
             autoCastEnabled = GetPetActionInfo(index)
@@ -836,6 +839,11 @@ local function UpdatePetBar()
         end
 
         button.icon:SetShown(texture ~= nil)
+        -- Alpha keeps empty slots available as drop targets without
+        -- changing protected button visibility or layout in combat.
+        if UI:CanAccessValue(texture) then
+            button:SetAlpha((texture ~= nil or showGrid) and 1 or 0)
+        end
         button:SetChecked(isActive and true or false)
         if button.AutoCastOverlay then
             button.AutoCastOverlay:SetShown(autoCastAllowed and true or false)
@@ -1534,6 +1542,9 @@ function Module:Initialize()
         "PET_BAR_UPDATE_COOLDOWN",
         "PET_BAR_UPDATE_USABLE",
         "PET_UI_UPDATE",
+        "CURSOR_UPDATE",
+        "PLAYER_REGEN_DISABLED",
+        "PLAYER_REGEN_ENABLED",
         "PLAYER_TARGET_CHANGED",
         "PLAYER_MOUNT_DISPLAY_CHANGED",
     }) do

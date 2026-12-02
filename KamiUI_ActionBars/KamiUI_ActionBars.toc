@@ -2,7 +2,7 @@
 ## Title: KamiUI - ActionBars
 ## Notes: Action bars module for KamiUI
 ## Author: Kami Katze
-## Version: 0.2.2
+## Version: 0.2.3
 ## IconTexture: Interface\Icons\INV_Sword_04
 ## RequiredDeps: KamiUI
 

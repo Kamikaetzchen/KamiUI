@@ -167,12 +167,18 @@ current character's offline bank. Keep Characters level/class subtitle;
 Professions uses one title line and removes redundant overview labels.
 Preserve the skill rank and character name in the crafting title.
 
-### Action bar tooltips
+### Action bars
 
 Use the shared cursor-right tooltip anchor for regular and pet action
 buttons. Pet buttons retain Blizzard's native tooltip content and
 refresh behavior; re-anchor only their owned GameTooltip after hover
 or refresh. Do not rebuild tooltip data or change secure pet actions.
+
+Keep pet buttons unlocked like regular action buttons, independently of
+Blizzard's lockActionBars setting. Allow native pet action pickup and
+drop outside combat only. Empty slots are transparent at rest; reveal
+them while dragging a pet action outside combat. Keep the buttons and
+their layout intact, changing alpha rather than protected visibility.
 
 ### Compact and native windows
 
