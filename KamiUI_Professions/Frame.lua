@@ -403,6 +403,99 @@ if Enum and Enum.RecipeRequirementType then
     ] = "AreaRequirement"
 end
 
+-- Only location requirements need polling. Totem requirements describe
+-- inventory tools and are covered by the normal bag refresh.
+local function GetLocationRequirementState(requirements)
+    local types = Enum and Enum.RecipeRequirementType
+    if not types or not UI:CanAccessValue(requirements)
+        or type(requirements) ~= "table" then
+        return nil
+    end
+
+    local state = {}
+    for _, requirement in ipairs(requirements) do
+        if not UI:CanAccessValue(requirement)
+            or type(requirement) ~= "table"
+            or not UI:CanAccessValue(requirement.type) then
+            return nil
+        end
+
+        local kind = requirement.type
+        if kind ~= nil and (kind == types.SpellFocus
+            or kind == types.Area) then
+            if not UI:CanAccessValue(requirement.name)
+                or type(requirement.name) ~= "string"
+                or not UI:CanAccessValue(requirement.met) then
+                return nil
+            end
+            state[tostring(kind) .. ":" .. requirement.name] =
+                requirement.met ~= false
+        end
+    end
+    return state
+end
+
+local function LocationRequirementsChanged(previous, current)
+    for key, met in pairs(previous) do
+        if current[key] ~= met then return true end
+    end
+    for key in pairs(current) do
+        if previous[key] == nil then return true end
+    end
+    return false
+end
+
+function Module:StopLocationRequirementWatch()
+    if self.locationRequirementTicker then
+        self.locationRequirementTicker:Cancel()
+        self.locationRequirementTicker = nil
+    end
+    self.locationRequirementRecipe = nil
+    self.locationRequirementState = nil
+end
+
+function Module:WatchLocationRequirements(recipeID, requirements)
+    local state = GetLocationRequirementState(requirements)
+    if not state or not next(state) or not self.frame:IsShown() then
+        self:StopLocationRequirementWatch()
+        return
+    end
+
+    if self.locationRequirementTicker
+        and self.locationRequirementRecipe == recipeID then
+        self.locationRequirementState = state
+        return
+    end
+
+    self:StopLocationRequirementWatch()
+    self.locationRequirementRecipe = recipeID
+    self.locationRequirementState = state
+    self.locationRequirementTicker = C_Timer.NewTicker(0.5, function()
+        local frame = self.frame
+        local _, _, isCurrent = GetViewedCharacter()
+        if not frame or not frame:IsShown()
+            or not frame.craftingPage:IsShown()
+            or self.selectedRecipeID ~= recipeID
+            or not isCurrent or self:GetDisplayedCachedProfession() then
+            self:StopLocationRequirementWatch()
+            return
+        end
+
+        -- This API returns every requirement; only compare the location
+        -- subset. No bag scan or UI rebuild on an unchanged result.
+        local requirements = UI:SafeCall(
+            C_TradeSkillUI.GetRecipeRequirements, recipeID
+        )
+        local current = GetLocationRequirementState(requirements)
+        if current and LocationRequirementsChanged(
+            self.locationRequirementState, current
+        ) then
+            self.locationRequirementState = current
+            self:RefreshRecipeDetails()
+        end
+    end)
+end
+
 local function FormatRecipeRequirements(requirements)
     local formatted = {}
     local fallback = {}
@@ -2066,6 +2159,7 @@ function Module:CreateFrame()
     end)
 
     frame:SetScript("OnHide", function()
+        Module:StopLocationRequirementWatch()
         Module.craftBatch = nil
         Module.viewCharacterKey = nil
         Module.cachedProfessionID = nil
@@ -2807,6 +2901,7 @@ function Module:RefreshRecipeDetails()
     local frame = self.frame
 
     if not frame or not frame.craftingPage:IsShown() then
+        self:StopLocationRequirementWatch()
         return
     end
 
@@ -2869,6 +2964,7 @@ function Module:RefreshRecipeDetails()
     self.craftingReagents = nil
 
     if not recipeID then
+        self:StopLocationRequirementWatch()
         frame.recipeTitle:SetText("Select a recipe")
         SetScrollHeight(
             frame.detailScroll,
@@ -2879,6 +2975,7 @@ function Module:RefreshRecipeDetails()
     end
 
     if cachedProfession or not isCurrent then
+        self:StopLocationRequirementWatch()
         local cached = cachedProfession
             and cachedProfession.recipes
             and cachedProfession.recipes[recipeID]
@@ -2908,6 +3005,7 @@ function Module:RefreshRecipeDetails()
     )
 
     if not info then
+        self:StopLocationRequirementWatch()
         frame.recipeTitle:SetText(
             "Recipe " .. tostring(recipeID)
         )
@@ -3096,6 +3194,7 @@ function Module:RefreshRecipeDetails()
         end
     end
 
+    self:WatchLocationRequirements(recipeID, requirements)
     local requirementsText = FormatRecipeRequirements(requirements)
     local hasRequirements = requirementsText ~= ""
 
@@ -3559,6 +3658,7 @@ function Module:RefreshFrame()
     if showCrafting then
         self:RefreshCrafting()
     else
+        self:StopLocationRequirementWatch()
         self:RefreshOverview()
     end
 end

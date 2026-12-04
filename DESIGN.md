@@ -131,6 +131,14 @@ saved overrides.
 
 ### Professions rollout
 
+While a live recipe with SpellFocus or Area requirements is selected,
+poll GetRecipeRequirements every 500 ms. Compare only location
+requirement status; refresh the selected recipe details only on a
+change, not the recipe list. Inventory-only Totem requirements use the
+existing bag/event refresh. The API returns all requirement types;
+do not add independent inventory scans. Cancel the ticker when leaving
+the recipe, switching to cached/overview views or closing the window.
+
 Use a neutral metallic window and recipe-list panel. Preserve the gold
 primary-profession card hierarchy with the existing gold palette, reuse
 masked slot artwork for profession icons, abilities, reagents and recipe
