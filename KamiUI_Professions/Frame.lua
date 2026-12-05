@@ -2908,6 +2908,9 @@ function Module:RefreshRecipeDetails()
     local recipeID = self.selectedRecipeID
     local _, _, isCurrent = GetViewedCharacter()
     local cachedProfession = self:GetDisplayedCachedProfession()
+    local readOnly = cachedProfession ~= nil or not isCurrent
+    local cached = cachedProfession and cachedProfession.recipes
+        and cachedProfession.recipes[recipeID] or nil
 
     ClearReagentRows(frame)
     frame.priceTotalLabel:Hide()
@@ -2974,47 +2977,30 @@ function Module:RefreshRecipeDetails()
         return
     end
 
-    if cachedProfession or not isCurrent then
+    -- Offline recipe metadata is addressed by spell ID, not by opening
+    -- the alt's profession. Do not use current-player crafting state.
+    if readOnly then
         self:StopLocationRequirementWatch()
-        local cached = cachedProfession
-            and cachedProfession.recipes
-            and cachedProfession.recipes[recipeID]
-            or nil
-
-        frame.recipeTitle:SetText(
-            cached and cached.name
-            or ("Recipe " .. tostring(recipeID))
-        )
-        frame.recipeSubTitle:SetText("Cached recipe data")
-        frame.outputName:SetText(
-            "Open this profession on that character "
-            .. "to view reagents and crafting details."
-        )
-        frame.outputName:SetTextColor(unpack(Palette.muted))
-        SetScrollHeight(
-            frame.detailScroll,
-            frame.detailContent,
-            frame.detailScroll:GetHeight()
-        )
-        return
     end
 
-    local info = UI:SafeCall(
-        C_TradeSkillUI.GetRecipeInfo,
-        recipeID
-    )
+    local info = C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo
+        and UI:SafeCall(C_TradeSkillUI.GetRecipeInfo, recipeID)
+        or nil
 
-    if not info then
-        self:StopLocationRequirementWatch()
-        frame.recipeTitle:SetText(
-            "Recipe " .. tostring(recipeID)
-        )
-        return
+    if not UI:CanAccessValue(info) or type(info) ~= "table" then
+        if not readOnly then
+            self:StopLocationRequirementWatch()
+            frame.recipeTitle:SetText("Recipe " .. tostring(recipeID))
+            return
+        end
+        info = {}
     end
 
-    frame.recipeTitle:SetText(info.name or "Recipe")
+    local recipeName = (readOnly and cached and cached.name)
+        or info.name or ("Recipe " .. tostring(recipeID))
+    frame.recipeTitle:SetText(recipeName)
 
-    if frame.trackRecipe
+    if not readOnly and frame.trackRecipe
         and C_TradeSkillUI.IsRecipeTracked
         and C_TradeSkillUI.SetRecipeTracked
     then
@@ -3033,7 +3019,9 @@ function Module:RefreshRecipeDetails()
         frame.trackRecipe:Show()
     end
 
-    self.maxCraftable = GetRecipeCraftableCount(recipeID, info)
+    if not readOnly then
+        self.maxCraftable = GetRecipeCraftableCount(recipeID, info)
+    end
 
     local durationText = ""
     if self.maxCraftable > 0 then
@@ -3046,34 +3034,71 @@ function Module:RefreshRecipeDetails()
         end
     end
 
-    frame.recipeSubTitle:SetText(
-        string.format(
-            "Craftable: %d%s%s",
-            self.maxCraftable,
-            durationText,
-            info.disabledReason
-                and ("  -  " .. info.disabledReason)
-                or ""
+    if readOnly then
+        frame.recipeSubTitle:SetText("Cached recipe - read only")
+        Components:SetButtonText(frame.craftButton, "Read only")
+    else
+        frame.recipeSubTitle:SetText(
+            string.format(
+                "Craftable: %d%s%s",
+                self.maxCraftable,
+                durationText,
+                info.disabledReason
+                    and ("  -  " .. info.disabledReason)
+                    or ""
+            )
         )
-    )
+    end
 
-    local schematic = C_TradeSkillUI.GetRecipeSchematic
+    local schematic = C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic
         and UI:SafeCall(
             C_TradeSkillUI.GetRecipeSchematic,
             recipeID,
             false
         )
         or nil
-    local craftingReagents = BuildDefaultCraftingReagents(schematic)
-    self.craftingReagents = craftingReagents
+    if not UI:CanAccessValue(schematic)
+        or type(schematic) ~= "table" then
+        schematic = nil
+    end
 
-    local output = C_TradeSkillUI.GetRecipeOutputItemData
+    local reagentSlots = schematic and schematic.reagentSlotSchematics
+    if not UI:CanAccessValue(reagentSlots)
+        or type(reagentSlots) ~= "table" then
+        reagentSlots = nil
+    end
+    local missingSchematic = readOnly and (not reagentSlots
+        or (#reagentSlots == 0 and cached and cached.reagents
+            and #cached.reagents > 0))
+    local craftingReagents = BuildDefaultCraftingReagents(
+        reagentSlots and schematic or nil
+    )
+    if not readOnly then
+        self.craftingReagents = craftingReagents
+    end
+
+    -- Fall back only to existing cached ingredient IDs. Quantities are
+    -- deliberately unknown, so never calculate costs from these rows.
+    if missingSchematic then
+        reagentSlots = {}
+        for _, itemID in ipairs(cached and cached.reagents or {}) do
+            reagentSlots[#reagentSlots + 1] = {
+                reagents = { { itemID = itemID } },
+            }
+        end
+        frame.recipeSubTitle:SetText("Cached recipe - incomplete details")
+    end
+
+    local output = C_TradeSkillUI and C_TradeSkillUI.GetRecipeOutputItemData
         and UI:SafeCall(
             C_TradeSkillUI.GetRecipeOutputItemData,
             recipeID,
             craftingReagents
         )
         or nil
+    if not UI:CanAccessValue(output) or type(output) ~= "table" then
+        output = nil
+    end
     local outputItemID = output and output.itemID
         or schematic and schematic.outputItemID
         or nil
@@ -3083,12 +3108,12 @@ function Module:RefreshRecipeDetails()
         output and output.hyperlink,
         output and output.icon
             or schematic and schematic.icon
-            or info.icon
+            or info.icon or (cached and cached.icon)
     )
     local outputName = outputData.itemID
         and outputData.name
         or schematic and schematic.name
-        or info.name
+        or recipeName
         or outputData.name
     local quantityText = ""
 
@@ -3112,10 +3137,13 @@ function Module:RefreshRecipeDetails()
         quality = outputData.quality,
         countText = quantityText,
         tooltip = function(tooltip)
-            return SetRecipeResultTooltip(
-                tooltip,
-                recipeID
-            )
+            if readOnly and outputData.itemID
+                and SetRecipeReagentTooltip(
+                    tooltip, nil, nil, outputData.itemID
+                ) then
+                return true
+            end
+            return SetRecipeResultTooltip(tooltip, recipeID)
         end,
     })
     frame.outputSlot:Show()
@@ -3129,11 +3157,15 @@ function Module:RefreshRecipeDetails()
     -- recipes make one item; some produce a fixed batch instead.
     local outputCount = schematic and schematic.quantityMin or 1
     local maxOutputCount = schematic and schematic.quantityMax or outputCount
-    local fixedOutput = type(outputCount) == "number"
+    local knownOutput = not readOnly
+        or (schematic and type(schematic.quantityMin) == "number"
+            and schematic.quantityMin >= 1)
+    local fixedOutput = knownOutput and type(outputCount) == "number"
         and type(maxOutputCount) == "number"
         and outputCount >= 1 and outputCount == maxOutputCount
-    local vendorValue = vendorPrice and vendorPrice * outputCount
-    local ahValue = ahPrice and ahPrice * outputCount
+    local vendorValue = knownOutput and vendorPrice
+        and vendorPrice * outputCount
+    local ahValue = knownOutput and ahPrice and ahPrice * outputCount
 
     if vendorValue then
         frame.outputVendorPrice:SetText(FormatCraftMoney(vendorValue))
@@ -3166,7 +3198,7 @@ function Module:RefreshRecipeDetails()
         frame.outputAHPrice:Show()
     end
 
-    local description = C_TradeSkillUI.GetRecipeDescription
+    local description = C_TradeSkillUI and C_TradeSkillUI.GetRecipeDescription
         and UI:SafeCall(
             C_TradeSkillUI.GetRecipeDescription,
             recipeID,
@@ -3174,28 +3206,63 @@ function Module:RefreshRecipeDetails()
         )
         or nil
 
+    if not UI:CanAccessValue(description)
+        or type(description) ~= "string" then
+        description = nil
+    end
+    if readOnly and (not description or description == "")
+        and C_Spell and C_Spell.GetSpellDescription then
+        local spellText = UI:SafeCall(C_Spell.GetSpellDescription, recipeID)
+        if UI:CanAccessValue(spellText)
+            and type(spellText) == "string" then
+            description = spellText
+        end
+    end
+    if readOnly and missingSchematic then
+        description = (description and description ~= ""
+            and (description .. "\n\n") or "")
+            .. "Material quantities unavailable."
+    end
+
     frame.description:SetText(description or "")
     frame.description:SetHeight(
         math.max(1, frame.description:GetStringHeight() or 0)
     )
 
-    local requirements = C_TradeSkillUI.GetRecipeRequirements
+    local requirements = C_TradeSkillUI and C_TradeSkillUI.GetRecipeRequirements
         and UI:SafeCall(
             C_TradeSkillUI.GetRecipeRequirements,
             recipeID
         )
         or {}
-    local requirementsMet = true
-
-    for _, requirement in ipairs(requirements) do
-        if requirement.met == false then
-            requirementsMet = false
-            break
-        end
+    if not UI:CanAccessValue(requirements)
+        or type(requirements) ~= "table" then
+        requirements = {}
     end
 
-    self:WatchLocationRequirements(recipeID, requirements)
-    local requirementsText = FormatRecipeRequirements(requirements)
+    local requirementsMet = true
+    local requirementsText
+    if readOnly then
+        local names = {}
+        for _, requirement in ipairs(requirements) do
+            local name = requirement.name
+            if UI:CanAccessValue(name) and type(name) == "string"
+                and name ~= "" then
+                names[#names + 1] = name
+            end
+        end
+        requirementsText = #names > 0
+            and ("Requires: " .. table.concat(names, ", ")) or ""
+    else
+        for _, requirement in ipairs(requirements) do
+            if requirement.met == false then
+                requirementsMet = false
+                break
+            end
+        end
+        self:WatchLocationRequirements(recipeID, requirements)
+        requirementsText = FormatRecipeRequirements(requirements)
+    end
     local hasRequirements = requirementsText ~= ""
 
     if hasRequirements then
@@ -3258,7 +3325,7 @@ function Module:RefreshRecipeDetails()
     local totalMaterialCost, pricedCount, missingPrices = 0, 0, 0
 
     for _, slot in ipairs(
-        schematic and schematic.reagentSlotSchematics or {}
+        reagentSlots or {}
     ) do
         if not slot.hiddenInCraftingForm then
             reagentIndex = reagentIndex + 1
@@ -3267,11 +3334,21 @@ function Module:RefreshRecipeDetails()
             local itemID = reagent and reagent.itemID
             local item = GetItemDisplayData(itemID)
             local required = slot.quantityRequired or 0
-            local owned = itemID and GetItemCount(itemID) or 0
+            local owned = not readOnly and itemID
+                and GetItemCount(itemID) or 0
             local sufficient = required == 0 or owned >= required
-            local countColor = sufficient
-                and Palette.success
+            local countColor = readOnly and Palette.text
+                or sufficient and Palette.success
                 or Palette.difficulty.veryHard
+            local countText
+            if readOnly then
+                countText = missingSchematic and "?"
+                    or tostring(required)
+            else
+                countText = required > 0
+                    and string.format("%d/%d", owned, required)
+                    or tostring(owned)
+            end
 
             row:ClearAllPoints()
             row:SetPoint(
@@ -3294,14 +3371,12 @@ function Module:RefreshRecipeDetails()
                 icon = item.icon,
                 link = item.link,
                 quality = item.quality,
-                countText = required > 0
-                    and string.format("%d/%d", owned, required)
-                    or tostring(owned),
+                countText = countText,
                 countColor = countColor,
                 tooltip = function(tooltip)
                     return SetRecipeReagentTooltip(
                         tooltip,
-                        recipeID,
+                        not readOnly and recipeID or nil,
                         slot.dataSlotIndex,
                         itemID
                     )
@@ -3392,15 +3467,15 @@ function Module:RefreshRecipeDetails()
             end
 
             row.status:SetText(
-                optional
-                    and "Optional"
-                    or sufficient
-                    and "Available"
+                missingSchematic and "Quantity unknown"
+                    or optional and "Optional"
+                    or readOnly and "Required"
+                    or sufficient and "Available"
                     or "Missing"
             )
             Styles:SetTextColor(
                 row.status,
-                sufficient and Palette.muted
+                (readOnly or sufficient) and Palette.muted
                     or Palette.difficulty.veryHard
             )
 
@@ -3409,7 +3484,8 @@ function Module:RefreshRecipeDetails()
                 and slot.required ~= false
             then
                 hasUnsupportedSelection = true
-                row.status:SetText("Select reagent - not yet supported")
+                row.status:SetText(readOnly and "Alternative reagents"
+                    or "Select reagent - not yet supported")
             end
 
             row:Show()
@@ -3420,7 +3496,8 @@ function Module:RefreshRecipeDetails()
     -- Color only the sale amounts, not their source labels. A comparison
     -- needs complete material prices and a guaranteed output quantity.
     -- AH is compared at the displayed market price, before auction fees.
-    local canCompare = showPrices and pricedCount > 0
+    local canCompare = not missingSchematic
+        and showPrices and pricedCount > 0
         and missingPrices == 0 and fixedOutput
     local function ProfitColor(saleValue)
         if not canCompare or not saleValue then return Palette.text end
@@ -3473,6 +3550,8 @@ function Module:RefreshRecipeDetails()
         frame.detailContent,
         math.max(y + 10, frame.detailScroll:GetHeight())
     )
+
+    if readOnly then return end
 
     local isEnchantingRecipe = info.isEnchantingRecipe == true
     local unsupportedRecipe =
@@ -3545,7 +3624,9 @@ function Module:RefreshRecipeDetails()
 end
 
 function Module:CraftSelectedRecipe(quantityOverride)
-    if not self.selectedRecipeID
+    local _, _, isCurrent = GetViewedCharacter()
+    if not isCurrent or self:GetDisplayedCachedProfession()
+        or not self.selectedRecipeID
         or not C_TradeSkillUI
         or (self.maxCraftable or 0) <= 0
     then
@@ -3918,6 +3999,21 @@ function Module:InitializeFrame()
             end
         end)
     end)
+
+    -- Spell descriptions can arrive after the initial offline selection.
+    -- Use a validated event, never a polling loop.
+    if C_EventUtils and C_EventUtils.IsEventValid
+        and UI:SafeCall(C_EventUtils.IsEventValid, "SPELL_TEXT_UPDATE")
+            == true then
+        UI:RegisterEvent("SPELL_TEXT_UPDATE", function(_, spellID)
+            if UI:CanAccessValue(spellID)
+                and spellID == Module.selectedRecipeID
+                and Module:GetDisplayedCachedProfession()
+                and Module.frame and Module.frame:IsShown() then
+                Module:RefreshRecipeDetails()
+            end
+        end)
+    end
 
     for _, event in ipairs({
         "BAG_UPDATE_DELAYED",

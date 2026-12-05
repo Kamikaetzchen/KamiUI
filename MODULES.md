@@ -21,7 +21,7 @@ additional dependencies, optional integrations and current versions.
 | KamiUI_Minimap | Minimap styling, layout and overlays |
 | KamiUI_Nameplates | Friendly and hostile nameplates |
 | KamiUI_ObjectiveTracker | Objective tracker styling and controls |
-| KamiUI_Professions | Current and cached profession overview and crafting |
+| KamiUI_Professions | Live crafting and read-only cached recipe details via direct API queries |
 | KamiUI_Quests | Native quest list, detail and NPC quest panels |
 | KamiUI_RadialMenu | Q/E consumable wheels with per-character favorites |
 | KamiUI_RareAlert | Database-free rare NPC detection, sound and screen alert |

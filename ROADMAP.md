@@ -50,10 +50,11 @@ They do not require reopening completed design or implementation work.
 - [ ] Professions: current and cached views, ability use/drag, recipe
   selection, crafting quantities, unlearn confirmation, input focus,
   X/Escape during combat and reopening before combat ends. Live
-  location updates confirmed by owner. The first Shift-click Enchant
-  button approach did not work. Verify normal Enchant followed by
-  Shift-click on a live equipment slot, normal confirmation and
-  modified item clicks; confirm client permits native popup acceptance.
+  location updates and Shift-click equipment enchant replacement
+  confirmed by owner. Verify cached recipe detail APIs on an alt with
+  a different profession and without a live profession open; check
+  output, materials, descriptions, neutral statuses and disabled crafting.
+  Check missing schematic fallback and normal live crafting.
 - [ ] Native map/quest chrome: pooled navigation, maximize/minimize
   and preserved native actions. Review class tint on compact HUD
   and native windows where feedback is still outstanding.

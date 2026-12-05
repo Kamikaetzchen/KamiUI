@@ -131,6 +131,16 @@ saved overrides.
 
 ### Professions rollout
 
+Cached recipe selections use the same detail renderer as live recipes.
+Query static schematic, result, description and requirements by recipe
+spell ID without opening the alt's profession or expanding SavedVariables.
+Use the spell description as fallback. If no schematic is available,
+show existing cached material IDs with unknown quantities and no craft
+cost. Requirements and materials are neutral; do not query or display
+the current player's owned counts, craftability, tracking or location
+status for an alt. Keep all crafting controls disabled. Direct offline
+API availability still needs in-game validation.
+
 Select Enchant normally, then Shift-left-click a live equipment slot
 in Characters while an enchanting spell is targeting an item outside
 combat. Give this special case priority over the modified item-click
