@@ -49,9 +49,10 @@ They do not require reopening completed design or implementation work.
   defensive stats. Hunter has no registered rating profiles.
 - [ ] Professions: current and cached views, ability use/drag, recipe
   selection, crafting quantities, unlearn confirmation, input focus,
-  X/Escape during combat and reopening before combat ends. Verify live
-  location requirements and craft-button state when entering/leaving
-  anvil/fire range; inventory-only recipes must not start a ticker.
+  X/Escape during combat and reopening before combat ends. Live
+  location updates confirmed by owner. Verify Shift-click Enchant
+  replacement, normal confirmation and cancellation; confirm client
+  permits the native popup accept handler from addon code.
 - [ ] Native map/quest chrome: pooled navigation, maximize/minimize
   and preserved native actions. Review class tint on compact HUD
   and native windows where feedback is still outstanding.

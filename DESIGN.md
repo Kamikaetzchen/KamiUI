@@ -131,6 +131,14 @@ saved overrides.
 
 ### Professions rollout
 
+Shift-click Enchant optionally confirms the next native REPLACE_ENCHANT
+popup for the selected live recipe. Normal clicks and trade dialogs
+retain native confirmation. Scope authorization to the selected spell,
+consume it once, cancel on cursor loss, another enchant, combat, closing
+the window, or after 30 seconds. Do not modify native popup definitions.
+The client must allow the normal accept handler to be called from the
+addon; verify in game. No tooltip hint by owner request.
+
 While a live recipe with SpellFocus or Area requirements is selected,
 poll GetRecipeRequirements every 500 ms. Compare only location
 requirement status; refresh the selected recipe details only on a
