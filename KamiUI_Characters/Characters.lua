@@ -410,6 +410,58 @@ local UpdateEquipmentIgnoreOverlays
 local LoadEquipmentIgnoreState
 local ApplyEquipmentIgnoreState
 
+-- Limit confirmation to a Shift-click that targets a live equipped
+-- item with an active enchanting spell. No saved permission or timer.
+local ENCHANT_REPLACEMENT_POPUPS = {
+    "REPLACE_ENCHANT",
+    "REPLACE_TRADESKILL_ENCHANT",
+}
+
+local function ShiftEnchantEquipmentSlot(slotID)
+    if not IsShiftKeyDown or not IsShiftKeyDown()
+        or (IsAltKeyDown and IsAltKeyDown())
+        or (IsControlKeyDown and IsControlKeyDown())
+        or (InCombatLockdown and InCombatLockdown())
+        or not C_Spell or not C_Spell.TargetSpellIsEnchanting then
+        return false
+    end
+
+    local enchanting = UI:SafeCall(C_Spell.TargetSpellIsEnchanting)
+    if not UI:CanAccessValue(enchanting) or enchanting ~= true then
+        return false
+    end
+
+    local link = GetInventoryItemLink("player", slotID)
+    if not UI:CanAccessValue(link) or not link then
+        return false
+    end
+
+    -- Only accept a popup created by this exact pickup call. Never
+    -- confirm an already-open dialog or another type of popup.
+    local canConfirm = type(StaticPopup_FindVisible) == "function"
+        and type(StaticPopup_OnClick) == "function"
+    if canConfirm then
+        for _, which in ipairs(ENCHANT_REPLACEMENT_POPUPS) do
+            if StaticPopup_FindVisible(which) then return true end
+        end
+    end
+
+    PickupInventoryItem(slotID)
+
+    if canConfirm then
+        for _, which in ipairs(ENCHANT_REPLACEMENT_POPUPS) do
+            local dialog = StaticPopup_FindVisible(which)
+            if dialog and dialog:IsShown() then
+                -- Use Blizzard's existing handler, not a synthetic click
+                -- or a replacement of the native dialog definition.
+                StaticPopup_OnClick(dialog, 1)
+                break
+            end
+        end
+    end
+    return true
+end
+
 local function CreateEquipmentSlot(parent, definition)
     local slotSize = definition.size or Layout.SLOT_SIZE
     local button = Components:CreateItemSlot(parent, {
@@ -514,6 +566,8 @@ local function CreateEquipmentSlot(parent, definition)
         end
 
         if mouseButton == "LeftButton" then
+            if ShiftEnchantEquipmentSlot(self.slotID) then return end
+
             -- Let Blizzard/addons (e.g. ItemDB Alt+Click) handle modified
             -- item clicks before the normal pickup/equipment flyout path.
             -- A modifier must never pick the equipped item up.

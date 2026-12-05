@@ -916,7 +916,6 @@ local function AcquireRecipeRow(frame, index)
                 return
             end
 
-            Module:ClearEnchantReplacement()
             Module.selectedRecipeID = self.recipeID
             Module:RefreshRecipeList()
             Module:RefreshRecipeDetails()
@@ -2097,7 +2096,7 @@ local function CreateCraftingPage(frame)
     end)
 
     craft:SetScript("OnClick", function()
-        Module:CraftSelectedRecipe(nil, IsShiftKeyDown())
+        Module:CraftSelectedRecipe()
     end)
 end
 
@@ -2161,7 +2160,6 @@ function Module:CreateFrame()
 
     frame:SetScript("OnHide", function()
         Module:StopLocationRequirementWatch()
-        Module:ClearEnchantReplacement()
         Module.craftBatch = nil
         Module.viewCharacterKey = nil
         Module.cachedProfessionID = nil
@@ -2840,7 +2838,6 @@ function Module:RefreshRecipeList()
     SetScrollHeight(frame.recipeScroll, frame.recipeContent, y)
 
     if not Module.selectedRecipeID or not selectedVisible then
-        Module:ClearEnchantReplacement()
         Module.selectedRecipeID = firstRecipeID
     end
 end
@@ -3547,68 +3544,7 @@ function Module:RefreshRecipeDetails()
     end
 end
 
--- A Shift-click authorizes only the next replacement for this spell.
--- Never alter Blizzard's popup definitions or trade confirmations.
-local function GetEnchantTargetSpell()
-    if not C_Spell or not C_Spell.GetTargetSpellID
-        or not C_Spell.TargetSpellIsEnchanting then
-        return nil
-    end
-
-    local enchanting = UI:SafeCall(C_Spell.TargetSpellIsEnchanting)
-    if not UI:CanAccessValue(enchanting) or not enchanting then
-        return nil
-    end
-
-    local spellID = UI:SafeCall(C_Spell.GetTargetSpellID)
-    if UI:CanAccessValue(spellID) and type(spellID) == "number"
-        and spellID > 0 then
-        return spellID
-    end
-end
-
-function Module:ClearEnchantReplacement()
-    self.pendingEnchantReplacement = nil
-    if self.enchantReplacementTicker then
-        self.enchantReplacementTicker:Cancel()
-        self.enchantReplacementTicker = nil
-    end
-end
-
-function Module:CanConfirmEnchantReplacement()
-    local pending = self.pendingEnchantReplacement
-    local frame = self.frame
-    return pending and frame and frame:IsShown()
-        and frame.craftingPage:IsShown()
-        and self.selectedRecipeID == pending.recipeID
-        and not self:GetDisplayedCachedProfession()
-        and not InCombatLockdown()
-        and GetTime() < pending.expires
-end
-
-function Module:ArmEnchantReplacement()
-    local spellID = GetEnchantTargetSpell()
-    if not spellID or InCombatLockdown() then return end
-
-    self.pendingEnchantReplacement = {
-        recipeID = self.selectedRecipeID,
-        spellID = spellID,
-        expires = GetTime() + 30,
-    }
-
-    -- Stop on cursor cancellation, a different spell or an expired
-    -- authorization. This short-lived ticker is never always-on.
-    self.enchantReplacementTicker = C_Timer.NewTicker(0.1, function()
-        local pending = self.pendingEnchantReplacement
-        if not self:CanConfirmEnchantReplacement()
-            or GetEnchantTargetSpell() ~= pending.spellID then
-            self:ClearEnchantReplacement()
-        end
-    end)
-end
-
-function Module:CraftSelectedRecipe(quantityOverride, replaceEnchant)
-    self:ClearEnchantReplacement()
+function Module:CraftSelectedRecipe(quantityOverride)
     if not self.selectedRecipeID
         or not C_TradeSkillUI
         or (self.maxCraftable or 0) <= 0
@@ -3632,9 +3568,6 @@ function Module:CraftSelectedRecipe(quantityOverride, replaceEnchant)
             1,
             self.craftingReagents or {}
         )
-        if replaceEnchant then
-            self:ArmEnchantReplacement()
-        end
         return
     end
 
@@ -3726,7 +3659,6 @@ function Module:RefreshFrame()
         self:RefreshCrafting()
     else
         self:StopLocationRequirementWatch()
-        self:ClearEnchantReplacement()
         self:RefreshOverview()
     end
 end
@@ -3861,45 +3793,6 @@ function Module:InitializeFrame()
     self:CreateFrame()
     self:SuppressNativeFrame()
 
-    -- Use the normal native Yes handler synchronously when the
-    -- replacement popup appears. If it errors, leave the popup alone.
-    if type(StaticPopup_Show) == "function"
-        and type(StaticPopup_FindVisible) == "function"
-        and type(StaticPopup_OnClick) == "function" then
-        hooksecurefunc("StaticPopup_Show", function(which)
-            if not Module.pendingEnchantReplacement then return end
-            if which ~= "REPLACE_ENCHANT" then
-                Module:ClearEnchantReplacement()
-                return
-            end
-
-            local pending = Module.pendingEnchantReplacement
-            local spellID = GetEnchantTargetSpell()
-            local allowed = Module:CanConfirmEnchantReplacement()
-                and (not spellID or spellID == pending.spellID)
-            Module:ClearEnchantReplacement()
-            if not allowed then return end
-
-            local dialog = StaticPopup_FindVisible(which)
-            if dialog and dialog:IsShown() then
-                pcall(StaticPopup_OnClick, dialog, 1)
-            end
-        end)
-    end
-
-    -- These synchronous events are documented by the Forever client.
-    -- The initial selection fires before CraftEnchant returns; arm
-    -- only afterwards so a subsequent selection cancels the request.
-    for _, event in ipairs({
-        "ENCHANT_SPELL_SELECTED",
-        "ENCHANT_SPELL_COMPLETED",
-        "PLAYER_REGEN_DISABLED",
-    }) do
-        UI:RegisterEvent(event, function()
-            Module:ClearEnchantReplacement()
-        end)
-    end
-
     UI:RegisterEvent("ADDON_LOADED", function(_, addonName)
         if addonName == "Blizzard_Professions" then
             Module:SuppressNativeFrame()
@@ -3907,7 +3800,6 @@ function Module:InitializeFrame()
     end)
 
     UI:RegisterEvent("TRADE_SKILL_SHOW", function()
-        Module:ClearEnchantReplacement()
         Module.craftBatch = nil
         Module.forceOverview = false
         Module.cachedProfessionID = nil
@@ -3963,7 +3855,6 @@ function Module:InitializeFrame()
     end
 
     UI:RegisterEvent("TRADE_SKILL_CLOSE", function()
-        Module:ClearEnchantReplacement()
         Module.craftBatch = nil
         if Module.frame and Module.frame:IsShown() then
             Module.suppressBackendClose = true

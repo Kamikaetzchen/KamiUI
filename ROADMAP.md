@@ -50,9 +50,10 @@ They do not require reopening completed design or implementation work.
 - [ ] Professions: current and cached views, ability use/drag, recipe
   selection, crafting quantities, unlearn confirmation, input focus,
   X/Escape during combat and reopening before combat ends. Live
-  location updates confirmed by owner. Verify Shift-click Enchant
-  replacement, normal confirmation and cancellation; confirm client
-  permits the native popup accept handler from addon code.
+  location updates confirmed by owner. The first Shift-click Enchant
+  button approach did not work. Verify normal Enchant followed by
+  Shift-click on a live equipment slot, normal confirmation and
+  modified item clicks; confirm client permits native popup acceptance.
 - [ ] Native map/quest chrome: pooled navigation, maximize/minimize
   and preserved native actions. Review class tint on compact HUD
   and native windows where feedback is still outstanding.

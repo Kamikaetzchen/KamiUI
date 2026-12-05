@@ -1,5 +1,15 @@
 # KamiUI - Characters
 
+## Enchant replacement
+
+Select an enchant normally, then Shift-left-click a live equipped item
+to attempt immediate confirmation of the native replacement dialog.
+Only an active enchanting spell outside combat takes this path. Normal
+clicks, other modifiers, cached characters and trade confirmations
+retain their existing behavior. No timer or persistent authorization.
+Only a replacement popup created synchronously by the target click
+is accepted, using its native handler. Client behavior awaits testing.
+
 ## Pet page
 
 The Pet tab appears immediately after Character when the current player
