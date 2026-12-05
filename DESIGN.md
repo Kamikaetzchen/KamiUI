@@ -205,8 +205,9 @@ Preserve the skill rank and character name in the crafting title.
 
 ### Action bars
 
-Use the shared cursor-right tooltip anchor for regular and pet action
-buttons. Pet buttons retain Blizzard's native tooltip content.
+Use the shared cursor-right tooltip anchor for regular, pet and stance
+action buttons. Pet and stance buttons retain Blizzard's native tooltip
+content; re-anchor both initial hover and native tooltip refreshes.
 During pet bar updates, refresh the currently visible, owned GameTooltip
 through the native button OnEnter method, matching Blizzard's cooldown
 update path. Reapply the cursor anchor through the existing hook.

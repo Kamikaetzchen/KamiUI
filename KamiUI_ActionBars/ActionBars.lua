@@ -679,7 +679,7 @@ local function LayoutBar6(bar)
     end
 end
 
-local function AnchorPetTooltip(button)
+local function AnchorSecondaryTooltip(button)
     if not GameTooltip:IsForbidden() and GameTooltip:IsOwned(button) then
         GameTooltip:SetAnchorType(Styles.Tooltip.anchor)
     end
@@ -713,9 +713,9 @@ local function CreatePetBar()
 
         -- Preserve the native tooltip content and re-anchor after hover
         -- and native tooltip refreshes, without calling SetOwner again.
-        button:HookScript("OnEnter", AnchorPetTooltip)
+        button:HookScript("OnEnter", AnchorSecondaryTooltip)
         if type(button.OnEnter) == "function" then
-            hooksecurefunc(button, "OnEnter", AnchorPetTooltip)
+            hooksecurefunc(button, "OnEnter", AnchorSecondaryTooltip)
         end
 
         button:RegisterForDrag("LeftButton", "RightButton")
@@ -1049,6 +1049,17 @@ local function CreateStanceBar()
         button:SetID(index)
         button.index = index
         button:SetSize(Layout.SECONDARY_BUTTON_SIZE, Layout.SECONDARY_BUTTON_SIZE)
+
+        -- Native stance hover and UpdateTooltip use this mixin method.
+        -- Keep the content and only replace the anchor after refresh.
+        button:HookScript("OnEnter", AnchorSecondaryTooltip)
+        if type(button.StanceButtonMixin_OnEnter) == "function" then
+            hooksecurefunc(
+                button,
+                "StanceButtonMixin_OnEnter",
+                AnchorSecondaryTooltip
+            )
+        end
 
         -- Keep Blizzard's inherited StanceButtonTemplate click handler.
         -- Replacing it with addon Lua taints CastShapeshiftForm.
