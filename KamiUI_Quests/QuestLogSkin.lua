@@ -191,9 +191,16 @@ local function CreateNPCPortrait(frame)
         portrait:SetCamDistanceScale(1)
     end
 
-    -- Keep Blizzard's static quest icon as fallback for quests
-    -- without a visible questnpc unit.
-    local texture = _G.QuestFramePortrait
+    -- Keep the quest dialog's existing native fallback. For GossipFrame
+    -- copy its portrait rather than reparenting the native circular mask.
+    local texture
+    if frame == QuestFrame then
+        texture = _G.QuestFramePortrait
+    elseif frame.PortraitContainer
+        and frame.PortraitContainer.portrait then
+        frame.KamiNPCPortraitSource = frame.PortraitContainer.portrait
+        texture = holder:CreateTexture(nil, "ARTWORK")
+    end
     if texture then
         texture:SetParent(holder)
         texture:ClearAllPoints()
@@ -215,19 +222,45 @@ local function RefreshNPCPortrait(frame)
     local portrait = frame and frame.KamiNPCPortrait
     if not portrait then return end
 
-    local hasNPC = UnitExists and UnitExists("questnpc")
+    local unit = "questnpc"
+    local hasNPC = UnitExists and UnitExists(unit)
+    if frame == GossipFrame
+        and (not UI:CanAccessValue(hasNPC) or not hasNPC) then
+        unit = "npc"
+        hasNPC = UnitExists and UnitExists(unit)
+    end
     if UI:CanAccessValue(hasNPC) and hasNPC then
-        portrait:SetUnit("questnpc")
+        portrait:SetUnit(unit)
         portrait:Show()
         if frame.KamiNPCPortraitFallback then
             frame.KamiNPCPortraitFallback:Hide()
         end
     else
         portrait:Hide()
-        if frame.KamiNPCPortraitFallback then
-            frame.KamiNPCPortraitFallback:Show()
+        local fallback = frame.KamiNPCPortraitFallback
+        local source = frame.KamiNPCPortraitSource
+        if fallback then
+            if source then
+                local atlas = source.GetAtlas and source:GetAtlas()
+                if atlas then
+                    fallback:SetAtlas(atlas)
+                else
+                    fallback:SetTexture(source:GetTexture())
+                end
+            end
+            fallback:Show()
         end
     end
+end
+
+local function StyleNPCButton(button)
+    if not button then return end
+    Components:StyleButton(button, {
+        metallic = true,
+        frameColor = Palette:GetPlayerClassTint(),
+        textColor = Palette.text,
+        borderColor = Palette.windowBorder.neutral,
+    })
 end
 
 local function StyleNPCChrome(frame)
@@ -251,34 +284,32 @@ local function StyleNPCChrome(frame)
     -- The scrollbars were actually close to the native right edge;
     -- the over-wide 384 px panel background made them appear inset.
     -- Keep Blizzard's scroll anchors and scrolling functionality.
-    for _, name in ipairs({
-        "QuestDetailScrollFrame",
-        "QuestProgressScrollFrame",
-        "QuestRewardScrollFrame",
-        "QuestGreetingScrollFrame",
-    }) do
-        local scroll = _G[name]
-        if scroll and scroll.ScrollBar then
-            Components:StyleScrollBar(scroll.ScrollBar, {
-                width = 6,
-            })
+    if frame == QuestFrame then
+        for _, name in ipairs({
+            "QuestDetailScrollFrame",
+            "QuestProgressScrollFrame",
+            "QuestRewardScrollFrame",
+            "QuestGreetingScrollFrame",
+        }) do
+            local scroll = _G[name]
+            if scroll and scroll.ScrollBar then
+                Components:StyleScrollBar(scroll.ScrollBar, { width = 6 })
+            end
         end
-    end
 
-    for _, name in ipairs({
-        "QuestFrameAcceptButton", "QuestFrameDeclineButton",
-        "QuestFrameCompleteButton", "QuestFrameGoodbyeButton",
-        "QuestFrameCompleteQuestButton",
-        "QuestFrameGreetingGoodbyeButton",
-    }) do
-        local button = _G[name]
-        if button then
-            Components:StyleButton(button, {
-                metallic = true,
-                frameColor = Palette:GetPlayerClassTint(),
-                textColor = Palette.text,
-                borderColor = Palette.windowBorder.neutral,
-            })
+        for _, name in ipairs({
+            "QuestFrameAcceptButton", "QuestFrameDeclineButton",
+            "QuestFrameCompleteButton", "QuestFrameGoodbyeButton",
+            "QuestFrameCompleteQuestButton",
+            "QuestFrameGreetingGoodbyeButton",
+        }) do
+            StyleNPCButton(_G[name])
+        end
+    elseif frame.GreetingPanel then
+        local panel = frame.GreetingPanel
+        StyleNPCButton(panel.GoodbyeButton)
+        if panel.ScrollBar then
+            Components:StyleScrollBar(panel.ScrollBar, { width = 6 })
         end
     end
 
@@ -291,6 +322,44 @@ local function StyleNPCChrome(frame)
     CreateNPCPortrait(frame)
 end
 
+local function StyleNPCFrameBackground(frame)
+    StylePanelBackground(frame, "KamiNPCQuestBackground")
+    for _, key in ipairs({
+        "NineSlice", "TopTileStreaks", "Inset", "Background",
+    }) do
+        local region = frame[key]
+        if region and region.SetAlpha then region:SetAlpha(0) end
+    end
+end
+
+-- NPC-only rows, not shared QuestInfo objects. Fix the per-instance
+-- color to prevent native button states from reapplying parchment black.
+-- Preserve native font size, wrapping, text and icons.
+local function StyleNPCRowText(font)
+    if not font or not font.SetTextColor then return end
+    if font.SetFixedColor then font:SetFixedColor(true) end
+    Styles:SetTextColor(font, Palette.text)
+end
+
+local function StyleGreetingTitles()
+    local panel = QuestFrameGreetingPanel
+    if not panel or not panel:IsShown() then return end
+    local pool = panel.titleButtonPool
+    if pool and pool.EnumerateActive then
+        for button in pool:EnumerateActive() do
+            StyleNPCRowText(button:GetFontString())
+        end
+    else
+        -- Older greeting templates expose 25 named title buttons.
+        for index = 1, 25 do
+            local button = _G["QuestTitleButton" .. index]
+            if button and button:IsShown() then
+                StyleNPCRowText(button:GetFontString())
+            end
+        end
+    end
+end
+
 local function StyleNPCQuest()
     local frame = QuestFrame
     if not frame then return end
@@ -301,12 +370,7 @@ local function StyleNPCQuest()
         return
     end
 
-    StylePanelBackground(frame, "KamiNPCQuestBackground")
-    if frame.NineSlice then frame.NineSlice:SetAlpha(0) end
-    if frame.TopTileStreaks then
-        frame.TopTileStreaks:SetAlpha(0)
-    end
-    if frame.Inset then frame.Inset:SetAlpha(0) end
+    StyleNPCFrameBackground(frame)
 
     for _, name in ipairs({
         "QuestFrameDetailPanel",
@@ -335,6 +399,62 @@ local function StyleNPCQuest()
     }) do
         StyleNamedFont(name, BODY_SIZE, Palette.text)
     end
+    StyleGreetingTitles()
+end
+
+local function StyleGossipRow(row)
+    if not row then return end
+    if row.GreetingText then
+        StyleNPCRowText(row.GreetingText)
+    elseif row.GetFontString then
+        StyleNPCRowText(row:GetFontString())
+    end
+end
+
+local function StyleGossip()
+    local frame = GossipFrame
+    if not frame or not frame:IsShown() then return end
+    if InCombatLockdown and InCombatLockdown() then
+        UI:RunOutOfCombat("quests.gossipSkin", StyleGossip)
+        return
+    end
+
+    StyleNPCFrameBackground(frame)
+    local panel = frame.GreetingPanel
+    if panel then
+        HideNPCPanelParchment(panel)
+        -- Some of the four parchment textures are named, not parent-keyed.
+        -- Only inspect this panel's regions, not child quest icons.
+        for _, region in ipairs({ panel:GetRegions() }) do
+            if region:IsObjectType("Texture")
+                and region:GetDrawLayer() == "BORDER" then
+                region:SetAlpha(0)
+            end
+        end
+        local scroll = panel.ScrollBox
+        if scroll then
+            if not scroll.KamiGossipRowsHooked and ScrollUtil
+                and ScrollUtil.AddInitializedFrameCallback then
+                scroll.KamiGossipRowsHooked = true
+                ScrollUtil.AddInitializedFrameCallback(
+                    scroll, function(_, row)
+                        if InCombatLockdown and InCombatLockdown() then
+                            UI:RunOutOfCombat("quests.gossipSkin", StyleGossip)
+                            return
+                        end
+                        StyleGossipRow(row)
+                    end, Module, false
+                )
+            end
+            if scroll.ForEachFrame and scroll.GetView
+                and scroll:GetView() then
+                scroll:ForEachFrame(StyleGossipRow)
+            end
+        end
+    end
+
+    StyleNPCChrome(frame)
+    RefreshNPCPortrait(frame)
 end
 
 local function StyleQuestDetails()
@@ -501,6 +621,19 @@ local function InstallSkin()
             end
         end
         if QuestFrame:IsShown() then StyleNPCQuest() end
+    end
+
+    local gossip = GossipFrame
+    if gossip and not hooks.gossip then
+        hooks.gossip = true
+        gossip:HookScript("OnShow", StyleGossip)
+        if type(gossip.Update) == "function" then
+            hooksecurefunc(gossip, "Update", StyleGossip)
+        end
+        if type(gossip.HandleShow) == "function" then
+            hooksecurefunc(gossip, "HandleShow", StyleGossip)
+        end
+        if gossip:IsShown() then StyleGossip() end
     end
 
     -- Blizzard resets quest font colors every time it renders a

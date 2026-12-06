@@ -129,6 +129,17 @@ per character GUID for every supported class, not per class. Preserve
 account-wide weights, editor selection per class, source columns and
 saved overrides.
 
+### NPC quest and gossip dialogs
+
+Use the same dark-metallic background, class-tinted frame and buttons,
+square 3D NPC portrait, gold title and light text for QuestFrame and
+GossipFrame. Keep native actions, icons, scroll anchors and status
+information. Style greeting title pools after native OnShow and
+GossipFrame's active ScrollBox rows after updates and initialization.
+Set per-row fixed text color without changing shared parchment fonts
+or native row sizes. Hide only native parchment and frame chrome;
+do not change gossip selection or quest automation. No polling.
+
 ### Professions rollout
 
 Cached recipe selections use the same detail renderer as live recipes.

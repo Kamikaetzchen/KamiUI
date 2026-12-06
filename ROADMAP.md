@@ -56,8 +56,10 @@ They do not require reopening completed design or implementation work.
   output, materials, descriptions, neutral statuses and disabled crafting.
   Check missing schematic fallback and normal live crafting.
 - [ ] Native map/quest chrome: pooled navigation, maximize/minimize
-  and preserved native actions. Review class tint on compact HUD
-  and native windows where feedback is still outstanding.
+  and preserved native actions. Verify QuestFrame greeting titles and
+  GossipFrame with quest and conversation options, scroll/recycled rows,
+  NPC portrait, repeated interactions and unchanged native actions.
+  Review class tint on compact HUD and native windows.
 - [ ] Account: targeted regression checks for the item-finder tab and
   exact XP/rested hover values, including offline snapshots. The owner
   approved the completed character overview design.
