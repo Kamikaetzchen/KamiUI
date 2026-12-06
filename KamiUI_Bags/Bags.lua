@@ -295,6 +295,7 @@ local BAG_DATABASE_DEFAULTS = {
     ridingGearExpanded = true, -- Legacy key: now Utility Gear.
     equipmentSetsExpanded = true,
     questItemsExpanded = true,
+    consumablesExpanded = true,
     recipesExpanded = false,
     cookingIngredientsExpanded = true,
     junkExpanded = false,
@@ -571,6 +572,8 @@ local INVENTORY_SECTIONS = {
     { key = "utility", title = "Utility Gear", setting = "ridingGearExpanded" },
     { key = "sets", title = "Equipment Sets", setting = "equipmentSetsExpanded" },
     { key = "quest", title = "Quest Items", setting = "questItemsExpanded" },
+    { key = "consumables", title = "Consumables",
+        setting = "consumablesExpanded" },
     { key = "recipes", title = "Recipes", setting = "recipesExpanded" },
     { key = "cooking", title = "Cooking Ingredients",
         setting = "cookingIngredientsExpanded" },
@@ -578,15 +581,15 @@ local INVENTORY_SECTIONS = {
 }
 
 -- Native item class/subclass is stable across item copies and locales.
-local materialCategoryCache = {}
-local function GetMaterialCategory(item)
+local classCategoryCache = {}
+local function GetClassCategory(item)
     if not UI:CanAccessValue(item)
         or (type(item) ~= "string" and type(item) ~= "number") then
         return nil
     end
     local id = type(item) == "number" and item
         or tonumber(item:match("item:(%d+)"))
-    local cached = id and materialCategoryCache[id]
+    local cached = id and classCategoryCache[id]
     if cached ~= nil then return cached or nil end
     if InCombatLockdown and InCombatLockdown() then return nil end
 
@@ -599,7 +602,9 @@ local function GetMaterialCategory(item)
         or type(classID) ~= "number" then return nil end
 
     local category
-    if classID == 9 then -- Recipe, all professions/subclasses.
+    if classID == 0 then -- Consumable, all subclasses.
+        category = "consumables"
+    elseif classID == 9 then -- Recipe, all professions/subclasses.
         category = "recipes"
     elseif classID == 7 then -- Trade Goods
         if not UI:CanAccessValue(subclassID)
@@ -608,7 +613,7 @@ local function GetMaterialCategory(item)
             category = "cooking"
         end
     end
-    if id then materialCategoryCache[id] = category or false end
+    if id then classCategoryCache[id] = category or false end
     return category
 end
 
@@ -616,7 +621,7 @@ local function GetItemCategory(button)
     local link = button.itemLink
     if IsUtilityGear(link) then return "utility" end
     if button.KamiQuestItem then return "quest" end
-    local category = GetMaterialCategory(link or button.KamiBagItemID)
+    local category = GetClassCategory(link or button.KamiBagItemID)
     if category then return category end
     if button.KamiBagQuality == 0 then return "junk" end
     return nil

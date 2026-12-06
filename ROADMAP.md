@@ -52,12 +52,12 @@ They do not require reopening completed design or implementation work.
   confirmed by owner. Test expanded Utility Gear classification,
   especially new Forever profession items/enchants, EN/DE tooltip
   bonuses, cache loading and exclusion of mere profession requirements.
-  Test Recipes, Cooking Ingredients and Junk sections in live and
-  cached views, native class/subclass coverage and unknown item data.
-  Verify Quest Items grouping and gold glow in live and cached views.
-  The owner confirmed class 12 for Omokk's Head, Warosh's Scroll and
-  Unadorned Seal of Ascension despite missing quest glow. Retest those
-  items, native quest flags, quest-start markers, collapse and combat.
+  Test Consumables (all class 0 subclasses), Recipes, Cooking
+  Ingredients and Junk sections in live and cached views, category
+  precedence, native class/subclass coverage and unknown item data.
+  The owner confirmed live Quest Items grouping, including previously
+  unmarked items. Verify cached grouping, gold glow, native quest
+  flags, quest-start markers, collapse and combat.
   Seal tooltip shows Merchant's Favor even with KamiUI disabled; direct
   item/tooltip API queries return the correct name. No addon workaround.
 - [ ] Characters: cached alt class tint and additional item quality
