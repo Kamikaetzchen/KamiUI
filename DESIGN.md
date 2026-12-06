@@ -457,7 +457,7 @@ square as their border; keep existing click handlers and combat guards.
 Shared custom and styled native checkboxes use chamfered outline and
 fill masks, including the selected inset square and hover shape.
 Keep outer sizes, colors and click behavior. The checked square uses
-a 3-unit inset (8 x 8 at the standard 14-unit size); radio buttons
-remain circular. Target Macro uses mirrored 20-unit top controls at
+a 4-unit inset (6 x 6 at the standard 14-unit size), preferred by the
+owner to the larger indicator. Radio buttons remain circular. Target Macro uses mirrored 20-unit top controls at
 8 units from the respective horizontal edge and 5 from the top, with
 matching 14-unit visible artwork centered in each hitbox.
