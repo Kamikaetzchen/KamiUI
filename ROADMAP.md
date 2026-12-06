@@ -60,9 +60,9 @@ They do not require reopening completed design or implementation work.
   GossipFrame with quest and conversation options, scroll/recycled rows,
   NPC portrait, repeated interactions and unchanged native actions.
   Background dragging and position persistence were confirmed by the
-  owner, as were GossipFrame quest clicks. Retest QuestFrame greeting
-  title clicks after the frame-level correction; also check wheel
-  scrolling, reward controls and position across dialog transitions.
+  owner, as were GossipFrame and corrected QuestFrame greeting clicks.
+  Verify greeting text alignment after changing the font anchor; also
+  check wheel scrolling, reward controls and dialog transitions.
   Review class tint on compact HUD and native windows.
 - [ ] Account: targeted regression checks for the item-finder tab and
   exact XP/rested hover values, including offline snapshots. The owner

@@ -148,9 +148,10 @@ panel positioning. Keep the original position until first dragged.
 QuestFrame greeting title buttons are siblings of the scroll frame;
 keep their frame levels above the scroll and scroll-child drag surfaces.
 Do not replace native quest click handlers or change GossipFrame's
-working scroll-box row hierarchy. Set greeting title vertical
-justification to MIDDLE; verify alignment with native icons and hover
-highlights in game before changing anchors or row heights.
+working scroll-box row hierarchy. Anchor greeting title text to the
+button's LEFT midpoint with the native 20-pixel horizontal offset and
+MIDDLE vertical justification. Keep native row heights and text width;
+verify icon and hover alignment in game.
 
 ### Professions rollout
 
