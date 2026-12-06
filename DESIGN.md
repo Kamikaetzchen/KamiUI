@@ -134,7 +134,9 @@ collapse control, so native buttons are available for manual combat
 swaps when permitted by the client. Existing categories retain priority
 over physical bag grouping; hidden bags remain hidden. Use 14-unit
 headers, 2-unit section gaps and 4-unit gaps before expanded item grids.
-Keep the shared font, slot sizes and other saved expansion states.
+Use the shared 6-unit window content gap after Consumables before the
+first nonempty uncategorized grid. Keep the shared font, slot sizes
+and other saved expansion states.
 Do not reparent or rebind buttons. In combat only refresh readable
 contents; slots hidden before combat can still receive new loot.
 Quest Items uses the same shared slot status as the gold quest glow:

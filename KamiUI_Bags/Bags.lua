@@ -1816,12 +1816,17 @@ function Module:Layout()
     -- Consumables precede the ordinary grid. Separate the remaining
     -- reagent and keyring slots at row boundaries, without reparenting.
     LayoutSection(INVENTORY_SECTIONS[1])
+    local afterConsumables = gridHeight > 0
     for _, key in ipairs({ "normal", "reagent", "keyring" }) do
         local buttons = grids[key]
         local anchor = frame.inventoryGrids[key]
         anchor:SetShown(#buttons > 0)
         if #buttons > 0 then
             local gap = gridHeight > 0 and Layout.SECTION_GAP or 0
+            if afterConsumables then
+                gap = Styles.Metrics.windowContentGap
+                afterConsumables = false
+            end
             anchor:ClearAllPoints()
             anchor:SetPoint("TOPLEFT", frame.content, "TOPLEFT",
                 0, -(gridHeight + gap))
