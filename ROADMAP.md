@@ -43,6 +43,9 @@ They do not require reopening completed design or implementation work.
   Retest combat toggling, dragging, reload and screen-edge behavior
   after the TOP-anchor rollback. Native bank purchases and popup
   styling remain separate work.
+  Verify the experimental Riding Gear section: recognition by enchant,
+  collapse/expand, sorting and mount swaps, real slot interactions,
+  cached characters, search and deferred combat layout.
 - [ ] Characters: cached alt class tint and additional item quality
   and quest glow states. Item Rating: verify supported class profiles
   and native stat/tooltip fallbacks, especially Warrior weapon and

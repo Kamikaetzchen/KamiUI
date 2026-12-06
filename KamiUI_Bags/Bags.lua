@@ -292,6 +292,7 @@ end)
 
 local BAG_DATABASE_DEFAULTS = {
     bagBarExpanded = false,
+    ridingGearExpanded = true,
     hiddenBags = {},
     characters = {},
 }
@@ -413,6 +414,20 @@ local function GetInventoryBags()
     end
 
     return bags
+end
+
+-- Match the same item and permanent enchants as AutoEquipment.
+-- Use the actual hyperlink, not the item's name or base ID alone.
+local function IsRidingGear(link)
+    if not UI:CanAccessValue(link) or type(link) ~= "string" then
+        return false
+    end
+
+    local itemID, enchantID = link:match("item:(%d+):(%-?%d+)")
+    if not itemID then itemID = link:match("item:(%d+)") end
+    itemID = tonumber(itemID)
+    enchantID = tonumber(enchantID)
+    return itemID == 11122 or enchantID == 930 or enchantID == 464
 end
 
 local function UpdateItemButton(button, bagID, slotID, borderColor, visualOnly)
@@ -1403,7 +1418,28 @@ function Module:Layout()
         return
     end
 
-    local buttons = frame.activeButtons or frame.itemButtons
+    -- Native container buttons must not move or hide during combat.
+    if InCombatLockdown and InCombatLockdown() then
+        UI:RunOutOfCombat("bags.layout", function()
+            Module:Layout()
+        end)
+        return
+    end
+    UI:CancelOutOfCombat("bags.layout")
+
+    local buttons = {}
+    local ridingButtons = {}
+    local expanded = GetDatabase().ridingGearExpanded
+    for _, button in ipairs(frame.activeButtons or frame.itemButtons) do
+        local riding = IsRidingGear(button.itemLink)
+        button.KamiRidingGear = riding
+        local group = riding and ridingButtons or buttons
+        group[#group + 1] = button
+        local shown = not riding or expanded
+        if button:IsShown() ~= shown then
+            button:SetShown(shown)
+        end
+    end
     local bagBarOffset = GetDatabase().bagBarExpanded
         and Layout.BAG_BAR_HEIGHT
         or 0
@@ -1419,15 +1455,41 @@ function Module:Layout()
         -contentTop
     )
 
+    local gridOptions = {
+        columns = Layout.COLUMNS,
+        slotSize = Layout.SLOT_SIZE,
+        spacing = Layout.SLOT_SPACING,
+    }
     local gridWidth, gridHeight = Components:LayoutItemGrid(
-        buttons,
-        frame.content,
-        {
-            columns = Layout.COLUMNS,
-            slotSize = Layout.SLOT_SIZE,
-            spacing = Layout.SLOT_SPACING,
-        }
+        buttons, frame.content, gridOptions
     )
+    if #buttons == 0 then gridHeight = 0 end
+
+    local header = frame.ridingGearHeader
+    local ridingContent = frame.ridingGearContent
+    header:SetShown(#ridingButtons > 0)
+    ridingContent:SetShown(#ridingButtons > 0 and expanded)
+    if #ridingButtons > 0 then
+        local gap = Styles.Metrics.windowContentGap
+        header:SetExpanded(expanded)
+        header:SetSectionText("Riding Gear (" .. #ridingButtons .. ")")
+        header:ClearAllPoints()
+        header:SetPoint("TOPLEFT", frame.content, "TOPLEFT",
+            0, -(gridHeight + gap))
+        header:SetWidth(gridWidth)
+        gridHeight = gridHeight + gap + header:GetHeight()
+
+        if expanded then
+            ridingContent:ClearAllPoints()
+            ridingContent:SetPoint("TOPLEFT", header, "BOTTOMLEFT",
+                0, -gap)
+            local _, ridingHeight = Components:LayoutItemGrid(
+                ridingButtons, ridingContent, gridOptions
+            )
+            ridingContent:SetSize(gridWidth, ridingHeight)
+            gridHeight = gridHeight + gap + ridingHeight
+        end
+    end
 
     Components:ResizeTopWindow(
         frame,
@@ -1652,7 +1714,8 @@ function Module:Refresh()
     end
 
     -- Most inventory events only change what is IN a slot, not the slot
-    -- itself. Do not hide buttons, move the grid or touch secure attributes.
+    -- itself. Relayout only if a slot enters or leaves the riding group.
+    local layoutChanged = false
     for _, button in ipairs(frame.itemButtons or {}) do
         UpdateItemButton(
             button,
@@ -1661,7 +1724,11 @@ function Module:Refresh()
             button.KamiBagBorderColor,
             true
         )
+        if button.KamiRidingGear ~= IsRidingGear(button.itemLink) then
+            layoutChanged = true
+        end
     end
+    if layoutChanged then self:Layout() end
 
     -- The bag bar is not a secure container and only its free counts need
     -- refreshing here. Its icons and positions change during Rebuild().
@@ -1908,6 +1975,22 @@ local function CreateFrameUI()
     frame.cachedButtons = {}
     frame.activeButtons = frame.itemButtons
     frame.bagCarriers = {}
+
+    local ridingHeader = Components:CreateSection(content, {
+        text = "Riding Gear",
+        collapsible = true,
+        expanded = GetDatabase().ridingGearExpanded,
+    })
+    ridingHeader:Hide()
+    ridingHeader:SetScript("OnClick", function()
+        if InCombatLockdown and InCombatLockdown() then return end
+        local db = GetDatabase()
+        db.ridingGearExpanded = not db.ridingGearExpanded
+        Module:Layout()
+    end)
+    frame.ridingGearHeader = ridingHeader
+    frame.ridingGearContent = CreateFrame("Frame", nil, content)
+    frame.ridingGearContent:Hide()
 
     local sort = CreateFrame("Button", nil, frame)
     sort:SetSize(34, 18)

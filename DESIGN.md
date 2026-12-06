@@ -105,6 +105,15 @@ interactions, cached snapshots, search dimming, XP bars and
 checkboxes. Bags/Bank header search uses the shared metallic input;
 popup surfaces and native bank purchases remain separate work.
 
+Inventory retains its combined bag grid, with an experimental collapsible
+Riding Gear section below it. Extract Carrot on a Stick (11122) and items
+with riding glove (930) or Mithril Spurs (464) enchants, using actual
+item links in both live and cached views. Keep each slot's original
+button, bag/slot identity and bag-family tint; do not move physical
+items or change Bank. Empty categories are hidden and expansion is
+saved account-wide. Respect hidden bags and defer layout in combat.
+A content refresh only relayouts if riding membership changes.
+
 ### Character pet page
 
 Add a live-only Pet tab immediately after Character when the current
