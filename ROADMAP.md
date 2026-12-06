@@ -48,7 +48,10 @@ They do not require reopening completed design or implementation work.
   search and deferred combat layout. Per-set sections worked in game
   but were replaced by one compact Equipment Sets section on owner
   feedback. Verify deduplication, riding overlap, collapse, saved-set
-  changes, gear swaps and native item actions.
+  changes, gear swaps and native item actions. Combined set swapping
+  confirmed by owner. Test expanded Utility Gear classification,
+  especially new Forever profession items/enchants, EN/DE tooltip
+  bonuses, cache loading and exclusion of mere profession requirements.
 - [ ] Characters: cached alt class tint and additional item quality
   and quest glow states. Item Rating: verify supported class profiles
   and native stat/tooltip fallbacks, especially Warrior weapon and

@@ -105,21 +105,26 @@ interactions, cached snapshots, search dimming, XP bars and
 checkboxes. Bags/Bank header search uses the shared metallic input;
 popup surfaces and native bank purchases remain separate work.
 
-Inventory retains its combined bag grid, with an experimental collapsible
-Riding Gear section below it. Extract Carrot on a Stick (11122) and items
-with riding glove (930) or Mithril Spurs (464) enchants, using actual
-item links in both live and cached views. Keep each slot's original
-button, bag/slot identity and bag-family tint; do not move physical
-items or change Bank. Empty categories are hidden and expansion is
-saved account-wide. Respect hidden bags and defer layout in combat.
+Inventory retains its combined bag grid with a collapsible Utility Gear
+section (formerly Riding Gear). Match AutoEquipment mount and Argent
+Dawn items and permanent profession enchants by ID, plus fishing poles
+and explicit passive profession, mount, underwater breathing and
+reputation bonuses from native English/German item tooltips. Cache
+classification per full hyperlink; do not scan tooltips in combat or
+treat profession/reputation requirements as bonuses. Unknown effects
+are not assumed to be utility gear. Keep each slot's original button,
+bag/slot identity and bag-family tint in live and cached views; do not
+move physical items or change Bank. Empty categories are hidden and
+expansion is saved account-wide using the legacy ridingGearExpanded
+key. Respect hidden bags and defer layout in combat.
 Live inventory displays a single collapsible Equipment Sets section
 for all unequipped set items in visible bags. Read native set locations
 using C_EquipmentSet.GetItemLocations and EquipmentManager_GetLocationData,
 not item IDs alone. Deduplicate by actual slot and retain physical bag
 order and original native buttons; no alias buttons or repeated items.
-Riding Gear takes precedence for overlapping membership. Both sections
+Utility Gear takes precedence for overlapping membership. Both sections
 hide when empty and save expansion account-wide. Cached alt inventory
-retains Riding Gear only until exact set membership can be captured
+retains Utility Gear only until exact set membership can be captured
 without ambiguous item-ID matching. A content refresh only relayouts if
 category membership changes.
 

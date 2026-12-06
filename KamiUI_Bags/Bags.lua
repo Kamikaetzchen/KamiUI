@@ -292,7 +292,7 @@ end)
 
 local BAG_DATABASE_DEFAULTS = {
     bagBarExpanded = false,
-    ridingGearExpanded = true,
+    ridingGearExpanded = true, -- Legacy key: now Utility Gear.
     equipmentSetsExpanded = true,
     hiddenBags = {},
     characters = {},
@@ -417,9 +417,84 @@ local function GetInventoryBags()
     return bags
 end
 
--- Match the same item and permanent enchants as AutoEquipment.
--- Use the actual hyperlink, not the item's name or base ID alone.
-local function IsRidingGear(link)
+-- Explicit IDs cover the AutoEquipment items and known permanent
+-- profession enchants, independently of locale or item cache state.
+local UTILITY_ITEMS = {
+    [11122] = true, -- Carrot on a Stick
+    [12846] = true, -- Argent Dawn Commission
+    [13209] = true, -- Seal of the Dawn
+    [19812] = true, -- Rune of the Dawn
+    [23206] = true, -- Mark of the Champion (attack power)
+    [23207] = true, -- Mark of the Champion (spell power)
+    [276395] = true, -- Grimm's Packing Gloves
+}
+local UTILITY_ENCHANTS = {
+    [464] = true, -- Mithril Spurs
+    [930] = true, -- Riding Skill
+    [844] = true, [906] = true, -- Mining
+    [845] = true, [909] = true, -- Herbalism
+    [846] = true, -- Fishing
+    [865] = true, [8210] = true, -- Skinning / Advanced Skinning
+    [8695] = true, -- Lotus Claw
+}
+local PROFESSION_NAMES = {
+    "herbalism", "mining", "skinning", "fishing", "alchemy",
+    "blacksmithing", "enchanting", "engineering", "leatherworking",
+    "tailoring", "cooking", "first aid",
+    "kräuterkunde", "bergbau", "kürschnerei", "angeln", "alchemie",
+    "schmiedekunst", "verzauberkunst", "ingenieurskunst",
+    "lederverarbeitung", "schneiderei", "kochkunst", "erste hilfe",
+}
+local utilityCache = {}
+
+local function IsUtilityEffect(text)
+    if not UI:CanAccessValue(text) or type(text) ~= "string" then
+        return false
+    end
+    text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    text = text:lower():gsub("^%s+", ""):gsub("%s+$", "")
+
+    -- Only actual passive effects or standalone enchant bonus lines,
+    -- never profession/reputation requirements, recipes or use effects.
+    local effect = text:match("^equip:%s*(.+)")
+        or text:match("^anlegen:%s*(.+)")
+    if effect then
+        if effect:find("scourgestones", 1, true)
+            or effect:find("geißelsteine", 1, true)
+            or effect:find("underwater breathing", 1, true)
+            or effect:find("breathe underwater", 1, true)
+            or effect:find("unter wasser atmen", 1, true)
+            or effect:find("unterwasseratmung", 1, true)
+            or effect:find("mount speed", 1, true)
+            or effect:find("mounted movement speed", 1, true)
+            or effect:find("reittempo", 1, true)
+            or effect:find("reputation gains", 1, true)
+            or effect:find("reputation gained", 1, true)
+            or effect:find("increases reputation", 1, true)
+            or effect:find("rufgewinn", 1, true)
+            or effect:find("erhöht den ruf", 1, true) then
+            return true
+        end
+    end
+
+    local bonus = effect or text
+    for _, profession in ipairs(PROFESSION_NAMES) do
+        if bonus:match("^" .. profession .. "%s*%+%s*%d+")
+            or bonus:match("^" .. profession .. "%s+skill%s*%+%s*%d+")
+            or bonus:match("^%+%s*%d+%s+" .. profession .. "%f[%A]")
+            or bonus:match("^increased " .. profession .. "%s*%+%s*%d+")
+            or bonus:match("^increases " .. profession
+                .. " skill by %d+")
+            or bonus:match("^erhöht.-" .. profession .. ".-%d+")
+            or bonus:match("^erhöhte[rns]?%s+" .. profession
+                .. "%s*%+%s*%d+") then
+            return true
+        end
+    end
+    return false
+end
+
+local function IsUtilityGear(link)
     if not UI:CanAccessValue(link) or type(link) ~= "string" then
         return false
     end
@@ -428,7 +503,64 @@ local function IsRidingGear(link)
     if not itemID then itemID = link:match("item:(%d+)") end
     itemID = tonumber(itemID)
     enchantID = tonumber(enchantID)
-    return itemID == 11122 or enchantID == 930 or enchantID == 464
+    if UTILITY_ITEMS[itemID] or UTILITY_ENCHANTS[enchantID] then
+        return true
+    end
+
+    -- The complete hyperlink distinguishes different enchants.
+    if utilityCache[link] ~= nil then return utilityCache[link] end
+    if InCombatLockdown and InCombatLockdown() then return false end
+
+    local instant = GetItemInfoInstant
+        or (C_Item and C_Item.GetItemInfoInstant)
+    if not instant then return false end
+    local _, _, _, equipLoc, _, classID, subclassID =
+        UI:SafeCall(instant, link)
+    if not UI:CanAccessValue(equipLoc)
+        or type(equipLoc) ~= "string" then return false end
+    if equipLoc == "" or equipLoc == "INVTYPE_NON_EQUIP"
+        or equipLoc == "INVTYPE_BAG" then
+        utilityCache[link] = false
+        return false
+    end
+
+    -- Fishing poles are utility equipment even without a skill bonus.
+    if UI:CanAccessValue(classID) and UI:CanAccessValue(subclassID)
+        and classID == 2 and subclassID == 20 then
+        utilityCache[link] = true
+        return true
+    end
+
+    if not C_TooltipInfo or not C_TooltipInfo.GetHyperlink then
+        return false
+    end
+    local data = UI:SafeCall(C_TooltipInfo.GetHyperlink, link)
+    if not UI:CanAccessValue(data) or type(data) ~= "table"
+        or not UI:CanAccessValue(data.lines)
+        or type(data.lines) ~= "table" or #data.lines == 0 then
+        return false
+    end
+    for _, line in ipairs(data.lines) do
+        if UI:CanAccessValue(line) and type(line) == "table" then
+            if IsUtilityEffect(line.leftText)
+                or IsUtilityEffect(line.rightText) then
+                utilityCache[link] = true
+                return true
+            end
+        end
+    end
+
+    -- Do not cache a negative result while item data is still loading.
+    local cached = C_Item and C_Item.IsItemDataCachedByID
+    if cached and itemID then
+        local ready = UI:SafeCall(cached, itemID)
+        if UI:CanAccessValue(ready) and ready == true then
+            utilityCache[link] = false
+        end
+    else
+        utilityCache[link] = false
+    end
+    return false
 end
 
 local function UpdateItemButton(button, bagID, slotID, borderColor, visualOnly)
@@ -1528,14 +1660,14 @@ function Module:Layout()
     frame.equipmentSetSignature = signature
 
     local buttons = {}
-    local ridingButtons = {}
+    local utilityButtons = {}
     local setButtons = {}
     local db = GetDatabase()
     for _, button in ipairs(frame.activeButtons or frame.itemButtons) do
-        local riding = IsRidingGear(button.itemLink)
-        button.KamiRidingGear = riding
-        if riding then
-            ridingButtons[#ridingButtons + 1] = button
+        local utility = IsUtilityGear(button.itemLink)
+        button.KamiUtilityGear = utility
+        if utility then
+            utilityButtons[#utilityButtons + 1] = button
             button:SetShown(db.ridingGearExpanded)
         elseif members[button] then
             setButtons[#setButtons + 1] = button
@@ -1571,8 +1703,8 @@ function Module:Layout()
     if #buttons == 0 then gridHeight = 0 end
 
     gridHeight = LayoutInventorySection(
-        frame, frame.ridingGearHeader, ridingButtons,
-        db.ridingGearExpanded, "Riding Gear",
+        frame, frame.utilityGearHeader, utilityButtons,
+        db.ridingGearExpanded, "Utility Gear",
         gridWidth, gridHeight, gridOptions
     )
     gridHeight = LayoutInventorySection(
@@ -1780,11 +1912,16 @@ function Module:Refresh()
 
         -- Cached characters only need their search dimming refreshed;
         -- their nonsecure display buttons do not need reconstructing.
+        local layoutChanged = false
         for _, button in ipairs(frame.activeButtons or {}) do
             UpdateCachedItemButton(
                 button, button.KamiCachedSlot, button.KamiCachedBag
             )
+            if button.KamiUtilityGear ~= IsUtilityGear(button.itemLink) then
+                layoutChanged = true
+            end
         end
+        if layoutChanged then self:Layout() end
         return
     elseif not frame.liveInventory then
         self:Rebuild()
@@ -1803,7 +1940,7 @@ function Module:Refresh()
         end)
     end
 
-    -- Relayout only if riding or equipment-set membership changes.
+    -- Relayout only if utility or equipment-set membership changes.
     local layoutChanged = false
     for _, button in ipairs(frame.itemButtons or {}) do
         UpdateItemButton(
@@ -1813,7 +1950,7 @@ function Module:Refresh()
             button.KamiBagBorderColor,
             true
         )
-        if button.KamiRidingGear ~= IsRidingGear(button.itemLink) then
+        if button.KamiUtilityGear ~= IsUtilityGear(button.itemLink) then
             layoutChanged = true
         end
     end
@@ -2074,21 +2211,21 @@ local function CreateFrameUI()
     frame.activeButtons = frame.itemButtons
     frame.bagCarriers = {}
 
-    local ridingHeader = Components:CreateSection(content, {
-        text = "Riding Gear",
+    local utilityHeader = Components:CreateSection(content, {
+        text = "Utility Gear",
         collapsible = true,
         expanded = GetDatabase().ridingGearExpanded,
     })
-    ridingHeader:Hide()
-    ridingHeader:SetScript("OnClick", function()
+    utilityHeader:Hide()
+    utilityHeader:SetScript("OnClick", function()
         if InCombatLockdown and InCombatLockdown() then return end
         local db = GetDatabase()
         db.ridingGearExpanded = not db.ridingGearExpanded
         Module:Layout()
     end)
-    frame.ridingGearHeader = ridingHeader
-    ridingHeader.content = CreateFrame("Frame", nil, content)
-    ridingHeader.content:Hide()
+    frame.utilityGearHeader = utilityHeader
+    utilityHeader.content = CreateFrame("Frame", nil, content)
+    utilityHeader.content:Hide()
 
     local setsHeader = Components:CreateSection(content, {
         text = "Equipment Sets",
@@ -2539,6 +2676,12 @@ function Module:Initialize()
 
         if not _G.KamiUIBankSortInProgress then
             ScheduleEventRefresh(true)
+        end
+    end)
+
+    UI:RegisterEvent("GET_ITEM_INFO_RECEIVED", function()
+        if Module.frame and Module.frame:IsShown() then
+            ScheduleEventRefresh()
         end
     end)
 
