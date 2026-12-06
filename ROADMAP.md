@@ -65,6 +65,11 @@ They do not require reopening completed design or implementation work.
   flags, quest-start markers, collapse and combat.
   Seal tooltip shows Merchant's Favor even with KamiUI disabled; direct
   item/tooltip API queries return the correct name. No addon workaround.
+- [ ] Characters: verify independent combat weapon strip for slots 16,
+  17 and 18, secure click/macrotext support, switching back, combat
+  entry/exit, no-alternative slots, item data changes and taint.
+  Confirm the regular character window can still navigate in combat.
+  The owner approved the compact inventory headers and ordering.
 - [ ] Characters: cached alt class tint and additional item quality
   and quest glow states. Item Rating: verify supported class profiles
   and native stat/tooltip fallbacks, especially Warrior weapon and
