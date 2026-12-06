@@ -10,7 +10,7 @@ additional dependencies, optional integrations and current versions.
 | KamiUI_Account | Account-wide character overview, XP, item level, gold, professions and item finder |
 | KamiUI_ActionBars | Action bars, pet/stance bars, micro menu and bag bar |
 | KamiUI_Auras | Player/target buffs and debuffs |
-| KamiUI_Bags | Unified inventory and bank, Bagnon-style; collapsible riding gear section |
+| KamiUI_Bags | Unified inventory and bank, Bagnon-style; collapsible riding gear and live equipment-set sections |
 | KamiUI_Characters | Character equipment, live pet details, account-wide snapshots and Auto Equip |
 | KamiUI_Chat | Chat frames, tabs and chat styling |
 | KamiUI_Cooldowns | Blizzard cooldown viewer integration and Warrior Battle Shout reminder |

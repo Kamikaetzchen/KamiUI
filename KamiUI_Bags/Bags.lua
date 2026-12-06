@@ -293,6 +293,7 @@ end)
 local BAG_DATABASE_DEFAULTS = {
     bagBarExpanded = false,
     ridingGearExpanded = true,
+    equipmentSetCollapsed = {},
     hiddenBags = {},
     characters = {},
 }
@@ -1152,6 +1153,9 @@ function Module:SetBagSlotHighlight(bagID, shown)
             bagID,
             shown
         )
+        Components:SetContainerSlotHighlight(
+            self.frame.activeSetAliases, bagID, shown
+        )
     end
 end
 
@@ -1411,6 +1415,130 @@ function Module:UpdateBagBarVisibility()
     self:Layout()
 end
 
+-- Equipment set locations distinguish individual copies of identical gear.
+-- Never infer live membership from a base item ID alone.
+local function GetEquipmentSetGroups(frame)
+    local groups = {}
+    local api = C_EquipmentSet
+    if not frame.liveInventory or not api
+        or not api.GetEquipmentSetIDs or not api.GetEquipmentSetInfo
+        or not api.GetItemLocations or not EquipmentManager_GetLocationData
+    then
+        return groups, ""
+    end
+
+    local visible = {}
+    for _, button in ipairs(frame.itemButtons) do
+        if UI:CanAccessValue(button.itemLink) and button.itemLink then
+            local bagID = button.KamiBagID
+            visible[bagID] = visible[bagID] or {}
+            visible[bagID][button.KamiSlotID] = button
+        end
+    end
+
+    local ids = UI:SafeCall(api.GetEquipmentSetIDs)
+    if not UI:CanAccessValue(ids) or type(ids) ~= "table" then
+        return groups, ""
+    end
+
+    local signature = {}
+    for _, id in ipairs(ids) do
+        if UI:CanAccessValue(id) and type(id) == "number" then
+            local name, _, _, _, numItems =
+                UI:SafeCall(api.GetEquipmentSetInfo, id)
+            if UI:CanAccessValue(name) and type(name) == "string"
+                and UI:CanAccessValue(numItems)
+                and type(numItems) == "number" and numItems > 0 then
+                local locations = UI:SafeCall(api.GetItemLocations, id)
+                if UI:CanAccessValue(locations)
+                    and type(locations) == "table" then
+                    local group = { id = id, name = name, buttons = {} }
+                    local seen = {}
+                    -- Keep equipment slot order, rather than bag order.
+                    for slot = 1, (INVSLOT_LAST_EQUIPPED or 19) do
+                        local location = locations[slot]
+                        if UI:CanAccessValue(location)
+                            and type(location) == "number"
+                            and location > 0 then
+                            local data = UI:SafeCall(
+                                EquipmentManager_GetLocationData, location
+                            )
+                            if data and data.isPlayer and data.isBags
+                                and not data.isBank then
+                                local bag = visible[data.bag]
+                                local button = bag and bag[data.slot]
+                                if button and not seen[button] then
+                                    seen[button] = true
+                                    group.buttons[#group.buttons + 1] = button
+                                end
+                            end
+                        end
+                    end
+                    if #group.buttons > 0 then
+                        groups[#groups + 1] = group
+                        signature[#signature + 1] =
+                            tostring(id) .. ":" .. #name .. ":" .. name
+                        for _, button in ipairs(group.buttons) do
+                            signature[#signature + 1] = button.KamiBagID
+                                .. ":" .. button.KamiSlotID
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return groups, table.concat(signature, "|")
+end
+
+local function GetEquipmentSetAlias(frame, source, index)
+    local aliases = frame.equipmentSetAliases[source]
+    if not aliases then
+        aliases = {}
+        frame.equipmentSetAliases[source] = aliases
+    end
+
+    local button = aliases[index]
+    if not button then
+        button = Components:CreateContainerItemButton(source:GetParent(), {
+            size = Layout.SLOT_SIZE,
+            metallic = true,
+            frameColor = FRAME_TINT,
+            bagFamilyTint = true,
+            onDragStart = function()
+                itemDragFrame:Show()
+            end,
+        })
+        button.KamiBagID = source.KamiBagID
+        button.KamiSlotID = source.KamiSlotID
+        aliases[index] = button
+    end
+    button.KamiBagBorderColor = source.KamiBagBorderColor
+    UpdateItemButton(button, button.KamiBagID, button.KamiSlotID,
+        button.KamiBagBorderColor)
+    frame.activeSetAliases[#frame.activeSetAliases + 1] = button
+    return button
+end
+
+local function GetEquipmentSetSection(frame, index)
+    local section = frame.equipmentSetSections[index]
+    if not section then
+        section = Components:CreateSection(frame.content, {
+            collapsible = true,
+        })
+        section.content = CreateFrame("Frame", nil, frame.content)
+        section:SetScript("OnClick", function(self)
+            if InCombatLockdown and InCombatLockdown() then return end
+            local collapsed = GetDatabase().equipmentSetCollapsed
+            local key = self.setKey
+            if not key then return end
+            collapsed[key] = not collapsed[key] or nil
+            Module:Layout()
+        end)
+        frame.equipmentSetSections[index] = section
+    end
+    return section
+end
+
 function Module:Layout()
     local frame = self.frame
 
@@ -1427,18 +1555,35 @@ function Module:Layout()
     end
     UI:CancelOutOfCombat("bags.layout")
 
+    local groups, signature = GetEquipmentSetGroups(frame)
+    frame.equipmentSetSignature = signature
+    for _, button in ipairs(frame.activeSetAliases) do
+        button:Hide()
+    end
+    frame.activeSetAliases = {}
+
+    local members = {}
+    for _, group in ipairs(groups) do
+        for _, button in ipairs(group.buttons) do
+            members[button] = true
+        end
+    end
+
     local buttons = {}
     local ridingButtons = {}
+    local used = {}
     local expanded = GetDatabase().ridingGearExpanded
     for _, button in ipairs(frame.activeButtons or frame.itemButtons) do
         local riding = IsRidingGear(button.itemLink)
         button.KamiRidingGear = riding
-        local group = riding and ridingButtons or buttons
-        group[#group + 1] = button
-        local shown = not riding or expanded
-        if button:IsShown() ~= shown then
-            button:SetShown(shown)
+        if riding then
+            ridingButtons[#ridingButtons + 1] = button
+            used[button] = 1
+        elseif not members[button] then
+            buttons[#buttons + 1] = button
         end
+        button:SetShown(riding and expanded
+            or not riding and not members[button])
     end
     local bagBarOffset = GetDatabase().bagBarExpanded
         and Layout.BAG_BAR_HEIGHT
@@ -1490,6 +1635,54 @@ function Module:Layout()
             gridHeight = gridHeight + gap + ridingHeight
         end
     end
+
+    local gap = Styles.Metrics.windowContentGap
+    local characterKey = UI:GetCurrentCharacterKey()
+    local collapsed = GetDatabase().equipmentSetCollapsed
+    for index, group in ipairs(groups) do
+        local section = GetEquipmentSetSection(frame, index)
+        local key = tostring(characterKey) .. ":" .. group.id
+        section.setKey = key
+        local open = not collapsed[key]
+        section:SetExpanded(open)
+        section:SetSectionText(group.name .. " (" .. #group.buttons .. ")")
+        section:ClearAllPoints()
+        section:SetPoint("TOPLEFT", frame.content, "TOPLEFT",
+            0, -(gridHeight + gap))
+        section:SetWidth(gridWidth)
+        section:Show()
+        gridHeight = gridHeight + gap + section:GetHeight()
+        section.content:SetShown(open)
+
+        if open then
+            local setButtons = {}
+            for _, source in ipairs(group.buttons) do
+                local count = used[source] or 0
+                local button = count == 0 and source
+                    or GetEquipmentSetAlias(frame, source, count)
+                used[source] = count + 1
+                button:Show()
+                setButtons[#setButtons + 1] = button
+            end
+
+            section.content:ClearAllPoints()
+            section.content:SetPoint("TOPLEFT", section, "BOTTOMLEFT",
+                0, -gap)
+            local _, height = Components:LayoutItemGrid(
+                setButtons, section.content, gridOptions
+            )
+            section.content:SetSize(gridWidth, height)
+            gridHeight = gridHeight + gap + height
+        end
+    end
+
+    for index = #groups + 1, #frame.equipmentSetSections do
+        local section = frame.equipmentSetSections[index]
+        section:Hide()
+        section.content:Hide()
+    end
+    Components:SetContainerSlotHighlight(frame.activeSetAliases,
+        self.highlightedBagID, self.highlightedBagID ~= nil)
 
     Components:ResizeTopWindow(
         frame,
@@ -1713,8 +1906,7 @@ function Module:Refresh()
         end)
     end
 
-    -- Most inventory events only change what is IN a slot, not the slot
-    -- itself. Relayout only if a slot enters or leaves the riding group.
+    -- Relayout only if riding or equipment-set membership changes.
     local layoutChanged = false
     for _, button in ipairs(frame.itemButtons or {}) do
         UpdateItemButton(
@@ -1727,6 +1919,19 @@ function Module:Refresh()
         if button.KamiRidingGear ~= IsRidingGear(button.itemLink) then
             layoutChanged = true
         end
+    end
+    for _, button in ipairs(frame.activeSetAliases) do
+        UpdateItemButton(button, button.KamiBagID, button.KamiSlotID,
+            button.KamiBagBorderColor, true)
+    end
+    if not (InCombatLockdown and InCombatLockdown()) then
+        local _, signature = GetEquipmentSetGroups(frame)
+        layoutChanged = layoutChanged
+            or signature ~= frame.equipmentSetSignature
+    else
+        UI:RunOutOfCombat("bags.layout", function()
+            if frame:IsShown() then Module:Refresh() end
+        end)
     end
     if layoutChanged then self:Layout() end
 
@@ -1975,6 +2180,9 @@ local function CreateFrameUI()
     frame.cachedButtons = {}
     frame.activeButtons = frame.itemButtons
     frame.bagCarriers = {}
+    frame.equipmentSetSections = {}
+    frame.equipmentSetAliases = {}
+    frame.activeSetAliases = {}
 
     local ridingHeader = Components:CreateSection(content, {
         text = "Riding Gear",
@@ -2425,6 +2633,12 @@ function Module:Initialize()
 
         if not _G.KamiUIBankSortInProgress then
             ScheduleEventRefresh(true)
+        end
+    end)
+
+    UI:RegisterEvent("EQUIPMENT_SETS_CHANGED", function()
+        if not sortingBags and not _G.KamiUIBankSortInProgress then
+            ScheduleEventRefresh()
         end
     end)
 
