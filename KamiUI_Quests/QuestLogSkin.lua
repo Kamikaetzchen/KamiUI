@@ -11,7 +11,7 @@ local savedFonts = {}
 local BODY_SIZE = 11
 local HEADING_SIZE = 12
 local LIST_SIZE = 11
-local FRAME_BACKGROUND = { 0, 0, 0, 0.94 }
+local MAP_DETAILS_BACKGROUND = { 0, 0, 0, 0.94 }
 
 -- QuestInfo uses the very same FontStrings for the map and NPC
 -- dialogs. Save their original appearance once and restore it after
@@ -115,13 +115,13 @@ local function StyleSharedQuestText()
     end
 end
 
-local function StylePanelBackground(frame, key)
+local function StylePanelBackground(frame, key, backgroundColor)
     if not frame then return end
     if not frame[key] then
         frame[key] = Components:CreateNineSlice(frame, {
             asset = UI.Media.DarkMetallic.panelFill,
             sliceSize = 12,
-            color = FRAME_BACKGROUND,
+            color = backgroundColor,
         })
         frame[key .. "Border"] = Components:CreateNineSlice(frame, {
             asset = UI.Media.DarkMetallic.panelFrame,
@@ -323,7 +323,8 @@ local function StyleNPCChrome(frame)
 end
 
 local function StyleNPCFrameBackground(frame)
-    StylePanelBackground(frame, "KamiNPCQuestBackground")
+    StylePanelBackground(frame, "KamiNPCQuestBackground",
+        Palette.window.neutral)
     for _, key in ipairs({
         "NineSlice", "TopTileStreaks", "Inset", "Background",
     }) do
@@ -464,7 +465,8 @@ local function StyleQuestDetails()
         UI:RunOutOfCombat("quests.detailsSkin", StyleQuestDetails)
         return
     end
-    StylePanelBackground(details, "KamiQuestDetailsBackground")
+    StylePanelBackground(details, "KamiQuestDetailsBackground",
+        MAP_DETAILS_BACKGROUND)
     StyleSharedQuestText()
 end
 

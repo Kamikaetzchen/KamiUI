@@ -133,7 +133,8 @@ saved overrides.
 
 Use the same dark-metallic background, class-tinted frame and buttons,
 square 3D NPC portrait, gold title and light text for QuestFrame and
-GossipFrame. Keep native actions, icons, scroll anchors and status
+GossipFrame. Use Palette.window.neutral for their fill, matching the
+Character window; keep text and frame opacity independent. Keep native actions, icons, scroll anchors and status
 information. Style greeting title pools after native OnShow and
 GossipFrame's active ScrollBox rows after updates and initialization.
 Set per-row fixed text color without changing shared parchment fonts
