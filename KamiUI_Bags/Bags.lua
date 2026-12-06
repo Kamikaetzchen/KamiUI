@@ -568,15 +568,16 @@ local function IsUtilityGear(link)
     return false
 end
 
+-- Display order only; item classification has its own precedence.
 local INVENTORY_SECTIONS = {
-    { key = "utility", title = "Utility Gear", setting = "ridingGearExpanded" },
-    { key = "sets", title = "Equipment Sets", setting = "equipmentSetsExpanded" },
-    { key = "quest", title = "Quest Items", setting = "questItemsExpanded" },
     { key = "consumables", title = "Consumables",
         setting = "consumablesExpanded" },
-    { key = "recipes", title = "Recipes", setting = "recipesExpanded" },
     { key = "cooking", title = "Cooking Ingredients",
         setting = "cookingIngredientsExpanded" },
+    { key = "quest", title = "Quest Items", setting = "questItemsExpanded" },
+    { key = "utility", title = "Utility Gear", setting = "ridingGearExpanded" },
+    { key = "sets", title = "Equipment Sets", setting = "equipmentSetsExpanded" },
+    { key = "recipes", title = "Recipes", setting = "recipesExpanded" },
     { key = "junk", title = "Junk", setting = "junkExpanded" },
 }
 
@@ -1701,7 +1702,7 @@ local function LayoutInventorySection(frame, header, buttons, expanded,
     content:SetShown(#buttons > 0 and expanded)
     if #buttons == 0 then return gridHeight end
 
-    local gap = Styles.Metrics.windowContentGap
+    local gap = Layout.SECTION_GAP
     header:SetExpanded(expanded)
     header:SetSectionText(title .. " (" .. #buttons .. ")")
     header:ClearAllPoints()
@@ -1712,12 +1713,13 @@ local function LayoutInventorySection(frame, header, buttons, expanded,
 
     if expanded then
         content:ClearAllPoints()
-        content:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -gap)
+        local itemGap = Layout.SECTION_ITEM_GAP
+        content:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -itemGap)
         local _, height = Components:LayoutItemGrid(
             buttons, content, gridOptions
         )
         content:SetSize(gridWidth, height)
-        gridHeight = gridHeight + gap + height
+        gridHeight = gridHeight + itemGap + height
     end
     return gridHeight
 end
@@ -2300,6 +2302,7 @@ local function CreateFrameUI()
         local setting = section.setting
         local header = Components:CreateSection(content, {
             text = section.title,
+            height = Layout.SECTION_HEADER_HEIGHT,
             collapsible = true,
             expanded = GetDatabase()[setting],
         })

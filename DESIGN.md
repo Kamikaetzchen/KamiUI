@@ -124,7 +124,11 @@ not item IDs alone. Deduplicate by actual slot and retain physical bag
 order and original native buttons; no alias buttons or repeated items.
 Utility Gear takes precedence for overlapping membership, followed by
 Equipment Sets, Quest Items, Consumables, Recipes, Cooking Ingredients
-and Junk.
+and Junk. Display order is independent of classification: Consumables,
+Cooking Ingredients, Quest Items, Utility Gear, Equipment Sets, Recipes
+and Junk, below the ordinary grid. Use 14-unit inventory section headers,
+2-unit gaps between sections and a 4-unit gap before expanded item grids.
+Keep the shared section font, slot sizes and saved expansion states.
 Quest Items uses the same shared slot status as the gold quest glow:
 native isQuestItem, nonzero questID, or native item class 12 (Quest).
 Class 12 does not imply an active quest or a quest-start marker. Keep
