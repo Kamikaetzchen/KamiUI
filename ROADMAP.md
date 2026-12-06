@@ -52,8 +52,10 @@ They do not require reopening completed design or implementation work.
   confirmed by owner. Test expanded Utility Gear classification,
   especially new Forever profession items/enchants, EN/DE tooltip
   bonuses, cache loading and exclusion of mere profession requirements.
-  Test Consumables (all class 0 subclasses), Recipes, Cooking
-  Ingredients and Junk sections in live and cached views, category
+  The owner confirmed live Consumables grouping, including campfire
+  and first aid kits. Verify the Waylaid/Sealed Crate name exclusions,
+  delayed item names and non-English client behavior. Test Recipes,
+  Cooking Ingredients and Junk sections, cached views, category
   precedence, native class/subclass coverage and unknown item data.
   The owner confirmed live Quest Items grouping, including previously
   unmarked items. Verify cached grouping, gold glow, native quest

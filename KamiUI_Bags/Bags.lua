@@ -603,7 +603,18 @@ local function GetClassCategory(item)
 
     local category
     if classID == 0 then -- Consumable, all subclasses.
-        category = "consumables"
+        -- Reputation supply crates belong in the ordinary inventory.
+        -- GetItemInfoInstant does not return the item name.
+        local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+        local name = UI:SafeCall(getInfo, item)
+        if not UI:CanAccessValue(name)
+            or type(name) ~= "string" or name == "" then return nil end
+
+        if not name:match("^Waylaid Crate")
+            and not name:match("^Sealed .*Crate")
+        then
+            category = "consumables"
+        end
     elseif classID == 9 then -- Recipe, all professions/subclasses.
         category = "recipes"
     elseif classID == 7 then -- Trade Goods

@@ -133,8 +133,12 @@ Cache readable item-class results by ID, retry unknown data on refresh
 and defer new class lookups in combat. Cached inventory and bank can
 classify by item ID or link even when native quest flags are absent.
 Consumables uses native item class 0 across all subclasses, including
-Other, with no tooltip parsing or special item exceptions. Recipes use
-native item class 9 across all subclasses; Cooking Ingredients use Trade
+Other, except English names starting with Waylaid Crate or matching
+Sealed ... Crate. Supply crates remain outside Consumables without
+hardcoded item IDs or tooltip scans. Read the localized item name via
+GetItemInfo; retry unavailable names rather than caching a guess.
+Non-English name patterns have not been added. Recipes use native
+item class 9 across all subclasses; Cooking Ingredients use Trade
 Goods class 7/subclass 8 (Cooking/Meat), not every crafting reagent.
 Junk uses poor quality (0). Categories are mutually exclusive, hide when
 empty and save expansion account-wide. Recipes and Junk start collapsed;
