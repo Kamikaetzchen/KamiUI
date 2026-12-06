@@ -607,7 +607,8 @@ local function GetClassCategory(item)
 
     local category
     if classID == 0 then -- Consumable, all subclasses.
-        -- Reputation supply crates belong in the ordinary inventory.
+        -- Supply crates and undeciphered Mage scrolls stay outside
+        -- Consumables.
         -- GetItemInfoInstant does not return the item name.
         local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
         local name = UI:SafeCall(getInfo, item)
@@ -616,6 +617,7 @@ local function GetClassCategory(item)
 
         if not name:match("^Waylaid Crate")
             and not name:match("^Sealed .*Crate")
+            and not name:match("^Scroll:")
         then
             category = "consumables"
         end

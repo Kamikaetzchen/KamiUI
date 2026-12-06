@@ -133,8 +133,8 @@ and Junk. Gear and Equipment Sets are always expanded and full width,
 without a collapse control, so native buttons are available for manual
 combat swaps when permitted by the client. Consumables also spans the
 full width above the ordinary grid. Use 12 inventory columns and
-16 bank columns, both with 32-unit slots and 2-unit spacing. The smaller
-slots and wider bank are a visual trial pending in-game feedback.
+16 bank columns, both with 32-unit slots and 2-unit spacing. The owner
+approved the smaller slot size in game.
 Compact sections use at least two columns, growing to fit the measured
 header (including count and fixed expand icon width) or the expanded
 item count, capped at 12. Measure at full width; the square plus/minus
@@ -158,9 +158,10 @@ Cache readable item-class results by ID, retry unknown data on refresh
 and defer new class lookups in combat. Cached inventory and bank can
 classify by item ID or link even when native quest flags are absent.
 Consumables uses native item class 0 across all subclasses, including
-Other, except English names starting with Waylaid Crate or matching
-Sealed ... Crate. Supply crates remain outside Consumables without
-hardcoded item IDs or tooltip scans. Read the localized item name via
+Other, except English names starting with Waylaid Crate or Scroll:
+or matching Sealed ... Crate. Supply crates and undeciphered Mage
+Comprehension scrolls stay outside Consumables without hardcoded IDs
+or tooltip scans. Ordinary Scroll of ... items remain eligible. Read the localized item name via
 GetItemInfo; retry unavailable names rather than caching a guess.
 Non-English name patterns have not been added. Recipes use native
 item class 9 across all subclasses; Cooking Ingredients use Trade

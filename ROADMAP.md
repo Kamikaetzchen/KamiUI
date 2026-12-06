@@ -54,8 +54,9 @@ They do not require reopening completed design or implementation work.
   bonuses, cache loading and exclusion of mere profession requirements.
   The owner confirmed live Consumables grouping, including campfire
   and first aid kits. The owner showed a Waylaid Crate in the ordinary
-  grid after the name-filter change. Verify Sealed Crate exclusions,
-  delayed item names and non-English client behavior. Check compact
+  grid after the name-filter change. Verify Sealed Crate and undeciphered
+  Mage Scroll: exclusions, ordinary buff scrolls, delayed item names
+  and non-English client behavior. Check compact
   inventory headers, their display order and expanded/collapsed height.
   Test Recipes,
   Cooking Ingredients and Junk sections, cached views, category
@@ -68,7 +69,7 @@ They do not require reopening completed design or implementation work.
 - [ ] Bags: owner approved compact headers. Verify Consumables above
   the normal grid, reagent/keyring row starts, Gear classification,
   always-expanded Gear and Equipment Sets in live/cached views,
-  32-unit slots in both windows and 16-column Bank; check window fit,
+  Owner approved 32-unit slots; verify 16-column Bank window fit,
   cached views, stack counts and 12-column compact category packing
   (including collapse, large counts,
   header width and mixed heights), manual combat weapon/relic swaps
