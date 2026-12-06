@@ -263,6 +263,94 @@ local function StyleNPCButton(button)
     })
 end
 
+local function NPCPositionDB()
+    return UI:GetDatabase("quests")
+end
+
+local function RestoreNPCPosition(frame)
+    if not frame or not frame:IsShown() or frame.KamiNPCDragging
+        or (InCombatLockdown and InCombatLockdown()) then
+        return
+    end
+    UI:ApplyFramePosition(frame, NPCPositionDB(), "npcPosition",
+        nil, nil, nil, true)
+end
+
+local function StopNPCDrag(frame)
+    if not frame.KamiNPCDragging then return end
+    frame.KamiNPCDragging = nil
+    frame:StopMovingOrSizing()
+    UI:SaveFramePosition(frame, NPCPositionDB(), "npcPosition")
+    -- KamiUI owns the saved position, not Blizzard's layout cache.
+    frame:SetUserPlaced(false)
+end
+
+local function AddNPCDragSurface(handle, frame)
+    if not handle or handle.KamiNPCDragSurface
+        or not handle.RegisterForDrag or not handle.GetScript
+        or handle:IsObjectType("Button")
+        or handle:GetScript("OnDragStart")
+        or handle:GetScript("OnDragStop") then
+        return
+    end
+
+    handle.KamiNPCDragSurface = true
+    handle:EnableMouse(true)
+    handle:RegisterForDrag("LeftButton")
+    handle:HookScript("OnDragStart", function()
+        if InCombatLockdown and InCombatLockdown() then return end
+        frame:StartMoving()
+        frame.KamiNPCDragging = true
+    end)
+    handle:HookScript("OnDragStop", function()
+        StopNPCDrag(frame)
+    end)
+end
+
+local function ConfigureNPCDrag(frame)
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    AddNPCDragSurface(frame, frame)
+    AddNPCDragSurface(frame.TitleContainer, frame)
+    if frame.KamiNPCPortrait then
+        AddNPCDragSurface(frame.KamiNPCPortrait:GetParent(), frame)
+    end
+    if frame == QuestFrame then
+        for _, name in ipairs({
+            "QuestFrameDetailPanel", "QuestFrameProgressPanel",
+            "QuestFrameRewardPanel", "QuestFrameGreetingPanel",
+        }) do
+            AddNPCDragSurface(_G[name], frame)
+        end
+        for _, name in ipairs({
+            "QuestDetailScrollFrame", "QuestProgressScrollFrame",
+            "QuestRewardScrollFrame", "QuestGreetingScrollFrame",
+        }) do
+            local scroll = _G[name]
+            if scroll then
+                AddNPCDragSurface(scroll, frame)
+                if scroll.GetScrollChild then
+                    AddNPCDragSurface(scroll:GetScrollChild(), frame)
+                end
+            end
+        end
+    elseif frame.GreetingPanel then
+        local panel = frame.GreetingPanel
+        AddNPCDragSurface(panel, frame)
+        local scroll = panel.ScrollBox
+        if scroll then
+            AddNPCDragSurface(scroll, frame)
+            if scroll.GetScrollTarget then
+                AddNPCDragSurface(scroll:GetScrollTarget(), frame)
+            end
+        end
+    end
+
+    frame:HookScript("OnHide", StopNPCDrag)
+    frame:HookScript("OnShow", RestoreNPCPosition)
+    RestoreNPCPosition(frame)
+end
+
 local function StyleNPCChrome(frame)
     if frame.KamiNPCChromeStyled then return end
     frame.KamiNPCChromeStyled = true
@@ -320,6 +408,7 @@ local function StyleNPCChrome(frame)
     end
 
     CreateNPCPortrait(frame)
+    ConfigureNPCDrag(frame)
 end
 
 local function StyleNPCFrameBackground(frame)
@@ -407,6 +496,7 @@ local function StyleGossipRow(row)
     if not row then return end
     if row.GreetingText then
         StyleNPCRowText(row.GreetingText)
+        AddNPCDragSurface(row, GossipFrame)
     elseif row.GetFontString then
         StyleNPCRowText(row:GetFontString())
     end
@@ -638,6 +728,17 @@ local function InstallSkin()
         if gossip:IsShown() then StyleGossip() end
     end
 
+    -- Native panel management can reset anchors before showing a
+    -- dialog or when another panel opens/closes. Restore only our
+    -- saved position, without changing panel registration or actions.
+    if not hooks.npcPosition and type(UpdateUIPanelPositions) == "function" then
+        hooks.npcPosition = true
+        hooksecurefunc("UpdateUIPanelPositions", function()
+            RestoreNPCPosition(QuestFrame)
+            RestoreNPCPosition(GossipFrame)
+        end)
+    end
+
     -- Blizzard resets quest font colors every time it renders a
     -- new quest. Reapply after its rendering, never before it.
     if not hooks.questInfo and hooksecurefunc
@@ -655,3 +756,7 @@ end
 
 InstallSkin()
 UI:RegisterEvent("ADDON_LOADED", InstallSkin)
+UI:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+    RestoreNPCPosition(QuestFrame)
+    RestoreNPCPosition(GossipFrame)
+end)

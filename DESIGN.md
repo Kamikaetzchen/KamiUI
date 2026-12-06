@@ -140,6 +140,11 @@ GossipFrame's active ScrollBox rows after updates and initialization.
 Set per-row fixed text color without changing shared parchment fonts
 or native row sizes. Hide only native parchment and frame chrome;
 do not change gossip selection or quest automation. No polling.
+Both NPC dialogs share one saved window position. Drag the title,
+portrait or free background, including non-interactive scroll content,
+with the left mouse button. Preserve native buttons, scrollbars, wheel
+scrolling and panel registration; restore saved anchors after native
+panel positioning. Keep the original position until first dragged.
 
 ### Professions rollout
 

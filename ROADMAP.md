@@ -59,6 +59,8 @@ They do not require reopening completed design or implementation work.
   and preserved native actions. Verify QuestFrame greeting titles and
   GossipFrame with quest and conversation options, scroll/recycled rows,
   NPC portrait, repeated interactions and unchanged native actions.
+  Verify background dragging, shared position across dialog transitions
+  and reloads, wheel scrolling and clickable quest/reward controls.
   Review class tint on compact HUD and native windows.
 - [ ] Account: targeted regression checks for the item-finder tab and
   exact XP/rested hover values, including offline snapshots. The owner
