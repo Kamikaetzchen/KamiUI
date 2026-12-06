@@ -449,7 +449,11 @@ local function StyleGreetingTitles()
     end
 
     local function StyleTitle(button)
-        StyleNPCRowText(button:GetFontString())
+        local font = button:GetFontString()
+        StyleNPCRowText(font)
+        if font then
+            font:SetJustifyV("MIDDLE")
+        end
         if button:GetFrameLevel() <= level then
             button:SetFrameLevel(level + 1)
         end
