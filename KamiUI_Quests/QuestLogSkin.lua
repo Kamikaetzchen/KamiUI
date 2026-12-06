@@ -434,17 +434,38 @@ end
 local function StyleGreetingTitles()
     local panel = QuestFrameGreetingPanel
     if not panel or not panel:IsShown() then return end
+
+    -- Native greeting buttons are siblings of the scroll frame,
+    -- not children of its scroll content. Keep them above both
+    -- mouse-enabled drag surfaces so native clicks reach the buttons.
+    local level = panel:GetFrameLevel()
+    local scroll = QuestGreetingScrollFrame
+    if scroll then
+        level = math.max(level, scroll:GetFrameLevel())
+        local child = scroll:GetScrollChild()
+        if child then
+            level = math.max(level, child:GetFrameLevel())
+        end
+    end
+
+    local function StyleTitle(button)
+        StyleNPCRowText(button:GetFontString())
+        if button:GetFrameLevel() <= level then
+            button:SetFrameLevel(level + 1)
+        end
+    end
+
     local pool = panel.titleButtonPool
     if pool and pool.EnumerateActive then
         for button in pool:EnumerateActive() do
-            StyleNPCRowText(button:GetFontString())
+            StyleTitle(button)
         end
     else
         -- Older greeting templates expose 25 named title buttons.
         for index = 1, 25 do
             local button = _G["QuestTitleButton" .. index]
             if button and button:IsShown() then
-                StyleNPCRowText(button:GetFontString())
+                StyleTitle(button)
             end
         end
     end

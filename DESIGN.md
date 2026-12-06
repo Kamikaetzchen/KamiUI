@@ -145,6 +145,10 @@ portrait or free background, including non-interactive scroll content,
 with the left mouse button. Preserve native buttons, scrollbars, wheel
 scrolling and panel registration; restore saved anchors after native
 panel positioning. Keep the original position until first dragged.
+QuestFrame greeting title buttons are siblings of the scroll frame;
+keep their frame levels above the scroll and scroll-child drag surfaces.
+Do not replace native quest click handlers or change GossipFrame's
+working scroll-box row hierarchy.
 
 ### Professions rollout
 
