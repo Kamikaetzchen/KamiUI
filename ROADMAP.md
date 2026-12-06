@@ -68,7 +68,9 @@ They do not require reopening completed design or implementation work.
 - [ ] Bags: owner approved compact headers. Verify Consumables above
   the normal grid, reagent/keyring row starts, Gear classification,
   always-expanded Gear and Equipment Sets in live/cached views,
-  12-column compact category packing (including collapse, large counts,
+  32-unit slots in both windows and 16-column Bank; check window fit,
+  cached views, stack counts and 12-column compact category packing
+  (including collapse, large counts,
   header width and mixed heights), manual combat weapon/relic swaps
   and newly looted items in visible
   slots. The separate Characters combat strip caused a reload error

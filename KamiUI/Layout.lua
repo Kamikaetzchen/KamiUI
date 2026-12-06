@@ -17,7 +17,7 @@ UI.Layout = {
     },
 
     Bags = {
-        SLOT_SIZE = 36,
+        SLOT_SIZE = 32,
         SLOT_SPACING = 2,
         COLUMNS = 12,
         COMPACT_MIN_COLUMNS = 2,
@@ -32,9 +32,9 @@ UI.Layout = {
     },
 
     Bank = {
-        SLOT_SIZE = 36,
+        SLOT_SIZE = 32,
         SLOT_SPACING = 2,
-        COLUMNS = 10,
+        COLUMNS = 16,
         FRAME_PADDING = Metrics.windowContentInset,
         HEADER_HEIGHT = 28,
         FOOTER_HEIGHT = 24,

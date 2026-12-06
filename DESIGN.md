@@ -132,8 +132,9 @@ Equipment Sets, then compact Quest Items, Cooking, Utility, Recipes
 and Junk. Gear and Equipment Sets are always expanded and full width,
 without a collapse control, so native buttons are available for manual
 combat swaps when permitted by the client. Consumables also spans the
-full width above the ordinary grid. Use 12 columns at the existing
-36-unit slot size and 2-unit spacing; Bank retains 10 columns.
+full width above the ordinary grid. Use 12 inventory columns and
+16 bank columns, both with 32-unit slots and 2-unit spacing. The smaller
+slots and wider bank are a visual trial pending in-game feedback.
 Compact sections use at least two columns, growing to fit the measured
 header (including count and fixed expand icon width) or the expanded
 item count, capped at 12. Measure at full width; the square plus/minus
