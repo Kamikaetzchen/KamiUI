@@ -2752,10 +2752,8 @@ function Module:RefreshRecipeList()
 
             local collapsed =
                 frame.collapsedCategories[entry.categoryID] == true
-            row.text:SetText(
-                (collapsed and "+ " or "- ")
-                .. (entry.name or "Recipes")
-            )
+            row.text:SetText(entry.name or "Recipes")
+            Components:SetHeaderExpandIcon(row, row.text, not collapsed, 7)
             Styles:ApplyText(row.text, 9, Palette.gold)
             Styles:SetColor(
                 row.background,
@@ -2767,6 +2765,7 @@ function Module:RefreshRecipeList()
                 edge:Hide()
             end
         else
+            Components:HideHeaderExpandIcon(row)
             row.recipeID = entry.recipeID
             row.cachedRecipe = entry.cached
             row.icon:Show()

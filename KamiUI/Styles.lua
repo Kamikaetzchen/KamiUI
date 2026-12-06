@@ -11,6 +11,9 @@ Styles.Metrics = {
     tabHeight = 22,
     itemSlotSize = 36,
     sectionInset = 6,
+    sectionExpandIconSize = 9,
+    sectionExpandIconGap = 3,
+    windowExpandIconSize = 12,
     headerActionSize = 22,
     -- The header is itself inset by one pixel.
     headerActionInset = 5,

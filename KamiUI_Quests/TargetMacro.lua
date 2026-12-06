@@ -516,8 +516,7 @@ local function ApplyCollapsed()
     window.limitWarning:SetShown(
         not collapsed and window.limitWarning:GetText() ~= ""
     )
-    Components:SetButtonText(window.collapseButton,
-        collapsed and "+" or "-")
+    Components:StyleExpandButton(window.collapseButton, not collapsed)
     window:SetSize(
         collapsed and COLLAPSED_WIDTH or EXPANDED_WIDTH,
         collapsed and COLLAPSED_HEIGHT or window.expandedHeight
@@ -602,11 +601,7 @@ local function CreateWindow()
     local collapseButton = CreateFrame("Button", nil, window)
     collapseButton:SetSize(22, 20)
     collapseButton:SetPoint("TOPRIGHT", window, "TOPRIGHT", -8, -5)
-    Components:StyleButton(collapseButton, {
-        metallic = true,
-        frameColor = Palette:GetPlayerClassTint(),
-        text = "-",
-    })
+    Components:StyleExpandButton(collapseButton, true)
     collapseButton:SetScript("OnClick", function()
         settings.collapsed = not settings.collapsed
         ApplyCollapsed()

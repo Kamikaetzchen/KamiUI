@@ -53,6 +53,8 @@ UI.Media.DarkMetallic = {
     itemGlow = "item_rarity_glow",
     barBackground = "bar_background",
     barFill = "bar_fill_satin",
+    expand = "expand_plus_square",
+    collapse = "collapse_minus_square",
 }
 
 function UI.Media:GetDarkMetallicTexture(asset)

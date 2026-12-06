@@ -2373,12 +2373,9 @@ local function UpdateReputationPane(frame)
                     row.name:SetPoint("LEFT", 6, 0)
                     row.name:SetPoint("RIGHT", -6, 0)
                     row.name:SetTextColor(0.88, 0.72, 0.16)
-                    row.name:SetText(
-                        string.format(
-                            "%s %s",
-                            data.isCollapsed and "+" or "-",
-                            data.name or "Group"
-                        )
+                    row.name:SetText(data.name or "Group")
+                    Components:SetHeaderExpandIcon(
+                        row, row.name, not data.isCollapsed, 6
                     )
                     row.bar:Hide()
                     row.selected:Hide()
@@ -2408,6 +2405,7 @@ local function UpdateReputationPane(frame)
 
                     y = y - 24
                 else
+                    Components:HideHeaderExpandIcon(row)
                     local reaction = tonumber(data.reaction) or 4
                     local lower = tonumber(data.currentReactionThreshold) or 0
                     local upper = tonumber(data.nextReactionThreshold) or lower
@@ -3008,12 +3006,9 @@ local function UpdateSkillsPane(frame)
                     row.name:SetPoint("LEFT", 6, 0)
                     row.name:SetPoint("RIGHT", -6, 0)
                     row.name:SetTextColor(0.88, 0.72, 0.16)
-                    row.name:SetText(
-                        string.format(
-                            "%s %s",
-                            data.isCollapsed and "+" or "-",
-                            data.name or "Group"
-                        )
+                    row.name:SetText(data.name or "Group")
+                    Components:SetHeaderExpandIcon(
+                        row, row.name, not data.isCollapsed, 6
                     )
                     row.bar:Hide()
                     row.selected:Hide()
@@ -3036,6 +3031,7 @@ local function UpdateSkillsPane(frame)
 
                     y = y - 24
                 else
+                    Components:HideHeaderExpandIcon(row)
                     local rank = math.max(
                         0,
                         tonumber(data.rank) or 0
@@ -3609,13 +3605,8 @@ local function StyleNativeHeader(
     label:SetJustifyH("LEFT")
     label:SetFont("Fonts\\FRIZQT__.TTF", 9, "OUTLINE")
     label:SetTextColor(0.88, 0.72, 0.16)
-    label:SetText(
-        string.format(
-            "%s %s",
-            collapsed and "+" or "-",
-            text or ""
-        )
-    )
+    label:SetText(text or "")
+    Components:SetHeaderExpandIcon(row, label, not collapsed, indent or 6)
 
     if refresh
         and row.IsObjectType
@@ -3644,6 +3635,7 @@ local function StyleNativeEntry(row, name, value)
         return
     end
 
+    Components:HideHeaderExpandIcon(row)
     if name then
         name:SetFont("Fonts\\FRIZQT__.TTF", 9, "OUTLINE")
         name:SetTextColor(0.92, 0.92, 0.94)

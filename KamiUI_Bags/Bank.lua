@@ -1063,7 +1063,7 @@ function Module:UpdateBagBarVisibility()
     local expanded = GetDatabase().bankBagBarExpanded
 
     frame.bagBar:SetShown(expanded)
-    frame.bagBarToggle:SetText(expanded and "Bags -" or "Bags +")
+    Components:StyleExpandButton(frame.bagBarToggle, expanded, true)
 
     self:Layout()
 end
@@ -1390,11 +1390,12 @@ local function CreateFrameUI()
     header:PlaceAction(bagBarToggle, "left", characterButton, 52)
     bagBarToggle:SetNormalFontObject("GameFontNormalSmall")
     bagBarToggle:SetHighlightFontObject("GameFontHighlightSmall")
-    bagBarToggle:SetText("Bags +")
+    bagBarToggle:SetText("Bags")
     Components:StyleButton(bagBarToggle, {
         metallic = true,
         frameColor = FRAME_TINT,
     })
+    Components:StyleExpandButton(bagBarToggle, false, true)
     bagBarToggle:SetScript("OnClick", function()
         local db = GetDatabase()
         db.bankBagBarExpanded = not db.bankBagBarExpanded

@@ -1629,7 +1629,7 @@ function Module:UpdateBagBarVisibility()
     local expanded = GetDatabase().bagBarExpanded
 
     frame.bagBar:SetShown(expanded)
-    frame.bagBarToggle:SetText(expanded and "Bags -" or "Bags +")
+    Components:StyleExpandButton(frame.bagBarToggle, expanded, true)
 
     self:Layout()
 end
@@ -1735,21 +1735,14 @@ end
 -- collapsed. Measure the actual header so its counter never gets clipped.
 local function GetCompactColumns(header, title, count, expanded)
     local step = Layout.SLOT_SIZE + Layout.SLOT_SPACING
-    -- Measure both prefixes at full width, independent of the previous
-    -- layout and expansion state. Restore the actual state afterward.
+    -- The icon reserves a fixed width in either state.
     header:SetWidth(Layout.COLUMNS * step - Layout.SLOT_SPACING)
     header:SetSectionText(title .. " (" .. count .. ")")
-    local label = header.label
-    local function Measure()
-        return label.GetUnboundedStringWidth
-            and label:GetUnboundedStringWidth() or label:GetStringWidth()
-    end
-    header:SetExpanded(false)
-    local collapsedWidth = Measure()
-    header:SetExpanded(true)
-    local textWidth = math.max(collapsedWidth, Measure())
     header:SetExpanded(expanded)
-    local headerWidth = textWidth + Layout.SECTION_INSET * 2
+    local label = header.label
+    local textWidth = label.GetUnboundedStringWidth
+        and label:GetUnboundedStringWidth() or label:GetStringWidth()
+    local headerWidth = textWidth + header.KamiHeaderExtraWidth
     local textColumns = math.ceil((headerWidth + Layout.SLOT_SPACING) / step)
     return math.min(Layout.COLUMNS, math.max(
         Layout.COMPACT_MIN_COLUMNS, textColumns, expanded and count or 0
@@ -2379,11 +2372,12 @@ local function CreateFrameUI()
     header:PlaceAction(bagBarToggle, "left", characterButton, 52)
     bagBarToggle:SetNormalFontObject("GameFontNormalSmall")
     bagBarToggle:SetHighlightFontObject("GameFontHighlightSmall")
-    bagBarToggle:SetText("Bags +")
+    bagBarToggle:SetText("Bags")
     Components:StyleButton(bagBarToggle, {
         metallic = true,
         frameColor = FRAME_TINT,
     })
+    Components:StyleExpandButton(bagBarToggle, false, true)
     bagBarToggle:SetScript("OnClick", function()
         local db = GetDatabase()
         db.bagBarExpanded = not db.bagBarExpanded

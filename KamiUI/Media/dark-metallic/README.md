@@ -96,3 +96,12 @@ Tooltip rendering uses separate `tooltip_frame.tga` and `tooltip_fill.tga`
 nine-slices (same UVs as the original). The frame is grayscale for
 runtime class/reaction/quality tinting. The original dark interior
 and alpha are unchanged; the two masks partition the original alpha.
+
+## Expand/collapse controls
+
+`expand_plus_square.tga` and `collapse_minus_square.tga` are standalone
+32 x 32 white straight-alpha masks with a transparent interior and
+identical square outline and horizontal stroke. Tint using the shared
+palette. Section icons are 9 UI units with a fixed 3-unit text gap;
+window controls are 12 units. The square is the border of icon-only
+controls; labeled metallic bag-bar buttons retain their button face.

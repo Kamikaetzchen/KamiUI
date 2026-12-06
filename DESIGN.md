@@ -135,10 +135,9 @@ combat swaps when permitted by the client. Consumables also spans the
 full width above the ordinary grid. Use 12 columns at the existing
 36-unit slot size and 2-unit spacing; Bank retains 10 columns.
 Compact sections use at least two columns, growing to fit the measured
-header (including count and both plus/minus prefix widths) or the
-expanded item count, capped at 12. Measure at full width and reserve
-the larger prefix width in either state so collapsing cannot increase
-the required columns. Inventory headers have zero horizontal inset,
+header (including count and fixed expand icon width) or the expanded
+item count, capped at 12. Measure at full width; the square plus/minus
+texture does not affect text alignment or width when toggled. Inventory headers have zero horizontal inset,
 aligning backgrounds and labels with the slot grid. Other modules
 retain the shared inset. Collapsed sections reserve only header width. Pack in order,
 wrap when the next section does not fit, and advance by the tallest
@@ -445,3 +444,10 @@ amount three more units from the right. Preserve the 41-unit row height,
 rows and mouse-wheel scrolling without a scrollbar or page buttons.
 The frame remains visible at max level. The owner approved the revised
 character overview appearance.
+
+### Expand and collapse controls
+
+Use the shared square plus/minus alpha textures for category headers
+and window minimize controls. Keep the text separate from the icon
+and reserve a fixed width in both states. Icon-only controls use the
+square as their border; keep existing click handlers and combat guards.

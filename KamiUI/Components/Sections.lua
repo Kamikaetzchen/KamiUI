@@ -2,6 +2,77 @@ local UI = KamiUI
 local Palette = UI.Palette
 local Styles = UI.Styles
 local Components = UI.Components
+local Media = UI.Media
+
+-- A square glyph has identical bounds in both states. Keep its texture
+-- separate from text and native click handlers.
+function Components:SetExpandIcon(icon, expanded)
+    local assets = Media.DarkMetallic
+    icon:SetTexture(Media:GetDarkMetallicTexture(
+        expanded and assets.collapse or assets.expand
+    ))
+end
+
+function Components:CreateExpandIcon(parent, size, color)
+    local icon = parent:CreateTexture(nil, "OVERLAY")
+    icon:SetSize(size or Styles.Metrics.sectionExpandIconSize,
+        size or Styles.Metrics.sectionExpandIconSize)
+    Styles:SetColor(icon, color or Palette.gold)
+    self:SetExpandIcon(icon, true)
+    return icon
+end
+
+-- Reuse an icon on custom or recycled category rows.
+function Components:SetHeaderExpandIcon(row, label, expanded, inset)
+    local icon = row.KamiExpandIcon
+    if not icon then
+        icon = self:CreateExpandIcon(row)
+        row.KamiExpandIcon = icon
+    end
+    icon:ClearAllPoints()
+    icon:SetPoint("LEFT", row, "LEFT", inset or 0, 0)
+    self:SetExpandIcon(icon, expanded)
+    icon:Show()
+    label:ClearAllPoints()
+    label:SetPoint("LEFT", icon, "RIGHT",
+        Styles.Metrics.sectionExpandIconGap, 0)
+    label:SetPoint("RIGHT", row, "RIGHT", -(inset or 0), 0)
+end
+
+function Components:HideHeaderExpandIcon(row)
+    if row.KamiExpandIcon then row.KamiExpandIcon:Hide() end
+end
+
+-- Icon-only window controls use the square itself as their border.
+-- Labeled bag-bar controls keep the existing metallic button.
+function Components:StyleExpandButton(button, expanded, labeled)
+    local icon = button.KamiExpandIcon
+    if not icon then
+        icon = self:CreateExpandIcon(button,
+            Styles.Metrics.windowExpandIconSize)
+        button.KamiExpandIcon = icon
+        if labeled then
+            icon:SetPoint("RIGHT", button, "RIGHT", -4, 0)
+            local label = button:GetFontString() or button.KamiButtonText
+            if label then
+                label:ClearAllPoints()
+                label:SetPoint("LEFT", button, "LEFT", 4, 0)
+                label:SetPoint("RIGHT", icon, "LEFT", -2, 0)
+                label:SetJustifyH("CENTER")
+            end
+        else
+            icon:SetPoint("CENTER")
+            button:HookScript("OnEnter", function()
+                Styles:SetColor(icon, Palette.white)
+            end)
+            button:HookScript("OnLeave", function()
+                Styles:SetColor(icon, Palette.gold)
+            end)
+        end
+    end
+    self:SetExpandIcon(icon, expanded)
+end
+
 function Components:CreateSection(parent, options)
     options = options or {}
 
@@ -35,8 +106,18 @@ function Components:CreateSection(parent, options)
     section.background = background
 
     local label = section:CreateFontString(nil, "OVERLAY")
-    label:SetPoint("LEFT", section, "LEFT", inset, 0)
+    local iconWidth = 0
+    if options.collapsible == true then
+        local size = Styles.Metrics.sectionExpandIconSize
+        local icon = self:CreateExpandIcon(section, size,
+            options.textColor or Palette.gold)
+        icon:SetPoint("LEFT", section, "LEFT", inset, 0)
+        section.KamiExpandIcon = icon
+        iconWidth = size + Styles.Metrics.sectionExpandIconGap
+    end
+    label:SetPoint("LEFT", section, "LEFT", inset + iconWidth, 0)
     label:SetPoint("RIGHT", section, "RIGHT", -inset, 0)
+    section.KamiHeaderExtraWidth = inset * 2 + iconWidth
     label:SetJustifyH(options.justifyH or "LEFT")
     Styles:ApplyText(
         label,
@@ -82,17 +163,10 @@ function Components:CreateSection(parent, options)
     end
 
     function section:RefreshSectionText()
-        local text = self.sectionText or ""
-
-        if self.collapsible then
-            text = string.format(
-                "%s %s",
-                self.expanded and "-" or "+",
-                text
-            )
+        self.label:SetText(self.sectionText or "")
+        if self.KamiExpandIcon then
+            Components:SetExpandIcon(self.KamiExpandIcon, self.expanded)
         end
-
-        self.label:SetText(text)
     end
 
     section:RefreshSectionText()

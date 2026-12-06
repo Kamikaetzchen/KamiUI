@@ -804,12 +804,12 @@ local function ToggleMinimized()
         frame.body:Hide()
         frame.columnHeader:Hide()
         frame:SetHeight(Layout.HEADER_HEIGHT)
-        Components:SetButtonText(frame.minimizeButton, "+")
+        Components:StyleExpandButton(frame.minimizeButton, false)
     else
         frame.columnHeader:Show()
         frame.body:Show()
         frame:SetHeight(Layout.HEIGHT)
-        Components:SetButtonText(frame.minimizeButton, "-")
+        Components:StyleExpandButton(frame.minimizeButton, true)
         QueueUpdate()
     end
 end
@@ -929,7 +929,9 @@ local function CreateFrameUI()
     header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
     header:SetHeight(Layout.HEADER_HEIGHT - 1)
 
-    local minimizeButton = CreateFlatButton(header, "-", 20)
+    local minimizeButton = CreateFrame("Button", nil, header)
+    minimizeButton:SetSize(20, Layout.HEADER_HEIGHT - 2)
+    Components:StyleExpandButton(minimizeButton, true)
     minimizeButton:SetPoint("RIGHT", header, "RIGHT", 0, 0)
     minimizeButton:SetScript("OnClick", ToggleMinimized)
 

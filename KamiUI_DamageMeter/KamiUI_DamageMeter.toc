@@ -2,7 +2,7 @@
 ## Title: KamiUI - DamageMeter
 ## Notes: Custom damage meter powered by C_DamageMeter
 ## Author: Kami Katze
-## Version: 0.4.4
+## Version: 0.4.5
 ## IconTexture: Interface\Icons\Ability_DualWield
 ## RequiredDeps: KamiUI
 

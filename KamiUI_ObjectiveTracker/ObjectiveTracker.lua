@@ -767,7 +767,7 @@ function Module:SetMinimized(minimized)
     end
 
     self.frame.content:SetShown(not db.minimized)
-    self.frame.toggle:SetText(db.minimized and "+" or "-")
+    Components:StyleExpandButton(self.frame.toggle, not db.minimized)
     self.frame.heightModeButton:SetShown(not db.minimized)
     self.frame:SetWidth(db.minimized and Layout.COLLAPSED_WIDTH or Layout.PANEL_WIDTH)
 
@@ -910,7 +910,7 @@ function Module:Refresh()
 
     -- Apply any deferred minimize/height-mode settings before laying out rows.
     UpdateHeightModeButton(frame)
-    frame.toggle:SetText(GetDatabase().minimized and "+" or "-")
+    Components:StyleExpandButton(frame.toggle, not GetDatabase().minimized)
     frame.heightModeButton:SetShown(not GetDatabase().minimized)
 
     if GetDatabase().minimized then
@@ -1153,13 +1153,7 @@ local function CreateFrameUI()
     local toggle = CreateFrame("Button", nil, header)
     toggle:SetSize(18, 18)
     toggle:SetPoint("LEFT", header, "LEFT", Layout.HEADER_INDENT, 0)
-    toggle:SetNormalFontObject("GameFontNormal")
-    toggle:SetHighlightFontObject("GameFontHighlight")
-    toggle:SetText("-")
-    Components:StyleButton(toggle, {
-        metallic = true,
-        frameColor = Palette:GetPlayerClassTint(),
-    })
+    Components:StyleExpandButton(toggle, true)
     toggle:SetScript("OnClick", function()
         Module:ToggleMinimized()
     end)

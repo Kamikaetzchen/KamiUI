@@ -116,3 +116,7 @@ for completed work rather than maintaining a second changelog.
 - [ ] Hunter Item Rating: verify four profiles, both references, level-60
   hiding, ranged/melee DPS, ranged AP and scoped hit/crit item formats;
   check comparisons against live equipment and tune heuristic weights.
+
+- [ ] Verify square expand/collapse artwork at actual UI scale, stable
+  header widths and text positions, reused list rows, window toggles
+  and existing combat behavior.
