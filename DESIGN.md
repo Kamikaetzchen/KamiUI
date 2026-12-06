@@ -122,17 +122,19 @@ for all unequipped set items in visible bags. Read native set locations
 using C_EquipmentSet.GetItemLocations and EquipmentManager_GetLocationData,
 not item IDs alone. Deduplicate by actual slot and retain physical bag
 order and original native buttons; no alias buttons or repeated items.
-Utility Gear takes precedence for overlapping membership, followed by
-Equipment Sets, Quest Items, Consumables, Recipes, Cooking Ingredients
-and Junk. Remaining equippable Weapons (class 2) and Armor (class 4)
+Utility Gear takes precedence for overlapping membership, as approved
+by the owner; never show the same slot twice. Next come Equipment Sets,
+Quest Items, Consumables, Recipes, Cooking Ingredients and Junk. Remaining equippable Weapons (class 2) and Armor (class 4)
 use Gear, below existing classification priorities. Display Consumables
 first, then ordinary slots, remaining reagent bag slots and occupied
 keyring slots, each grid beginning on a new row. Next display Gear,
 Equipment Sets, then compact Quest Items, Cooking, Utility, Recipes
 and Junk. Gear and Equipment Sets are always expanded and full width,
 without a collapse control, so native buttons are available for manual
-combat swaps when permitted by the client. The owner confirmed a
-manual idol swap during combat. Consumables also spans the
+combat swaps when permitted by the client. The owner confirmed manual
+idol and weapon swaps, inventory opening and dragging during combat,
+bag-family colors, and separate reagent/keyring rows. Consumables also
+spans the
 full width above the ordinary grid. Use 12 inventory columns and
 16 bank columns, both with 32-unit slots and 2-unit spacing. The owner
 approved the smaller slots, 16-column bank, compact category widths
@@ -225,8 +227,8 @@ keep their frame levels above the scroll and scroll-child drag surfaces.
 Do not replace native quest click handlers or change GossipFrame's
 working scroll-box row hierarchy. Anchor greeting title text to the
 button's LEFT midpoint with the native 20-pixel horizontal offset and
-MIDDLE vertical justification. Keep native row heights and text width;
-verify icon and hover alignment in game.
+MIDDLE vertical justification. Keep native row heights and text width.
+The owner confirmed map, quest and gossip window behavior and alignment.
 
 ### Professions rollout
 

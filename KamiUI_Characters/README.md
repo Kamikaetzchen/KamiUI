@@ -129,8 +129,8 @@ Use the native item buttons in the Bags module's always-expanded Gear
 and Equipment Sets sections for manual combat swaps. The character
 equipment flyout remains out-of-combat only. The experimental separate
 secure combat strip was removed after a reload error and owner feedback.
-The owner confirmed manual idol swapping in combat through Bags.
-Other weapon swaps and newly looted items in combat remain unverified.
+The owner confirmed manual idol and weapon swapping in combat through
+Bags. Newly looted items in combat remain unverified.
 
 ## Character identity
 
