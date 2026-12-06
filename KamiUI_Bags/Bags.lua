@@ -572,12 +572,16 @@ local INVENTORY_SECTIONS = {
         setting = "consumablesExpanded" },
     { key = "gear", title = "Gear" },
     { key = "sets", title = "Equipment Sets" },
-    { key = "cooking", title = "Cooking Ingredients",
-        setting = "cookingIngredientsExpanded" },
-    { key = "quest", title = "Quest Items", setting = "questItemsExpanded" },
-    { key = "utility", title = "Utility Gear", setting = "ridingGearExpanded" },
-    { key = "recipes", title = "Recipes", setting = "recipesExpanded" },
-    { key = "junk", title = "Junk", setting = "junkExpanded" },
+    { key = "quest", title = "Quest Items", setting = "questItemsExpanded",
+        compact = true },
+    { key = "cooking", title = "Cooking",
+        setting = "cookingIngredientsExpanded", compact = true },
+    { key = "utility", title = "Utility", setting = "ridingGearExpanded",
+        compact = true },
+    { key = "recipes", title = "Recipes", setting = "recipesExpanded",
+        compact = true },
+    { key = "junk", title = "Junk", setting = "junkExpanded",
+        compact = true },
 }
 
 -- Native item class/subclass is stable across item copies and locales.
@@ -1699,7 +1703,7 @@ local function GetEquipmentSetMembers(frame)
 end
 
 local function LayoutInventorySection(frame, header, buttons, expanded,
-    title, gridWidth, gridHeight, gridOptions)
+    title, gridWidth, gridHeight, gridOptions, x)
     local content = header.content
     header:SetShown(#buttons > 0)
     content:SetShown(#buttons > 0 and expanded)
@@ -1710,7 +1714,7 @@ local function LayoutInventorySection(frame, header, buttons, expanded,
     header:SetSectionText(title .. " (" .. #buttons .. ")")
     header:ClearAllPoints()
     header:SetPoint("TOPLEFT", frame.content, "TOPLEFT",
-        0, -(gridHeight + gap))
+        x or 0, -(gridHeight + gap))
     header:SetWidth(gridWidth)
     gridHeight = gridHeight + gap + header:GetHeight()
 
@@ -1725,6 +1729,22 @@ local function LayoutInventorySection(frame, header, buttons, expanded,
         gridHeight = gridHeight + itemGap + height
     end
     return gridHeight
+end
+
+-- Reserve at least two slots for a compact section, including when
+-- collapsed. Measure the actual header so its counter never gets clipped.
+local function GetCompactColumns(header, title, count, expanded)
+    header:SetExpanded(expanded)
+    header:SetSectionText(title .. " (" .. count .. ")")
+    local label = header.label
+    local textWidth = label.GetUnboundedStringWidth
+        and label:GetUnboundedStringWidth() or label:GetStringWidth()
+    local step = Layout.SLOT_SIZE + Layout.SLOT_SPACING
+    local headerWidth = textWidth + Styles.Metrics.sectionInset * 2
+    local textColumns = math.ceil((headerWidth + Layout.SLOT_SPACING) / step)
+    return math.min(Layout.COLUMNS, math.max(
+        Layout.COMPACT_MIN_COLUMNS, textColumns, expanded and count or 0
+    ))
 end
 
 function Module:Layout()
@@ -1838,9 +1858,46 @@ function Module:Layout()
         end
     end
 
+    -- Full-width equipment sections remain separate. Pack the remaining
+    -- categories in order, advancing by the tallest section in each row.
+    local usedColumns = 0
+    local rowBottom = gridHeight
+    local step = Layout.SLOT_SIZE + Layout.SLOT_SPACING
     for index = 2, #INVENTORY_SECTIONS do
-        LayoutSection(INVENTORY_SECTIONS[index])
+        local section = INVENTORY_SECTIONS[index]
+        local header = frame.inventorySections[section.key]
+        local items = groups[section.key]
+        if not section.compact then
+            gridHeight = rowBottom
+            usedColumns = 0
+            LayoutSection(section)
+            rowBottom = gridHeight
+        elseif #items == 0 then
+            header:Hide()
+            header.content:Hide()
+        else
+            local isExpanded = expanded[section.key]
+            local columns = GetCompactColumns(
+                header, section.title, #items, isExpanded
+            )
+            if usedColumns + columns > Layout.COLUMNS then
+                gridHeight = rowBottom
+                usedColumns = 0
+            end
+            local width = columns * step - Layout.SLOT_SPACING
+            local bottom = LayoutInventorySection(
+                frame, header, items, isExpanded, section.title,
+                width, gridHeight, {
+                    columns = columns,
+                    slotSize = Layout.SLOT_SIZE,
+                    spacing = Layout.SLOT_SPACING,
+                }, usedColumns * step
+            )
+            rowBottom = math.max(rowBottom, bottom)
+            usedColumns = usedColumns + columns
+        end
     end
+    gridHeight = rowBottom
 
     Components:ResizeTopWindow(
         frame,

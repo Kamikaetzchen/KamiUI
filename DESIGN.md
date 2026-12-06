@@ -105,8 +105,8 @@ interactions, cached snapshots, search dimming, XP bars and
 checkboxes. Bags/Bank header search uses the shared metallic input;
 popup surfaces and native bank purchases remain separate work.
 
-Inventory retains its combined bag grid with a collapsible Utility Gear
-section (formerly Riding Gear). Match AutoEquipment mount and Argent
+Inventory retains its combined bag grid with a collapsible Utility
+section (formerly Utility Gear / Riding Gear). Match AutoEquipment mount and Argent
 Dawn items and permanent profession enchants by ID, plus fishing poles
 and explicit passive profession, mount, underwater breathing and
 reputation bonuses from native English/German item tooltips. Cache
@@ -128,10 +128,17 @@ and Junk. Remaining equippable Weapons (class 2) and Armor (class 4)
 use Gear, below existing classification priorities. Display Consumables
 first, then ordinary slots, remaining reagent bag slots and occupied
 keyring slots, each grid beginning on a new row. Next display Gear,
-Equipment Sets, Cooking Ingredients, Quest Items, Utility Gear, Recipes
-and Junk. Gear and Equipment Sets are always expanded, without a
-collapse control, so native buttons are available for manual combat
-swaps when permitted by the client. Existing categories retain priority
+Equipment Sets, then compact Quest Items, Cooking, Utility, Recipes
+and Junk. Gear and Equipment Sets are always expanded and full width,
+without a collapse control, so native buttons are available for manual
+combat swaps when permitted by the client. Consumables also spans the
+full width above the ordinary grid. Use 12 columns at the existing
+36-unit slot size and 2-unit spacing; Bank retains 10 columns.
+Compact sections use at least two columns, growing to fit the measured
+header (including count and insets) or the expanded item count, capped
+at 12. Collapsed sections reserve only the header width. Pack in order,
+wrap when the next section does not fit, and advance by the tallest
+section in each row. Empty sections reserve no space. Existing categories retain priority
 over physical bag grouping; hidden bags remain hidden. Use 14-unit
 headers, 2-unit section gaps and 4-unit gaps before expanded item grids.
 Use the shared 6-unit window content gap after Consumables before the

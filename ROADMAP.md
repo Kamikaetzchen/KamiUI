@@ -68,7 +68,9 @@ They do not require reopening completed design or implementation work.
 - [ ] Bags: owner approved compact headers. Verify Consumables above
   the normal grid, reagent/keyring row starts, Gear classification,
   always-expanded Gear and Equipment Sets in live/cached views,
-  manual combat weapon/relic swaps and newly looted items in visible
+  12-column compact category packing (including collapse, large counts,
+  header width and mixed heights), manual combat weapon/relic swaps
+  and newly looted items in visible
   slots. The separate Characters combat strip caused a reload error
   and was removed in favor of native bag buttons. Character flyouts
   remain out-of-combat only.
