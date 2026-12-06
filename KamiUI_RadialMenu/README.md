@@ -7,6 +7,12 @@ mount spell to a regular action-bar slot instead.
 
 **E:** Healing, mana, rage and utility potions, bandages.
 
+Automatic Food and Drink selection prefers conjured items before ordinary
+consumables, even at a lower required level. Within each group, keep the
+existing level, stack size and name ordering. Explicit per-character
+favorites override automatic selection. Buff food and the E wheel are
+unchanged.
+
 Every consumable icon (main wheel and variants) displays its actual
 item cooldown with a dark swipe and a remaining-time countdown, including
 shared potion cooldowns and the Hearthstone. Cooldowns update from native

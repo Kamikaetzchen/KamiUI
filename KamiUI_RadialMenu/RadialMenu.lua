@@ -169,7 +169,8 @@ local function GetBandageStrength(bag, slot, id)
     return BANDAGE_HEAL_FALLBACK[id]
 end
 
-local function Add(catalog, category, id, name, icon, score, quantity, kind)
+local function Add(catalog, category, id, name, icon, score, quantity,
+    kind, conjured)
     catalog[category] = catalog[category] or {}
     kind = kind or "item"
     local key = kind .. ":" .. id
@@ -181,6 +182,7 @@ local function Add(catalog, category, id, name, icon, score, quantity, kind)
     catalog[category][key] = {
         id = id, key = key, kind = kind, name = name, icon = icon,
         score = score or 0, quantity = quantity or 1,
+        conjured = conjured == true,
     }
 end
 
@@ -266,12 +268,22 @@ local function ScanItem(catalog, bag, slot, id, count)
         -- Covers Rage Potion, Great Rage Potion, and Mighty Rage Potion.
         local rage = Has(n, "rage potion")
         if food then
+            -- Conjured food and water expire and are free to replace.
+            -- Prefer them regardless of level, but preserve manual favorites.
+            local conjured = Has(n, "conjured ", "herbeigezaubert")
+                or Has(t, "conjured item", "herbeigezauberter gegenstand")
+            if type(ITEM_CONJURED) == "string" and ITEM_CONJURED ~= "" then
+                conjured = conjured or Has(t, string.lower(ITEM_CONJURED))
+            end
+
             if Has(t, "well fed", "well-fed") then
                 Add(catalog, "bufffood", id, name, icon, score, count)
             elseif mana and not health then
-                Add(catalog, "drink", id, name, icon, score, count)
+                Add(catalog, "drink", id, name, icon, score, count,
+                    nil, conjured)
             elseif health then
-                Add(catalog, "food", id, name, icon, score, count)
+                Add(catalog, "food", id, name, icon, score, count,
+                    nil, conjured)
             end
         elseif rage then
             Add(catalog, "rage", id, name, icon, score, count)
@@ -305,6 +317,7 @@ local function ScanInventory()
         local list = {}
         for _, entry in pairs(entries) do list[#list + 1] = entry end
         table.sort(list, function(a, b)
+            if a.conjured ~= b.conjured then return a.conjured end
             if a.score ~= b.score then return a.score > b.score end
             if a.quantity ~= b.quantity then return a.quantity > b.quantity end
             return a.name < b.name
