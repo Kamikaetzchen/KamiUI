@@ -196,34 +196,33 @@ local function GetRecords()
 end
 
 local function CursorOccupied()
-    if not GetCursorInfo then return false end
-    local kind = UI:SafeCall(GetCursorInfo)
-    return UI:CanAccessValue(kind) and kind ~= nil
+    if not GetCursorInfo then return true end
+    local ok, kind = pcall(GetCursorInfo)
+    return not ok or not UI:CanAccessValue(kind) or kind ~= nil
+end
+
+local function IsEmptyBagSlot(bag, slot)
+    local getter = C_Container and C_Container.GetContainerItemID
+        or GetContainerItemID
+    if not getter then return false end
+    local ok, id = pcall(getter, bag, slot)
+    return ok and UI:CanAccessValue(id) and id == nil
 end
 
 local function FindEmptyBagSlot()
+    local getter = C_Container and C_Container.GetContainerNumFreeSlots
+        or GetContainerNumFreeSlots
+    if not getter then return nil end
+
     for bag = 0, (NUM_BAG_SLOTS or 4) do
-        local family
-        if C_Container and C_Container.GetContainerNumFreeSlots then
-            local _, value = UI:SafeCall(
-                C_Container.GetContainerNumFreeSlots, bag
-            )
-            family = value
-        elseif GetContainerNumFreeSlots then
-            local _, value = UI:SafeCall(GetContainerNumFreeSlots, bag)
-            family = value
-        end
-        if bag == 0 or (UI:CanAccessValue(family) and family == 0) then
+        local free, family = UI:SafeCall(getter, bag)
+        if UI:CanAccessValue(free) and type(free) == "number"
+            and free > 0
+            and (bag == 0 or (
+                UI:CanAccessValue(family) and family == 0
+            )) then
             for slot = 1, UI:GetContainerNumSlots(bag) do
-                local info = UI:GetContainerItemInfo(bag, slot)
-                local itemID = info and info.itemID
-                if not itemID and C_Container
-                    and C_Container.GetContainerItemID then
-                    itemID = UI:SafeCall(
-                        C_Container.GetContainerItemID, bag, slot
-                    )
-                end
-                if UI:CanAccessValue(itemID) and not itemID then
+                if IsEmptyBagSlot(bag, slot) then
                     return bag, slot
                 end
             end
@@ -232,9 +231,12 @@ local function FindEmptyBagSlot()
 end
 
 local function UnequipToBag(slot)
-    if not PickupInventoryItem or CursorOccupied() then
+    if not PickupInventoryItem or not ClearCursor
+        or CursorOccupied() then
         return false
     end
+    local original = Equipped(slot)
+    if not original then return false end
     local bag, bagSlot = FindEmptyBagSlot()
     if not bag then return false end
     local place = C_Container and C_Container.PickupContainerItem
@@ -242,11 +244,27 @@ local function UnequipToBag(slot)
     if not place then return false end
 
     local ok = pcall(PickupInventoryItem, slot)
-    if not ok then return false end
+    -- A protected or GCD-blocked pickup can return without moving
+    -- anything. Never click a bag slot until the intended item is
+    -- actually on the cursor.
+    local kind, id = UI:SafeCall(GetCursorInfo)
+    if not ok or not UI:CanAccessValue(kind)
+        or kind ~= "item" or not UI:CanAccessValue(id)
+        or id ~= ItemID(original)
+    then
+        if CursorOccupied() then pcall(ClearCursor) end
+        return false
+    end
+
+    if not IsEmptyBagSlot(bag, bagSlot) then
+        pcall(ClearCursor)
+        return false
+    end
     local placed = pcall(place, bag, bagSlot)
     if not placed or CursorOccupied() then
-        -- Never leave the player's equipment dangling on the cursor.
-        pcall(PickupInventoryItem, slot)
+        -- Cancel our pickup rather than equipping an arbitrary cursor
+        -- item into the original equipment slot.
+        pcall(ClearCursor)
         return false
     end
     return true
@@ -370,8 +388,11 @@ local function RetryPendingSwap(slot, record, waiting, current, now)
         return false
     end
 
-    local target = waiting.action == "mount"
-        and record.riding or record.previous
+    -- Preserve false as the explicit original empty-slot state.
+    local target = record.previous
+    if waiting.action == "mount" then
+        target = record.riding
+    end
     if not CursorOccupied() then
         if target == false then
             UnequipToBag(slot)

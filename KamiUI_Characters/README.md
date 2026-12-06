@@ -82,9 +82,14 @@ after combat, rather than replaying a stale request.
 
 Auto Equip saves the exact original item link in
 `KamiUIDB.characters.data[characterKey].autoEquipment` and tracks
-temporary swaps. Transitions between Plaguelands, mounted, dismounted
-and outside preserve that original, preventing the Argent badge or
-Carrot from becoming the permanent restoration target.
+temporary swaps. An originally empty slot is explicitly saved as false;
+on restoration, move the temporary item into a verified empty normal
+bag slot instead of equipping another item. Require a successful pickup
+of the intended item before placing it and cancel failed transfers via
+ClearCursor. Full bags leave the swap pending for a later opportunity.
+Transitions between Plaguelands, mounted, dismounted and outside
+preserve the original, preventing the Argent badge or Carrot from
+becoming the permanent restoration target.
 
 After dismounting, Auto Equip checks whether the global cooldown is
 active, using the Forever-compatible GCD detection in KamiUI_ActionBars.

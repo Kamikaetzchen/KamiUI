@@ -43,6 +43,11 @@ They do not require reopening completed design or implementation work.
   Junk and Gear. Native bank purchases and popup styling remain
   separate work. Seal tooltip mismatch occurs with KamiUI disabled;
   no addon workaround is planned.
+- [ ] Auto Equip: retest mounting/dismounting with originally empty
+  gloves/boots (Naked set), normal equipped items, empty trinket slots,
+  and full bags. The owner observed "That item doesn't go in that slot"
+  on dismount; empty-slot pickup and cursor handling were hardened.
+  Confirm the temporary gear returns to bags and no unrelated item moves.
 - [ ] Item Rating: verify native stat/tooltip fallbacks, especially
   Warrior weapon and defensive stats; Hunter profiles are implemented.
 - [ ] Professions: check live ability use/drag, recipe selection, crafting
