@@ -293,7 +293,6 @@ end)
 local BAG_DATABASE_DEFAULTS = {
     bagBarExpanded = false,
     ridingGearExpanded = true, -- Legacy key: now Utility Gear.
-    equipmentSetsExpanded = true,
     questItemsExpanded = true,
     consumablesExpanded = true,
     recipesExpanded = false,
@@ -375,18 +374,8 @@ local function AddUniqueBag(bags, seen, bagID)
     bags[#bags + 1] = bagID
 end
 
-local function GetInventoryBags()
-    local bags = {}
-    local seen = {}
-
-    AddUniqueBag(bags, seen, BACKPACK_CONTAINER or 0)
-
+local function GetReagentBagID()
     local normalBagCount = NUM_BAG_SLOTS or 4
-
-    for bagID = 1, normalBagCount do
-        AddUniqueBag(bags, seen, bagID)
-    end
-
     local reagentBag = Enum
         and Enum.BagIndex
         and Enum.BagIndex.ReagentBag
@@ -405,9 +394,18 @@ local function GetInventoryBags()
         reagentBag = normalBagCount + 1
     end
 
-    if reagentBag ~= nil then
-        AddUniqueBag(bags, seen, reagentBag)
+    return reagentBag
+end
+
+local function GetInventoryBags()
+    local bags = {}
+    local seen = {}
+
+    AddUniqueBag(bags, seen, BACKPACK_CONTAINER or 0)
+    for bagID = 1, (NUM_BAG_SLOTS or 4) do
+        AddUniqueBag(bags, seen, bagID)
     end
+    AddUniqueBag(bags, seen, GetReagentBagID())
 
     local keyring = KEYRING_CONTAINER
 
@@ -572,11 +570,12 @@ end
 local INVENTORY_SECTIONS = {
     { key = "consumables", title = "Consumables",
         setting = "consumablesExpanded" },
+    { key = "gear", title = "Gear" },
+    { key = "sets", title = "Equipment Sets" },
     { key = "cooking", title = "Cooking Ingredients",
         setting = "cookingIngredientsExpanded" },
     { key = "quest", title = "Quest Items", setting = "questItemsExpanded" },
     { key = "utility", title = "Utility Gear", setting = "ridingGearExpanded" },
-    { key = "sets", title = "Equipment Sets", setting = "equipmentSetsExpanded" },
     { key = "recipes", title = "Recipes", setting = "recipesExpanded" },
     { key = "junk", title = "Junk", setting = "junkExpanded" },
 }
@@ -597,7 +596,7 @@ local function GetClassCategory(item)
     local instant = GetItemInfoInstant
         or (C_Item and C_Item.GetItemInfoInstant)
     if not instant then return nil end
-    local _, _, _, _, _, classID, subclassID =
+    local _, _, _, equipLoc, _, classID, subclassID =
         UI:SafeCall(instant, item)
     if not UI:CanAccessValue(classID)
         or type(classID) ~= "number" then return nil end
@@ -615,6 +614,12 @@ local function GetClassCategory(item)
             and not name:match("^Sealed .*Crate")
         then
             category = "consumables"
+        end
+    elseif classID == 2 or classID == 4 then -- Weapons / Armor.
+        if not UI:CanAccessValue(equipLoc)
+            or type(equipLoc) ~= "string" then return nil end
+        if equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP" then
+            category = "gear"
         end
     elseif classID == 9 then -- Recipe, all professions/subclasses.
         category = "recipes"
@@ -634,9 +639,9 @@ local function GetItemCategory(button)
     if IsUtilityGear(link) then return "utility" end
     if button.KamiQuestItem then return "quest" end
     local category = GetClassCategory(link or button.KamiBagItemID)
-    if category then return category end
+    if category and category ~= "gear" then return category end
     if button.KamiBagQuality == 0 then return "junk" end
-    return nil
+    return category
 end
 
 local function UpdateItemButton(button, bagID, slotID, borderColor, visualOnly)
@@ -818,10 +823,8 @@ local function IsBackpack(bagID)
 end
 
 local function IsReagentBag(bagID)
-    return Enum
-        and Enum.BagIndex
-        and Enum.BagIndex.ReagentBag ~= nil
-        and bagID == Enum.BagIndex.ReagentBag
+    local reagentBag = GetReagentBagID()
+    return reagentBag ~= nil and bagID == reagentBag
 end
 
 local function IsProfessionBag(bagID)
@@ -1743,13 +1746,15 @@ function Module:Layout()
     local members, signature = GetEquipmentSetMembers(frame)
     frame.equipmentSetSignature = signature
 
-    local buttons = {}
+    local grids = { normal = {}, reagent = {}, keyring = {} }
     local groups = {}
     local expanded = {}
     local db = GetDatabase()
+    local keyring = KEYRING_CONTAINER
+        or (Enum and Enum.BagIndex and Enum.BagIndex.Keyring)
     for _, section in ipairs(INVENTORY_SECTIONS) do
         groups[section.key] = {}
-        expanded[section.key] = db[section.setting]
+        expanded[section.key] = not section.setting or db[section.setting]
     end
     for _, button in ipairs(frame.activeButtons or frame.itemButtons) do
         local category = GetItemCategory(button)
@@ -1762,7 +1767,17 @@ function Module:Layout()
             group[#group + 1] = button
             button:SetShown(expanded[category])
         else
-            buttons[#buttons + 1] = button
+            local bag = button.KamiCachedBag
+            local bagID = frame.liveInventory and button.KamiBagID
+                or (bag and bag.bagID)
+            local grid = grids.normal
+            if (not frame.liveInventory and bag and bag.isKeyring)
+                or (keyring ~= nil and bagID == keyring) then
+                grid = grids.keyring
+            elseif IsReagentBag(bagID) then
+                grid = grids.reagent
+            end
+            grid[#grid + 1] = button
             button:Show()
         end
     end
@@ -1786,17 +1801,40 @@ function Module:Layout()
         slotSize = Layout.SLOT_SIZE,
         spacing = Layout.SLOT_SPACING,
     }
-    local gridWidth, gridHeight = Components:LayoutItemGrid(
-        buttons, frame.content, gridOptions
-    )
-    if #buttons == 0 then gridHeight = 0 end
+    local gridWidth = Layout.COLUMNS * Layout.SLOT_SIZE
+        + (Layout.COLUMNS - 1) * Layout.SLOT_SPACING
+    local gridHeight = 0
 
-    for _, section in ipairs(INVENTORY_SECTIONS) do
+    local function LayoutSection(section)
         gridHeight = LayoutInventorySection(
             frame, frame.inventorySections[section.key],
             groups[section.key], expanded[section.key], section.title,
             gridWidth, gridHeight, gridOptions
         )
+    end
+
+    -- Consumables precede the ordinary grid. Separate the remaining
+    -- reagent and keyring slots at row boundaries, without reparenting.
+    LayoutSection(INVENTORY_SECTIONS[1])
+    for _, key in ipairs({ "normal", "reagent", "keyring" }) do
+        local buttons = grids[key]
+        local anchor = frame.inventoryGrids[key]
+        anchor:SetShown(#buttons > 0)
+        if #buttons > 0 then
+            local gap = gridHeight > 0 and Layout.SECTION_GAP or 0
+            anchor:ClearAllPoints()
+            anchor:SetPoint("TOPLEFT", frame.content, "TOPLEFT",
+                0, -(gridHeight + gap))
+            local _, height = Components:LayoutItemGrid(
+                buttons, anchor, gridOptions
+            )
+            anchor:SetSize(gridWidth, height)
+            gridHeight = gridHeight + gap + height
+        end
+    end
+
+    for index = 2, #INVENTORY_SECTIONS do
+        LayoutSection(INVENTORY_SECTIONS[index])
     end
 
     Components:ResizeTopWindow(
@@ -2297,22 +2335,32 @@ local function CreateFrameUI()
     frame.activeButtons = frame.itemButtons
     frame.bagCarriers = {}
 
+    frame.inventoryGrids = {}
+    for _, key in ipairs({ "normal", "reagent", "keyring" }) do
+        local anchor = CreateFrame("Frame", nil, content)
+        anchor:Hide()
+        frame.inventoryGrids[key] = anchor
+    end
+
     frame.inventorySections = {}
     for _, section in ipairs(INVENTORY_SECTIONS) do
         local setting = section.setting
         local header = Components:CreateSection(content, {
             text = section.title,
             height = Layout.SECTION_HEADER_HEIGHT,
-            collapsible = true,
-            expanded = GetDatabase()[setting],
+            button = setting ~= nil,
+            collapsible = setting ~= nil,
+            expanded = not setting or GetDatabase()[setting],
         })
         header:Hide()
-        header:SetScript("OnClick", function()
-            if InCombatLockdown and InCombatLockdown() then return end
-            local db = GetDatabase()
-            db[setting] = not db[setting]
-            Module:Layout()
-        end)
+        if setting then
+            header:SetScript("OnClick", function()
+                if InCombatLockdown and InCombatLockdown() then return end
+                local db = GetDatabase()
+                db[setting] = not db[setting]
+                Module:Layout()
+            end)
+        end
         header.content = CreateFrame("Frame", nil, content)
         header.content:Hide()
         frame.inventorySections[section.key] = header

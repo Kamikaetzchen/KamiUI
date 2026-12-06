@@ -47,8 +47,8 @@ They do not require reopening completed design or implementation work.
   Verify collapse/expand, sorting and mount swaps, cached characters,
   search and deferred combat layout. Per-set sections worked in game
   but were replaced by one compact Equipment Sets section on owner
-  feedback. Verify deduplication, riding overlap, collapse, saved-set
-  changes, gear swaps and native item actions. Combined set swapping
+  feedback. Verify deduplication, riding overlap, saved-set changes,
+  gear swaps and native item actions. Combined set swapping
   confirmed by owner. Test expanded Utility Gear classification,
   especially new Forever profession items/enchants, EN/DE tooltip
   bonuses, cache loading and exclusion of mere profession requirements.
@@ -65,11 +65,13 @@ They do not require reopening completed design or implementation work.
   flags, quest-start markers, collapse and combat.
   Seal tooltip shows Merchant's Favor even with KamiUI disabled; direct
   item/tooltip API queries return the correct name. No addon workaround.
-- [ ] Characters: verify independent combat weapon strip for slots 16,
-  17 and 18, secure click/macrotext support, switching back, combat
-  entry/exit, no-alternative slots, item data changes and taint.
-  Confirm the regular character window can still navigate in combat.
-  The owner approved the compact inventory headers and ordering.
+- [ ] Bags: owner approved compact headers. Verify Consumables above
+  the normal grid, reagent/keyring row starts, Gear classification,
+  always-expanded Gear and Equipment Sets in live/cached views,
+  manual combat weapon/relic swaps and newly looted items in visible
+  slots. The separate Characters combat strip caused a reload error
+  and was removed in favor of native bag buttons. Character flyouts
+  remain out-of-combat only.
 - [ ] Characters: cached alt class tint and additional item quality
   and quest glow states. Item Rating: verify supported class profiles
   and native stat/tooltip fallbacks, especially Warrior weapon and

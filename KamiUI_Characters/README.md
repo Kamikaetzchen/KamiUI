@@ -124,23 +124,11 @@ alt's cached gear.
 
 ### Combat weapon and relic switching
 
-A separate compact secure strip appears on the right of the screen
-during combat when carried alternatives were found for slots 16, 17 or
-18 (Main Hand, Off Hand, Ranged / Relic). Click a slot label, then an
-item icon to run its native /equipslot command. The ordinary character
-window and its out-of-combat flyout remain unprotected and unchanged.
-The strip uses secure click/visibility handlers and is independent of
-the bag layout, including collapsed Equipment Sets.
-
-Prepare the candidate list and secure attributes only outside combat.
-Include compatible equipped items so swapping back remains possible.
-Use item IDs rather than mutable bag coordinates, one row per ID;
-same-ID variants are not separately selectable. Newly acquired items
-are not added until combat ends. Bank items and unequip actions are not
-offered. No automatic swaps, macro creation, or deferred equip requests;
-the client enforces combat, class, cooldown and equipment restrictions.
-Forever macrotext support and actual in-combat equipment swaps still
-require in-game validation.
+Use the native item buttons in the Bags module's always-expanded Gear
+and Equipment Sets sections for manual combat swaps. The character
+equipment flyout remains out-of-combat only. The experimental separate
+secure combat strip was removed after a reload error and owner feedback.
+Actual Forever combat swap behavior still requires in-game validation.
 
 ## Character identity
 

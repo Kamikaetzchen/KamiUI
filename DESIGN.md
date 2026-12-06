@@ -117,18 +117,26 @@ bag/slot identity and bag-family tint in live and cached views; do not
 move physical items or change Bank. Empty categories are hidden and
 expansion is saved account-wide using the legacy ridingGearExpanded
 key. Respect hidden bags and defer layout in combat.
-Live inventory displays a single collapsible Equipment Sets section
+Live inventory displays a single non-collapsible Equipment Sets section
 for all unequipped set items in visible bags. Read native set locations
 using C_EquipmentSet.GetItemLocations and EquipmentManager_GetLocationData,
 not item IDs alone. Deduplicate by actual slot and retain physical bag
 order and original native buttons; no alias buttons or repeated items.
 Utility Gear takes precedence for overlapping membership, followed by
 Equipment Sets, Quest Items, Consumables, Recipes, Cooking Ingredients
-and Junk. Display order is independent of classification: Consumables,
-Cooking Ingredients, Quest Items, Utility Gear, Equipment Sets, Recipes
-and Junk, below the ordinary grid. Use 14-unit inventory section headers,
-2-unit gaps between sections and a 4-unit gap before expanded item grids.
-Keep the shared section font, slot sizes and saved expansion states.
+and Junk. Remaining equippable Weapons (class 2) and Armor (class 4)
+use Gear, below existing classification priorities. Display Consumables
+first, then ordinary slots, remaining reagent bag slots and occupied
+keyring slots, each grid beginning on a new row. Next display Gear,
+Equipment Sets, Cooking Ingredients, Quest Items, Utility Gear, Recipes
+and Junk. Gear and Equipment Sets are always expanded, without a
+collapse control, so native buttons are available for manual combat
+swaps when permitted by the client. Existing categories retain priority
+over physical bag grouping; hidden bags remain hidden. Use 14-unit
+headers, 2-unit section gaps and 4-unit gaps before expanded item grids.
+Keep the shared font, slot sizes and other saved expansion states.
+Do not reparent or rebind buttons. In combat only refresh readable
+contents; slots hidden before combat can still receive new loot.
 Quest Items uses the same shared slot status as the gold quest glow:
 native isQuestItem, nonzero questID, or native item class 12 (Quest).
 Class 12 does not imply an active quest or a quest-start marker. Keep
@@ -145,8 +153,9 @@ Non-English name patterns have not been added. Recipes use native
 item class 9 across all subclasses; Cooking Ingredients use Trade
 Goods class 7/subclass 8 (Cooking/Meat), not every crafting reagent.
 Junk uses poor quality (0). Categories are mutually exclusive, hide when
-empty and save expansion account-wide. Recipes and Junk start collapsed;
-Quest Items, Consumables and Cooking Ingredients start expanded. Cached alt inventory uses all categories except
+empty; collapsible sections save expansion account-wide. Recipes and
+Junk start collapsed; Quest Items, Consumables and Cooking Ingredients
+start expanded. Cached alt inventory uses all categories except
 Equipment Sets until exact set membership can be captured without
 ambiguous item-ID matching. Bank keeps its existing grid; only its
 shared quest glow benefits from the class fallback. A content refresh
