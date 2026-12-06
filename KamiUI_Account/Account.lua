@@ -297,7 +297,7 @@ local STORAGE_SHORTCUTS = {
     {
         module = "Bank",
         label = "Bank",
-        icon = "Interface\\Icons\\INV_Misc_TreasureChest_01",
+        icon = 132594, -- INV_Box_01 (locked chest)
     },
 }
 
@@ -485,7 +485,11 @@ local function CreateProfessionButton(row, index)
             tostring(profession.maxSkillLevel or "?")), 1, 1, 1)
         local module = UI:GetModule("Professions")
         if module and module.OpenProfession then
-            GameTooltip:AddLine("Click to open profession", 0.7, 0.85, 0.7)
+            local action = module.IsViewingProfession
+                and module:IsViewingProfession(row.entryKey, entry.target)
+                and "close" or "open"
+            GameTooltip:AddLine("Click to " .. action .. " profession",
+                0.7, 0.85, 0.7)
         else
             GameTooltip:AddLine("Professions addon unavailable", 0.7, 0.7, 0.7)
         end
@@ -504,6 +508,11 @@ local function CreateProfessionButton(row, index)
             or not module.SetViewedCharacter or not module.ShowFrame
             or not module.OpenProfession then return end
         GameTooltip:Hide()
+        if module.IsViewingProfession and module.CloseFrame
+            and module:IsViewingProfession(row.entryKey, entry.target) then
+            module:CloseFrame()
+            return
+        end
         module:SetViewedCharacter(row.entryKey)
         module:ShowFrame()
         module:OpenProfession(entry.target)
@@ -533,6 +542,11 @@ local function HasStorageView(key, definition)
     return true
 end
 
+local function IsViewingStorage(module, key)
+    return module and module.frame and module.frame:IsShown()
+        and (module.viewCharacterKey or UI:GetCurrentCharacterKey()) == key
+end
+
 local function OpenStorage(key, definition)
     if not HasStorageView(key, definition) then return end
 
@@ -544,7 +558,12 @@ local function OpenStorage(key, definition)
             or not HasStorageView(key, definition) then return end
         local module = UI:GetModule(definition.module)
         if not module or not module.frame or not module.Show
-            or not module.SetViewedCharacter then return end
+            or not module.Hide or not module.SetViewedCharacter then return end
+
+        if IsViewingStorage(module, key) then
+            module:Hide()
+            return
+        end
 
         -- Bank:Show resets the view to the current player, so select
         -- the requested character after showing a closed window.
@@ -576,7 +595,10 @@ local function CreateStorageButton(row, index, definition)
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
         GameTooltip:SetText(definition.label)
         if HasStorageView(row.entryKey, definition) then
-            GameTooltip:AddLine("Open " .. row.name:GetText()
+            local module = UI:GetModule(definition.module)
+            local action = IsViewingStorage(module, row.entryKey)
+                and "Close " or "Open "
+            GameTooltip:AddLine(action .. row.name:GetText()
                 .. "'s " .. definition.label, 1, 1, 1)
         else
             GameTooltip:AddLine("No cached inventory.", 0.65, 0.69, 0.76)

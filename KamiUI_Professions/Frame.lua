@@ -2205,6 +2205,31 @@ function Module:SetViewedCharacter(key)
     self:RefreshFrame()
 end
 
+-- Account shortcuts toggle the actual open crafting page, including
+-- professions opened through the native UI or the profession overview.
+function Module:IsViewingProfession(key, profession)
+    local frame = self.frame
+    if not key or not profession or not frame or not frame:IsShown()
+        or not frame.craftingPage:IsShown() or self.forceOverview then
+        return false
+    end
+
+    local viewedKey, _, isCurrent = GetViewedCharacter()
+    if viewedKey ~= key then return false end
+
+    local shown = self:GetDisplayedCachedProfession()
+    if not shown and isCurrent then
+        shown = GetLiveProfessionInfo()
+    end
+    if not shown then return false end
+
+    -- Account groups parent and recipe-bearing child skills together.
+    local shownID = shown.parentProfessionID or shown.professionID
+    local targetID = profession.parentProfessionID
+        or profession.professionID
+    return shownID ~= nil and shownID == targetID
+end
+
 function Module:OpenProfession(profession)
     if not profession then
         return

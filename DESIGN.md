@@ -418,9 +418,15 @@ tooltip; exclude the naked set.
 Group parent/child skill lines to avoid duplicate icons; the professions
 column is not sortable. Place Professions after Gold, then the
 non-sortable Storage column. Two 32-unit metallic shortcut icons
-(standard backpack and treasure chest), separated by three units,
+(standard backpack and INV_Box_01, file ID 132594), separated by
+three units,
 open Bags or Bank for the row's character GUID through existing
-module APIs. Keep a 13-unit gap between Professions and Storage
+module APIs. Clicking the same displayed storage character closes
+that window; a different character switches the view. Profession
+shortcuts likewise close the same character's displayed profession,
+comparing grouped parent/child IDs; other professions or characters
+open normally. Use the actual view state and existing close paths.
+Keep a 13-unit gap between Professions and Storage
 and a nine-unit right inset. Use live slots only when the target
 is the current character and the relevant container is accessible;
 otherwise use the existing cached view. Missing alt inventory

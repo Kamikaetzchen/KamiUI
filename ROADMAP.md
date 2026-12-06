@@ -46,7 +46,9 @@ They do not require reopening completed design or implementation work.
 - [ ] Account: verify Bags/Bank shortcuts for current and cached
   characters, already-open windows, live bank access, missing cached
   inventory, recycled rows, deferred combat switching and 19-column
-  Items layout.
+  Items layout. Retest the corrected Bank icon (INV_Box_01) and
+  same-target click-to-close behavior for Bags, Bank and professions;
+  different targets must still switch directly.
 - [ ] Account: verify account-wide AH valuation and tooltip binding counts
   after refreshing each character's equipment, bags and bank. Owner
   confirmed a plausible AH total with one bank still unrefreshed. Test
