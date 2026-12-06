@@ -294,6 +294,7 @@ local BAG_DATABASE_DEFAULTS = {
     bagBarExpanded = false,
     ridingGearExpanded = true, -- Legacy key: now Utility Gear.
     equipmentSetsExpanded = true,
+    questItemsExpanded = true,
     recipesExpanded = false,
     cookingIngredientsExpanded = true,
     junkExpanded = false,
@@ -569,6 +570,7 @@ end
 local INVENTORY_SECTIONS = {
     { key = "utility", title = "Utility Gear", setting = "ridingGearExpanded" },
     { key = "sets", title = "Equipment Sets", setting = "equipmentSetsExpanded" },
+    { key = "quest", title = "Quest Items", setting = "questItemsExpanded" },
     { key = "recipes", title = "Recipes", setting = "recipesExpanded" },
     { key = "cooking", title = "Cooking Ingredients",
         setting = "cookingIngredientsExpanded" },
@@ -613,6 +615,7 @@ end
 local function GetItemCategory(button)
     local link = button.itemLink
     if IsUtilityGear(link) then return "utility" end
+    if button.KamiQuestItem then return "quest" end
     local category = GetMaterialCategory(link or button.KamiBagItemID)
     if category then return category end
     if button.KamiBagQuality == 0 then return "junk" end
@@ -716,6 +719,7 @@ local function UpdateCachedItemButton(button, slot, bag)
         icon = slot and slot.icon or nil,
         count = slot and slot.count or 0,
         quality = slot and slot.quality or nil,
+        questItemID = slot and slot.itemID,
         isQuestItem = slot and slot.isQuestItem,
         questID = slot and slot.questID,
         questActive = slot and slot.questActive,

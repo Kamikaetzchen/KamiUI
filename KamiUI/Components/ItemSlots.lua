@@ -296,6 +296,30 @@ function Components:SetItemSlotQuality(button, quality)
     end
 end
 
+-- Item class is independent of the current quest log. Cache only readable
+-- results by item ID; unavailable data can be retried on later refreshes.
+local questClassCache = {}
+local function IsQuestItemClass(item)
+    if not UI:CanAccessValue(item) then return false end
+    local id = type(item) == "number" and item
+        or (type(item) == "string" and tonumber(item:match("item:(%d+)")))
+    if not id or id <= 0 then return false end
+
+    local cached = questClassCache[id]
+    if cached ~= nil then return cached end
+    if InCombatLockdown and InCombatLockdown() then return false end
+
+    local instant = GetItemInfoInstant
+        or (C_Item and C_Item.GetItemInfoInstant)
+    local _, _, _, _, _, classID = UI:SafeCall(instant, id)
+    if not UI:CanAccessValue(classID)
+        or type(classID) ~= "number" then return false end
+
+    local isQuest = classID == 12
+    questClassCache[id] = isQuest
+    return isQuest
+end
+
 -- ContainerFrameItemButtonTemplate provides an IconQuestTexture with
 -- a pre-rendered *rounded* gold frame. Disable that texture entirely:
 -- KamiUI uses its own sharp-edged 9-slice quest glow instead.
@@ -303,6 +327,7 @@ local function UpdateQuestItemDecoration(button, data)
     local questID = data.questID
     local isQuestItem = data.isQuestItem == true
         or (questID ~= nil and questID ~= 0)
+        or IsQuestItemClass(data.questItemID or data.itemID or data.link)
     local startsQuest = questID ~= nil
         and questID ~= 0
         and not data.questActive
@@ -1120,6 +1145,8 @@ function Components:RefreshContainerSlot(button, bagID, slotID, options)
         icon = info and info.iconFileID or nil,
         count = info and (info.stackCount or 1) or 0,
         quality = info and info.quality or nil,
+        -- Keep the native button's itemID field unchanged by classification.
+        questItemID = info and info.itemID,
         isQuestItem = questInfo and questInfo.isQuestItem,
         questID = questInfo and questInfo.questID,
         questActive = questInfo and questInfo.isActive,

@@ -123,15 +123,23 @@ using C_EquipmentSet.GetItemLocations and EquipmentManager_GetLocationData,
 not item IDs alone. Deduplicate by actual slot and retain physical bag
 order and original native buttons; no alias buttons or repeated items.
 Utility Gear takes precedence for overlapping membership, followed by
-Equipment Sets, Recipes, Cooking Ingredients and Junk. Recipes use
-native item class 9 across all subclasses; Cooking Ingredients use
-Trade Goods class 7/subclass 8 (Cooking/Meat), not every crafting reagent.
-Junk uses poor quality (0). Categories are mutually exclusive, hide
-when empty and save expansion account-wide. Recipes and Junk start
-collapsed; Cooking Ingredients starts expanded. Cached alt inventory
-uses all categories except Equipment Sets until exact set membership
-can be captured without ambiguous item-ID matching. Quest items remain
-in the normal grid unless they match another category. A content refresh
+Equipment Sets, Quest Items, Recipes, Cooking Ingredients and Junk.
+Quest Items uses the same shared slot status as the gold quest glow:
+native isQuestItem, nonzero questID, or native item class 12 (Quest).
+Class 12 does not imply an active quest or a quest-start marker. Keep
+the exclamation mark tied to the native questID and active flag.
+Cache readable item-class results by ID, retry unknown data on refresh
+and defer new class lookups in combat. Cached inventory and bank can
+classify by item ID or link even when native quest flags are absent.
+Recipes use native item class 9 across all subclasses; Cooking
+Ingredients use Trade Goods class 7/subclass 8 (Cooking/Meat), not
+every crafting reagent. Junk uses poor quality (0). Categories are
+mutually exclusive, hide when empty and save expansion account-wide.
+Recipes and Junk start collapsed; Quest Items and Cooking Ingredients
+start expanded. Cached alt inventory uses all categories except
+Equipment Sets until exact set membership can be captured without
+ambiguous item-ID matching. Bank keeps its existing grid; only its
+shared quest glow benefits from the class fallback. A content refresh
 only relayouts if category membership changes.
 
 ### Character pet page

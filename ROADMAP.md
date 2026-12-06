@@ -54,7 +54,12 @@ They do not require reopening completed design or implementation work.
   bonuses, cache loading and exclusion of mere profession requirements.
   Test Recipes, Cooking Ingredients and Junk sections in live and
   cached views, native class/subclass coverage and unknown item data.
-  Investigate native quest flags before adding a Quest Items category.
+  Verify Quest Items grouping and gold glow in live and cached views.
+  The owner confirmed class 12 for Omokk's Head, Warosh's Scroll and
+  Unadorned Seal of Ascension despite missing quest glow. Retest those
+  items, native quest flags, quest-start markers, collapse and combat.
+  Seal tooltip shows Merchant's Favor even with KamiUI disabled; direct
+  item/tooltip API queries return the correct name. No addon workaround.
 - [ ] Characters: cached alt class tint and additional item quality
   and quest glow states. Item Rating: verify supported class profiles
   and native stat/tooltip fallbacks, especially Warrior weapon and
