@@ -294,6 +294,9 @@ local BAG_DATABASE_DEFAULTS = {
     bagBarExpanded = false,
     ridingGearExpanded = true, -- Legacy key: now Utility Gear.
     equipmentSetsExpanded = true,
+    recipesExpanded = false,
+    cookingIngredientsExpanded = true,
+    junkExpanded = false,
     hiddenBags = {},
     characters = {},
 }
@@ -563,6 +566,59 @@ local function IsUtilityGear(link)
     return false
 end
 
+local INVENTORY_SECTIONS = {
+    { key = "utility", title = "Utility Gear", setting = "ridingGearExpanded" },
+    { key = "sets", title = "Equipment Sets", setting = "equipmentSetsExpanded" },
+    { key = "recipes", title = "Recipes", setting = "recipesExpanded" },
+    { key = "cooking", title = "Cooking Ingredients",
+        setting = "cookingIngredientsExpanded" },
+    { key = "junk", title = "Junk", setting = "junkExpanded" },
+}
+
+-- Native item class/subclass is stable across item copies and locales.
+local materialCategoryCache = {}
+local function GetMaterialCategory(item)
+    if not UI:CanAccessValue(item)
+        or (type(item) ~= "string" and type(item) ~= "number") then
+        return nil
+    end
+    local id = type(item) == "number" and item
+        or tonumber(item:match("item:(%d+)"))
+    local cached = id and materialCategoryCache[id]
+    if cached ~= nil then return cached or nil end
+    if InCombatLockdown and InCombatLockdown() then return nil end
+
+    local instant = GetItemInfoInstant
+        or (C_Item and C_Item.GetItemInfoInstant)
+    if not instant then return nil end
+    local _, _, _, _, _, classID, subclassID =
+        UI:SafeCall(instant, item)
+    if not UI:CanAccessValue(classID)
+        or type(classID) ~= "number" then return nil end
+
+    local category
+    if classID == 9 then -- Recipe, all professions/subclasses.
+        category = "recipes"
+    elseif classID == 7 then -- Trade Goods
+        if not UI:CanAccessValue(subclassID)
+            or type(subclassID) ~= "number" then return nil end
+        if subclassID == 8 then -- Cooking / Meat
+            category = "cooking"
+        end
+    end
+    if id then materialCategoryCache[id] = category or false end
+    return category
+end
+
+local function GetItemCategory(button)
+    local link = button.itemLink
+    if IsUtilityGear(link) then return "utility" end
+    local category = GetMaterialCategory(link or button.KamiBagItemID)
+    if category then return category end
+    if button.KamiBagQuality == 0 then return "junk" end
+    return nil
+end
+
 local function UpdateItemButton(button, bagID, slotID, borderColor, visualOnly)
     local search = Module.frame
         and Module.frame.search
@@ -575,10 +631,14 @@ local function UpdateItemButton(button, bagID, slotID, borderColor, visualOnly)
         return
     end
 
-    Components:RefreshContainerSlot(button, bagID, slotID, {
+    local info = Components:RefreshContainerSlot(button, bagID, slotID, {
         borderColor = borderColor or GetBagFamilyColor(bagID),
         search = search,
     })
+    -- RefreshContainerSlot returns readable info or nil. Preserve the
+    -- native identity and avoid treating missing quality as poor quality.
+    button.KamiBagItemID = info and info.itemID or nil
+    button.KamiBagQuality = info and info.quality or nil
 end
 
 -- A rebuild is needed only when the grid's set of slots or equipped bag
@@ -628,6 +688,8 @@ end
 
 local function UpdateCachedItemButton(button, slot, bag)
     button.bagID = bag.bagID
+    button.KamiBagItemID = slot and slot.itemID or nil
+    button.KamiBagQuality = slot and slot.quality or nil
 
     local borderColor = Palette:GetBagFamilyColor(
         bag.family,
@@ -1660,18 +1722,23 @@ function Module:Layout()
     frame.equipmentSetSignature = signature
 
     local buttons = {}
-    local utilityButtons = {}
-    local setButtons = {}
+    local groups = {}
+    local expanded = {}
     local db = GetDatabase()
+    for _, section in ipairs(INVENTORY_SECTIONS) do
+        groups[section.key] = {}
+        expanded[section.key] = db[section.setting]
+    end
     for _, button in ipairs(frame.activeButtons or frame.itemButtons) do
-        local utility = IsUtilityGear(button.itemLink)
-        button.KamiUtilityGear = utility
-        if utility then
-            utilityButtons[#utilityButtons + 1] = button
-            button:SetShown(db.ridingGearExpanded)
-        elseif members[button] then
-            setButtons[#setButtons + 1] = button
-            button:SetShown(db.equipmentSetsExpanded)
+        local category = GetItemCategory(button)
+        button.KamiItemCategory = category
+        if category ~= "utility" and members[button] then
+            category = "sets"
+        end
+        if category then
+            local group = groups[category]
+            group[#group + 1] = button
+            button:SetShown(expanded[category])
         else
             buttons[#buttons + 1] = button
             button:Show()
@@ -1702,16 +1769,13 @@ function Module:Layout()
     )
     if #buttons == 0 then gridHeight = 0 end
 
-    gridHeight = LayoutInventorySection(
-        frame, frame.utilityGearHeader, utilityButtons,
-        db.ridingGearExpanded, "Utility Gear",
-        gridWidth, gridHeight, gridOptions
-    )
-    gridHeight = LayoutInventorySection(
-        frame, frame.equipmentSetsHeader, setButtons,
-        db.equipmentSetsExpanded, "Equipment Sets",
-        gridWidth, gridHeight, gridOptions
-    )
+    for _, section in ipairs(INVENTORY_SECTIONS) do
+        gridHeight = LayoutInventorySection(
+            frame, frame.inventorySections[section.key],
+            groups[section.key], expanded[section.key], section.title,
+            gridWidth, gridHeight, gridOptions
+        )
+    end
 
     Components:ResizeTopWindow(
         frame,
@@ -1917,7 +1981,7 @@ function Module:Refresh()
             UpdateCachedItemButton(
                 button, button.KamiCachedSlot, button.KamiCachedBag
             )
-            if button.KamiUtilityGear ~= IsUtilityGear(button.itemLink) then
+            if button.KamiItemCategory ~= GetItemCategory(button) then
                 layoutChanged = true
             end
         end
@@ -1940,7 +2004,7 @@ function Module:Refresh()
         end)
     end
 
-    -- Relayout only if utility or equipment-set membership changes.
+    -- Relayout only if item category or equipment-set membership changes.
     local layoutChanged = false
     for _, button in ipairs(frame.itemButtons or {}) do
         UpdateItemButton(
@@ -1950,7 +2014,7 @@ function Module:Refresh()
             button.KamiBagBorderColor,
             true
         )
-        if button.KamiUtilityGear ~= IsUtilityGear(button.itemLink) then
+        if button.KamiItemCategory ~= GetItemCategory(button) then
             layoutChanged = true
         end
     end
@@ -2211,37 +2275,25 @@ local function CreateFrameUI()
     frame.activeButtons = frame.itemButtons
     frame.bagCarriers = {}
 
-    local utilityHeader = Components:CreateSection(content, {
-        text = "Utility Gear",
-        collapsible = true,
-        expanded = GetDatabase().ridingGearExpanded,
-    })
-    utilityHeader:Hide()
-    utilityHeader:SetScript("OnClick", function()
-        if InCombatLockdown and InCombatLockdown() then return end
-        local db = GetDatabase()
-        db.ridingGearExpanded = not db.ridingGearExpanded
-        Module:Layout()
-    end)
-    frame.utilityGearHeader = utilityHeader
-    utilityHeader.content = CreateFrame("Frame", nil, content)
-    utilityHeader.content:Hide()
-
-    local setsHeader = Components:CreateSection(content, {
-        text = "Equipment Sets",
-        collapsible = true,
-        expanded = GetDatabase().equipmentSetsExpanded,
-    })
-    setsHeader:Hide()
-    setsHeader:SetScript("OnClick", function()
-        if InCombatLockdown and InCombatLockdown() then return end
-        local db = GetDatabase()
-        db.equipmentSetsExpanded = not db.equipmentSetsExpanded
-        Module:Layout()
-    end)
-    frame.equipmentSetsHeader = setsHeader
-    setsHeader.content = CreateFrame("Frame", nil, content)
-    setsHeader.content:Hide()
+    frame.inventorySections = {}
+    for _, section in ipairs(INVENTORY_SECTIONS) do
+        local setting = section.setting
+        local header = Components:CreateSection(content, {
+            text = section.title,
+            collapsible = true,
+            expanded = GetDatabase()[setting],
+        })
+        header:Hide()
+        header:SetScript("OnClick", function()
+            if InCombatLockdown and InCombatLockdown() then return end
+            local db = GetDatabase()
+            db[setting] = not db[setting]
+            Module:Layout()
+        end)
+        header.content = CreateFrame("Frame", nil, content)
+        header.content:Hide()
+        frame.inventorySections[section.key] = header
+    end
 
     local sort = CreateFrame("Button", nil, frame)
     sort:SetSize(34, 18)

@@ -52,6 +52,9 @@ They do not require reopening completed design or implementation work.
   confirmed by owner. Test expanded Utility Gear classification,
   especially new Forever profession items/enchants, EN/DE tooltip
   bonuses, cache loading and exclusion of mere profession requirements.
+  Test Recipes, Cooking Ingredients and Junk sections in live and
+  cached views, native class/subclass coverage and unknown item data.
+  Investigate native quest flags before adding a Quest Items category.
 - [ ] Characters: cached alt class tint and additional item quality
   and quest glow states. Item Rating: verify supported class profiles
   and native stat/tooltip fallbacks, especially Warrior weapon and
