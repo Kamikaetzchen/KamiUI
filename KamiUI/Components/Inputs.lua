@@ -323,13 +323,13 @@ local function CreateToggleControl(parent, kind, options)
             options.borderColor or { 0.22, 0.22, 0.24, 1 })
 
         checked = art:CreateTexture(nil, "ARTWORK")
-        checked:SetPoint("TOPLEFT", art, "TOPLEFT", 4, -4)
+        checked:SetPoint("TOPLEFT", art, "TOPLEFT", 3, -3)
         checked:SetPoint(
             "BOTTOMRIGHT",
             art,
             "BOTTOMRIGHT",
-            -4,
-            4
+            -3,
+            3
         )
         ApplyCheckboxMask(checked, assets.checkboxFill,
             options.checkedColor or Palette.highlight)
@@ -532,7 +532,7 @@ function Components:StyleCheckbox(button, options)
     SetTexture(
         "SetCheckedTexture",
         "GetCheckedTexture",
-        6,
+        8,
         options.checkedColor or Palette.gold
     )
 

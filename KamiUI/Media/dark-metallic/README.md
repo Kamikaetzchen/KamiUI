@@ -113,7 +113,8 @@ controls; labeled metallic bag-bar buttons retain their button face.
 `checkbox_chamfer_border.tga` and `checkbox_chamfer_fill.tga` are
 32 x 32 white straight-alpha masks with matching outer contours,
 lightly antialiased 45-degree corners and a thin border. Use the fill
-for the background, hover and the inset checked indicator. Tint with
+for the background, hover and the checked indicator (3-unit inset
+at the standard 14-unit checkbox size). Tint with
 vertex color to preserve the existing checkbox palette. Radio buttons
 retain their circular masks. The Target Macro expand glyph compensates
 for its transparent margin to match the checkbox's visible 14-unit size.
