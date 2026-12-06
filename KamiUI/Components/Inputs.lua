@@ -232,6 +232,13 @@ local function CreateSmoothCircle(parent, size, layer, color, alpha)
     return texture
 end
 
+-- Shared chamfered checkbox masks keep colors independent of geometry.
+local function ApplyCheckboxMask(texture, asset, color, alpha)
+    texture:SetTexture(Media:GetDarkMetallicTexture(asset))
+    local r, g, b, a = Styles:GetColorChannels(color)
+    texture:SetVertexColor(r, g, b, alpha or a)
+end
+
 local function CreateToggleControl(parent, kind, options)
     options = options or {}
 
@@ -304,15 +311,16 @@ local function CreateToggleControl(parent, kind, options)
         )
         highlight:SetPoint("CENTER")
     else
+        local assets = Media.DarkMetallic
         local background = art:CreateTexture(nil, "BACKGROUND")
         background:SetAllPoints()
-        background:SetColorTexture(0, 0, 0, 0.55)
+        ApplyCheckboxMask(background, assets.checkboxFill,
+            { 0, 0, 0, 0.55 })
 
-        Styles:CreateBorder(art, {
-            key = "KamiToggleBorder",
-            color = options.borderColor
-                or { 0.22, 0.22, 0.24, 1 },
-        })
+        local border = art:CreateTexture(nil, "OVERLAY")
+        border:SetAllPoints()
+        ApplyCheckboxMask(border, assets.checkboxBorder,
+            options.borderColor or { 0.22, 0.22, 0.24, 1 })
 
         checked = art:CreateTexture(nil, "ARTWORK")
         checked:SetPoint("TOPLEFT", art, "TOPLEFT", 4, -4)
@@ -323,18 +331,13 @@ local function CreateToggleControl(parent, kind, options)
             -4,
             4
         )
-        Styles:SetColor(
-            checked,
-            options.checkedColor or Palette.highlight
-        )
+        ApplyCheckboxMask(checked, assets.checkboxFill,
+            options.checkedColor or Palette.highlight)
 
         highlight = button:CreateTexture(nil, "HIGHLIGHT")
         highlight:SetAllPoints(art)
-        Styles:SetColor(
-            highlight,
-            Palette.white,
-            options.hoverAlpha or 0.08
-        )
+        ApplyCheckboxMask(highlight, assets.checkboxFill,
+            Palette.white, options.hoverAlpha or 0.08)
     end
 
     checked:Hide()
@@ -463,7 +466,7 @@ local function ConfigureCheckboxTexture(
     texture:ClearAllPoints()
     texture:SetPoint("CENTER", button, "CENTER", 0, 0)
     texture:SetSize(size, size)
-    Styles:SetColor(texture, color, alpha)
+    ApplyCheckboxMask(texture, Media.DarkMetallic.checkboxFill, color, alpha)
 end
 
 function Components:StyleCheckbox(button, options)
@@ -472,7 +475,9 @@ function Components:StyleCheckbox(button, options)
     end
 
     options = options or {}
-    local texturePath = "Interface\\Buttons\\WHITE8X8"
+    local texturePath = Media:GetDarkMetallicTexture(
+        Media.DarkMetallic.checkboxFill
+    )
 
     local function SetTexture(setterName, getterName, size, color, alpha)
         local setter = button[setterName]
@@ -537,7 +542,10 @@ function Components:StyleCheckbox(button, options)
         border:SetPoint("CENTER")
         border:SetFrameLevel(button:GetFrameLevel() + 1)
         border:EnableMouse(false)
-        Styles:CreateBorder(border)
+        local rim = border:CreateTexture(nil, "OVERLAY")
+        rim:SetAllPoints()
+        ApplyCheckboxMask(rim, Media.DarkMetallic.checkboxBorder,
+            Palette.border)
         button.KamiCheckboxBorder = border
     end
 

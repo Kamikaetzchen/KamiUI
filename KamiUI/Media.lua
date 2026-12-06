@@ -55,6 +55,8 @@ UI.Media.DarkMetallic = {
     barFill = "bar_fill_satin",
     expand = "expand_plus_square",
     collapse = "collapse_minus_square",
+    checkboxBorder = "checkbox_chamfer_border",
+    checkboxFill = "checkbox_chamfer_fill",
 }
 
 function UI.Media:GetDarkMetallicTexture(asset)

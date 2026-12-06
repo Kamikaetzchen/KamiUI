@@ -308,6 +308,12 @@ local EXPANDED_WIDTH = 205
 local EXPANDED_HEIGHT = 93
 local COLLAPSED_WIDTH = EXPANDED_WIDTH
 local COLLAPSED_HEIGHT = 30
+local TOP_CONTROL_SIZE = 20
+local TOP_CONTROL_INSET = 8
+local TOP_CONTROL_Y = -5
+local TOP_CONTROL_ART_SIZE = 14
+-- Expand masks have a 2px transparent margin in a 32px texture.
+local COLLAPSE_ICON_SIZE = TOP_CONTROL_ART_SIZE * 32 / 28
 
 local function CreateWideButton(parent, label, y, onClick,
     rightInset, leftInset)
@@ -564,11 +570,12 @@ local function CreateWindow()
 
     -- Reuse the same checkbox styling as Track Recipe.
     local autoCast = Components:CreateCheckbox(window, {
-        size = 14,
-        width = 20,
-        height = 20,
+        size = TOP_CONTROL_ART_SIZE,
+        width = TOP_CONTROL_SIZE,
+        height = TOP_CONTROL_SIZE,
     })
-    autoCast:SetPoint("TOPLEFT", window, "TOPLEFT", 8, -5)
+    autoCast:SetPoint("TOPLEFT", window, "TOPLEFT",
+        TOP_CONTROL_INSET, TOP_CONTROL_Y)
     Components:SetToggleState(autoCast, settings.autoCast)
     autoCast:SetScript("OnClick", function(self)
         settings.autoCast = self:GetChecked() == true
@@ -599,9 +606,13 @@ local function CreateWindow()
     )
 
     local collapseButton = CreateFrame("Button", nil, window)
-    collapseButton:SetSize(22, 20)
-    collapseButton:SetPoint("TOPRIGHT", window, "TOPRIGHT", -8, -5)
+    collapseButton:SetSize(TOP_CONTROL_SIZE, TOP_CONTROL_SIZE)
+    collapseButton:SetPoint("TOPRIGHT", window, "TOPRIGHT",
+        -TOP_CONTROL_INSET, TOP_CONTROL_Y)
     Components:StyleExpandButton(collapseButton, true)
+    collapseButton.KamiExpandIcon:SetSize(
+        COLLAPSE_ICON_SIZE, COLLAPSE_ICON_SIZE
+    )
     collapseButton:SetScript("OnClick", function()
         settings.collapsed = not settings.collapsed
         ApplyCollapsed()

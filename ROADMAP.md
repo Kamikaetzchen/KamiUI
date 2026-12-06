@@ -117,6 +117,8 @@ for completed work rather than maintaining a second changelog.
   hiding, ranged/melee DPS, ranged AP and scoped hit/crit item formats;
   check comparisons against live equipment and tune heuristic weights.
 
-- [ ] Verify square expand/collapse artwork at actual UI scale, stable
-  header widths and text positions, reused list rows, window toggles
-  and existing combat behavior.
+- [ ] Owner approved the tinted chamfered expand/collapse appearance.
+  Verify stable header widths and text positions, reused list rows,
+  window toggles and existing combat behavior. Check chamfered checkbox
+  checked/unchecked/hover/disabled states and matching Target Macro
+  control sizes and mirrored insets.

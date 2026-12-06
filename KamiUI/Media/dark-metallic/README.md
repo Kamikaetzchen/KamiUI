@@ -107,3 +107,13 @@ retain their original thickness. Tint via SetVertexColor, matching
 the adjacent label or the shared palette for unlabeled controls. Section icons are 9 UI units with a fixed 3-unit text gap;
 window controls are 12 units. The square is the border of icon-only
 controls; labeled metallic bag-bar buttons retain their button face.
+
+## Chamfered checkboxes
+
+`checkbox_chamfer_border.tga` and `checkbox_chamfer_fill.tga` are
+32 x 32 white straight-alpha masks with matching outer contours,
+lightly antialiased 45-degree corners and a thin border. Use the fill
+for the background, hover and the inset checked indicator. Tint with
+vertex color to preserve the existing checkbox palette. Radio buttons
+retain their circular masks. The Target Macro expand glyph compensates
+for its transparent margin to match the checkbox's visible 14-unit size.

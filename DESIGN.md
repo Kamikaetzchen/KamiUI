@@ -453,3 +453,10 @@ the adjacent text; labeled bag buttons use their light text color,
 while unlabeled window toggles default to gold. Keep the text separate from the icon
 and reserve a fixed width in both states. Icon-only controls use the
 square as their border; keep existing click handlers and combat guards.
+
+Shared custom and styled native checkboxes use chamfered outline and
+fill masks, including the selected inset square and hover shape.
+Preserve their previous colors, sizes and click behavior; radio buttons
+remain circular. Target Macro uses mirrored 20-unit top controls at
+8 units from the respective horizontal edge and 5 from the top, with
+matching 14-unit visible artwork centered in each hitbox.
