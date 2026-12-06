@@ -1,6 +1,7 @@
 # KamiUI
 
-WoW Forever UI — modular addon suite.
+WoW Forever UI — modular addon suite. The English client is the
+supported target; other client languages are not required.
 
 ## Project context
 

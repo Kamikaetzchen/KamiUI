@@ -8,7 +8,8 @@ Only an active enchanting spell outside combat takes this path. Normal
 clicks, other modifiers, cached characters and trade confirmations
 retain their existing behavior. No timer or persistent authorization.
 Only a replacement popup created synchronously by the target click
-is accepted, using its native handler. Client behavior awaits testing.
+is accepted, using its native handler. The owner confirmed the behavior
+in game.
 
 ## Pet page
 
@@ -28,8 +29,8 @@ or restricted values as -- rather than estimating them. Refresh on pet
 and stat events; no polling or changes to Blizzard's protected pet UI.
 
 API references: Gethe/wow-ui-source, forever branch, Camelot PaperDollFrame,
-PetExpBar and PetInfoDocumentation. Initial layout and live updates await
-in-game validation.
+PetExpBar and PetInfoDocumentation. The owner confirmed the Pet page
+works in game.
 
 ## Auto Equip
 
@@ -128,7 +129,8 @@ Use the native item buttons in the Bags module's always-expanded Gear
 and Equipment Sets sections for manual combat swaps. The character
 equipment flyout remains out-of-combat only. The experimental separate
 secure combat strip was removed after a reload error and owner feedback.
-Actual Forever combat swap behavior still requires in-game validation.
+The owner confirmed manual idol swapping in combat through Bags.
+Other weapon swaps and newly looted items in combat remain unverified.
 
 ## Character identity
 

@@ -131,10 +131,12 @@ keyring slots, each grid beginning on a new row. Next display Gear,
 Equipment Sets, then compact Quest Items, Cooking, Utility, Recipes
 and Junk. Gear and Equipment Sets are always expanded and full width,
 without a collapse control, so native buttons are available for manual
-combat swaps when permitted by the client. Consumables also spans the
+combat swaps when permitted by the client. The owner confirmed a
+manual idol swap during combat. Consumables also spans the
 full width above the ordinary grid. Use 12 inventory columns and
 16 bank columns, both with 32-unit slots and 2-unit spacing. The owner
-approved the smaller slot size in game.
+approved the smaller slots, 16-column bank, compact category widths
+and live/cached inventory and bank views in game.
 Compact sections use at least two columns, growing to fit the measured
 header (including count and fixed expand icon width) or the expanded
 item count, capped at 12. Measure at full width; the square plus/minus
@@ -163,7 +165,10 @@ or matching Sealed ... Crate. Supply crates and undeciphered Mage
 Comprehension scrolls stay outside Consumables without hardcoded IDs
 or tooltip scans. Ordinary Scroll of ... items remain eligible. Read the localized item name via
 GetItemInfo; retry unavailable names rather than caching a guess.
-Non-English name patterns have not been added. Recipes use native
+The English client is the supported target. The owner confirmed
+Waylaid and Sealed Crate exclusions, undeciphered Mage scrolls,
+ordinary buff scrolls and quest glow/start markers in game.
+Recipes use native
 item class 9 across all subclasses; Cooking Ingredients use Trade
 Goods class 7/subclass 8 (Cooking/Meat), not every crafting reagent.
 Junk uses poor quality (0). Categories are mutually exclusive, hide when
@@ -182,7 +187,7 @@ player has a pet UI. Retain the current window size; use 74-unit bottom
 tabs with the Pet tab and 76 without. Use a class-tinted metallic model
 panel on the left with XP and companion information beneath it, and
 shared stat sections on the right. Keep native pet actions and spellbook
-separate. No cached pet data. Initial appearance awaits in-game feedback.
+separate. No cached pet data. The owner confirmed the live Pet page works.
 
 ### Item Rating editor
 
@@ -190,7 +195,7 @@ Use the shared metallic window, header close button, dropdown button
 and popup, input rims and action buttons. Tint the frames with the
 logged-in player's class color, like Characters. Keep the existing
 scrollbar and use the shared square Auto Equip-style checkbox with a
-square checked indicator, not chamfered or native Blizzard artwork.
+chamfered checked indicator, not native Blizzard artwork.
 Each dropdown row has a separate checkbox for tooltip visibility;
 clicking the profile label selects the editor independently. Hidden
 profiles remain editable and the checkbox keeps the dropdown open.
@@ -233,7 +238,7 @@ show existing cached material IDs with unknown quantities and no craft
 cost. Requirements and materials are neutral; do not query or display
 the current player's owned counts, craftability, tracking or location
 status for an alt. Keep all crafting controls disabled. Direct offline
-API availability still needs in-game validation.
+API availability and cached recipes were confirmed in game by the owner.
 
 Select Enchant normally, then Shift-left-click a live equipment slot
 in Characters while an enchanting spell is targeting an item outside
@@ -242,7 +247,7 @@ handler. Accept only a newly visible REPLACE_ENCHANT or
 REPLACE_TRADESKILL_ENCHANT popup immediately after the native pickup
 call; do not modify native popup definitions or trade confirmations.
 No timer, saved authorization or tooltip hint. Client support and
-synchronous popup creation still require in-game validation.
+synchronous popup creation were confirmed in game by the owner.
 
 While a live recipe with SpellFocus or Area requirements is selected,
 poll GetRecipeRequirements every 500 ms. Compare only location
@@ -410,7 +415,10 @@ Account XP bars use the shared purple experience and blue rested RGB
 colors, both fully opaque, with a 3 UI-pixel height. The rested opacity
 is overridden only in Account to avoid blending with its light track.
 Reuse the InfoPanel's Well Rested-adjusted offline
-projection through its optional public per-character query. Unknown or
+projection through its optional public per-character query. The owner
+confirmed the calculation for characters with Well Rested. Characters
+without Well Rested are not currently available for validation; the
+previous discrepancy at rank zero is not considered resolved. Unknown or
 mismatched snapshots remain unknown; the current character has a live API
 fallback. Keep full rested amounts in tooltips even when the bar is capped
 at the next level. Position the bar four UI units above the row bottom.

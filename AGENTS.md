@@ -81,6 +81,9 @@ Do not rewrite older commits to conform to this convention.
 
 ## Versions and coding
 
+- Target WoW Forever on the English client. Other locales are not
+  required; preserve existing locale fallbacks when practical, but do
+  not add translation or localization test work without a request.
 - Preserve each module's own `.toc` version; bump affected runtime modules
   when changing their code or shipped behavior. Use patch for fixes/small
   styling changes, minor for new significant features, major for explicitly
