@@ -135,8 +135,12 @@ combat swaps when permitted by the client. Consumables also spans the
 full width above the ordinary grid. Use 12 columns at the existing
 36-unit slot size and 2-unit spacing; Bank retains 10 columns.
 Compact sections use at least two columns, growing to fit the measured
-header (including count and insets) or the expanded item count, capped
-at 12. Collapsed sections reserve only the header width. Pack in order,
+header (including count and both plus/minus prefix widths) or the
+expanded item count, capped at 12. Measure at full width and reserve
+the larger prefix width in either state so collapsing cannot increase
+the required columns. Inventory headers have zero horizontal inset,
+aligning backgrounds and labels with the slot grid. Other modules
+retain the shared inset. Collapsed sections reserve only header width. Pack in order,
 wrap when the next section does not fit, and advance by the tallest
 section in each row. Empty sections reserve no space. Existing categories retain priority
 over physical bag grouping; hidden bags remain hidden. Use 14-unit

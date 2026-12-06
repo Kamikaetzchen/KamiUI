@@ -22,6 +22,7 @@ UI.Layout = {
         COLUMNS = 12,
         COMPACT_MIN_COLUMNS = 2,
         SECTION_HEADER_HEIGHT = 14,
+        SECTION_INSET = 0,
         SECTION_GAP = 2,
         SECTION_ITEM_GAP = 4,
         FRAME_PADDING = Metrics.windowContentInset,

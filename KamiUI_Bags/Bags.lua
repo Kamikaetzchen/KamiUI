@@ -1734,13 +1734,22 @@ end
 -- Reserve at least two slots for a compact section, including when
 -- collapsed. Measure the actual header so its counter never gets clipped.
 local function GetCompactColumns(header, title, count, expanded)
-    header:SetExpanded(expanded)
+    local step = Layout.SLOT_SIZE + Layout.SLOT_SPACING
+    -- Measure both prefixes at full width, independent of the previous
+    -- layout and expansion state. Restore the actual state afterward.
+    header:SetWidth(Layout.COLUMNS * step - Layout.SLOT_SPACING)
     header:SetSectionText(title .. " (" .. count .. ")")
     local label = header.label
-    local textWidth = label.GetUnboundedStringWidth
-        and label:GetUnboundedStringWidth() or label:GetStringWidth()
-    local step = Layout.SLOT_SIZE + Layout.SLOT_SPACING
-    local headerWidth = textWidth + Styles.Metrics.sectionInset * 2
+    local function Measure()
+        return label.GetUnboundedStringWidth
+            and label:GetUnboundedStringWidth() or label:GetStringWidth()
+    end
+    header:SetExpanded(false)
+    local collapsedWidth = Measure()
+    header:SetExpanded(true)
+    local textWidth = math.max(collapsedWidth, Measure())
+    header:SetExpanded(expanded)
+    local headerWidth = textWidth + Layout.SECTION_INSET * 2
     local textColumns = math.ceil((headerWidth + Layout.SLOT_SPACING) / step)
     return math.min(Layout.COLUMNS, math.max(
         Layout.COMPACT_MIN_COLUMNS, textColumns, expanded and count or 0
@@ -2410,6 +2419,7 @@ local function CreateFrameUI()
         local header = Components:CreateSection(content, {
             text = section.title,
             height = Layout.SECTION_HEADER_HEIGHT,
+            inset = Layout.SECTION_INSET,
             button = setting ~= nil,
             collapsible = setting ~= nil,
             expanded = not setting or GetDatabase()[setting],
