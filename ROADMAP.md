@@ -23,30 +23,31 @@ A planned test is not a confirmed bug.
 - [ ] Chat: investigate local channel numbering starting at 5 and
   unexpected French trade channels using the owner's in-game output
   of `/dump {GetChannelList()}`. No confirmed KamiUI bug.
+- [ ] Professions: selecting a recipe sometimes displays an item as
+  "Item <ID>" instead of its name. Selecting another recipe and returning
+  restores the correct name. Investigate delayed item data and whether
+  the existing GET_ITEM_INFO_RECEIVED detail refresh covers the affected
+  item; exact affected recipe/item and root cause are not yet known.
 
 ## Targeted in-game validation
 
 These checks remain open where specific results have not been recorded.
 They do not require reopening completed design or implementation work.
 
-- [ ] Bags/Bank: retest sorting, search, stack counts, active item
-  cooldown display, reload, screen-edge behavior and deferred layout
-  after new loot enters visible native slots during combat. Verify
-  equipment-set membership changes and deduplication. Check explicit
-  profession/utility bonuses versus mere requirements.
+- [ ] Bags/Bank: check deferred layout after new loot enters visible
+  native slots during combat. Verify equipment-set membership changes
+  and deduplication. Check explicit profession/utility bonuses versus
+  mere requirements. Active item cooldowns are confirmed in Bags;
+  Bank cooldown display has not been tested separately.
   Check delayed item data and category precedence for Recipes, Cooking,
   Junk and Gear. Native bank purchases and popup styling remain
   separate work. Seal tooltip mismatch occurs with KamiUI disabled;
   no addon workaround is planned.
-- [ ] Characters: verify remaining item-quality rendering edge cases.
 - [ ] Item Rating: verify native stat/tooltip fallbacks, especially
   Warrior weapon and defensive stats; Hunter profiles are implemented.
 - [ ] Professions: check live ability use/drag, recipe selection, crafting
   quantities, input focus, X/Escape during combat, reopening before
   combat ends and missing schematic fallback (only when encountered).
-- [ ] Account: targeted regression checks for the item-finder tab and
-  exact XP hover values. Rested XP with Well Rested is confirmed;
-  validation without that legacy skill is deferred, not an active task.
 - [ ] Battle Shout: verify a buff applied by another Warrior when the
   opportunity arises. The owner confirmed the reminder otherwise works.
 
@@ -62,7 +63,7 @@ for completed work rather than maintaining a second changelog.
   Leveling uses hideAtLevel = 60; defer direct validation until the
   character reaches level 60. Tune weights only with evidence.
 
-- [ ] UI controls: verify recycled list rows, window toggles and combat
-  behavior; check checkbox hover and disabled states. The owner approved
-  the chamfered appearance, smaller checked indicator and compact
-  inventory header widths.
+- [ ] UI controls: verify recycled list rows and disabled checkbox
+  states. The owner confirms window toggles, screen-edge clamping and
+  position persistence after reload. Checkbox hover is present but
+  barely perceptible; revisit its opacity only if requested.

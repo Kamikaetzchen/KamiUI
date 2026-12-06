@@ -138,7 +138,11 @@ spans the
 full width above the ordinary grid. Use 12 inventory columns and
 16 bank columns, both with 32-unit slots and 2-unit spacing. The owner
 approved the smaller slots, 16-column bank, compact category widths
-and live/cached inventory and bank views in game.
+and live/cached inventory and bank views in game. Sorting, search,
+stack counts and active item cooldowns in Bags were confirmed; Bank
+cooldown display was not separately tested. Window toggles, clamping
+at screen edges, position persistence after reload and character item
+rarity colors were also confirmed.
 Compact sections use at least two columns, growing to fit the measured
 header (including count and fixed expand icon width) or the expanded
 item count, capped at 12. Measure at full width; the square plus/minus
@@ -455,7 +459,9 @@ amount three more units from the right. Preserve the 41-unit row height,
 32-unit profession icons, shortened XP bars, window size, ten visible
 rows and mouse-wheel scrolling without a scrollbar or page buttons.
 The frame remains visible at max level. The owner approved the revised
-character overview appearance.
+character overview appearance and confirmed exact XP values and
+responsive item-finder searches. The special location query requires
+the complete word equipped or location:equipped; no quotes are needed.
 
 ### Expand and collapse controls
 
