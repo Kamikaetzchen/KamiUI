@@ -71,6 +71,50 @@ local function BuildItems()
     local bagCharacters = GetBagCharacters()
     local profiles = GetCharacterEntries()
 
+    local aux = AuxForeverAPI
+    local ready = aux and type(aux.GetLatestPrice) == "function"
+        and UI:SafeCall(aux.IsReady)
+    local valuation = {
+        available = UI:CanAccessValue(ready) and ready == true,
+        total = 0,
+        priced = 0,
+        unpriced = 0,
+        unknown = 0,
+    }
+    local prices = {}
+
+    local function AddValue(item, slot, id, count)
+        -- Binding belongs to a physical item instance, not its item ID.
+        if slot.isBound == true then
+            item.bound = item.bound + count
+            return
+        elseif slot.isBound ~= false then
+            item.unknownBound = item.unknownBound + count
+            valuation.unknown = valuation.unknown + count
+            return
+        end
+        item.unbound = item.unbound + count
+        if not valuation.available then return end
+
+        -- Full links preserve random suffixes in Aux's price lookup.
+        local key = slot.link or id
+        local price = prices[key]
+        if price == nil then
+            price = UI:SafeCall(aux.GetLatestPrice, key)
+            if not UI:CanAccessValue(price) or type(price) ~= "number"
+                or not (price > 0 and price < math.huge) then
+                price = false
+            end
+            prices[key] = price
+        end
+        if price then
+            valuation.total = valuation.total + count * price
+            valuation.priced = valuation.priced + count
+        else
+            valuation.unpriced = valuation.unpriced + count
+        end
+    end
+
     local function Add(slot, location)
         local id = ItemID(slot)
         if not id then return end
@@ -87,6 +131,9 @@ local function BuildItems()
                 bags = 0,
                 bank = 0,
                 equipped = 0,
+                bound = 0,
+                unbound = 0,
+                unknownBound = 0,
             }
             items[id] = item
         end
@@ -100,6 +147,7 @@ local function BuildItems()
         if count <= 0 then return end
         item.count = item.count + count
         item[location] = item[location] + count
+        AddValue(item, slot, id, count)
     end
 
     for _, entry in ipairs(profiles) do
@@ -163,7 +211,7 @@ local function BuildItems()
         if an == bn then return a.id < b.id end
         return an < bn
     end)
-    return result
+    return result, valuation
 end
 
 local function MatchesSearch(item, search)
@@ -722,6 +770,37 @@ local function RenderCharacters()
     )
 end
 
+-- The native hyperlink describes the item's static bind type. Append
+-- the actual saved counts without altering Blizzard's tooltip lines.
+local function ShowAccountItemTooltip(tooltip, button)
+    local item = button.KamiAccountItem
+    if not item then return false end
+
+    if item.link then
+        tooltip:SetHyperlink(item.link)
+    elseif tooltip.SetItemByID then
+        tooltip:SetItemByID(item.id)
+    else
+        tooltip:SetHyperlink("item:" .. item.id)
+    end
+
+    tooltip:AddLine(" ")
+    tooltip:AddLine("Account binding status", 1, 0.82, 0)
+    if item.bound > 0 then
+        tooltip:AddDoubleLine("Soulbound / bound", tostring(item.bound),
+            1, 0.82, 0, 1, 1, 1)
+    end
+    if item.unbound > 0 then
+        tooltip:AddDoubleLine("Unbound", tostring(item.unbound),
+            0.3, 0.9, 0.4, 1, 1, 1)
+    end
+    if item.unknownBound > 0 then
+        tooltip:AddDoubleLine("Unknown", tostring(item.unknownBound),
+            0.65, 0.69, 0.76, 1, 1, 1)
+    end
+    return true
+end
+
 local function RenderItems()
     local frame = Module.frame
     if not frame then return end
@@ -740,8 +819,10 @@ local function RenderItems()
 
     for index, button in ipairs(pane.buttons) do
         local item = matches[start + index]
+        button.KamiAccountItem = item
         if item then
             Components:SetItemSlotData(button, {
+                tooltip = ShowAccountItemTooltip,
                 itemID = item.id,
                 link = item.link,
                 icon = item.icon,
@@ -755,6 +836,13 @@ local function RenderItems()
     end
 
     pane.matchCount:SetText(#matches .. " / " .. #(Module.allItems or {}) .. " items")
+    local value = Module.itemValuation
+    local money = value and value.available
+        and UI:FormatMoney(math.floor(value.total + 0.5), {
+            iconSize = 11,
+            showAll = true,
+        }) or "--"
+    pane.ahValue:SetText("Total AH Value: " .. money)
     if #matches == 0 then
         pane.pageLabel:SetText("No matching items")
     else
@@ -774,7 +862,7 @@ end
 
 function Module:Refresh()
     if not self.frame then return end
-    self.allItems = BuildItems()
+    self.allItems, self.itemValuation = BuildItems()
     RenderCharacters()
     RenderItems()
 end
@@ -792,6 +880,7 @@ function Module:SetPage(page)
     if page == "characters" then
         RenderCharacters()
     else
+        self.allItems, self.itemValuation = BuildItems()
         RenderItems()
     end
 end
@@ -1046,6 +1135,11 @@ local function CreateItemsPane(frame)
     matchCount:SetPoint("RIGHT", pane, "TOPRIGHT", -INSET,
         -CONTENT_TOP - 12)
     pane.matchCount = matchCount
+
+    local ahValue = CreateLabel(pane, 10, Palette.gold)
+    ahValue:SetPoint("TOPRIGHT", matchCount, "BOTTOMRIGHT", 0,
+        -Styles.Metrics.windowContentGap)
+    pane.ahValue = ahValue
 
     for row = 1, GRID_ROWS do
         for column = 1, GRID_COLUMNS do

@@ -332,6 +332,7 @@ local function SaveCurrentEquipmentSnapshot()
                 icon = texture,
                 link = link,
                 quality = quality,
+                isBound = UI:GetEquipmentItemBound(slotID),
             }
         else
             character.equipment[definition.key] = nil

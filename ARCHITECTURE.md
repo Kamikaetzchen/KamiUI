@@ -39,6 +39,12 @@ hide realm names and restrict API values.
   Shared sorting groups bank alts last, puts the current character first
   within its group, then sorts by name. No realm filtering is applied.
 - Preserve valid bank snapshots separately from live bag snapshots.
+- Item snapshots store the actual instance binding as isBound:
+  true = bound, false = unbound, absent = unknown. Use container
+  info.isBound and C_Item.IsBound with the equipped ItemLocation.
+  Never infer the instance state from the static tooltip bind type.
+  Existing snapshots remain valid; login and opening the bank refresh
+  the new field. Unknown binding is excluded from AH valuation.
 - Read existing character/equipment/XP caches rather than duplicating them.
 - Offline data are snapshots, not live server data. Rested XP is an estimate;
   do not present estimated values as authoritative.

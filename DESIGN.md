@@ -463,6 +463,22 @@ character overview appearance and confirmed exact XP values and
 responsive item-finder searches. The special location query requires
 the complete word equipped or location:equipped; no quotes are needed.
 
+The Items tab displays Total AH Value directly beneath the item counter,
+right aligned and independent of search and scrolling. Use AuxForeverAPI
+GetLatestPrice with the full saved item link (ID only when no link
+exists), in copper per unit, multiplied by the saved stack count.
+Calculate before grouping by item ID, so bound copies and random
+suffixes are handled individually. Only explicitly unbound instances
+with a valid positive finite price contribute. No vendor prices, auction
+fees or estimated missing prices. Show -- if Aux is unavailable.
+Aux prices refer to the current realm/faction; offline ownership uses
+the latest saved snapshots, not a live account inventory.
+
+Account item tooltips retain the native link tooltip and append
+actual saved binding counts (bound, unbound, unknown). An item icon
+can represent several differently bound copies; do not overwrite
+the native bind-type line or claim they share a single bind status.
+
 ### Expand and collapse controls
 
 Use the shared chamfered square plus/minus alpha textures for category

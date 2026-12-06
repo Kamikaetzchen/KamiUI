@@ -254,6 +254,7 @@ local function SaveCurrentBank()
                     icon = info.iconFileID,
                     count = info.stackCount or 1,
                     quality = info.quality,
+                    isBound = UI:GetContainerItemBound(info),
                     name = itemName,
                 }
 
@@ -294,6 +295,7 @@ local function SaveCurrentBank()
                         name = name or info.itemName,
                         icon = info.iconFileID,
                         quality = info.quality or quality,
+                        isBound = UI:GetContainerItemBound(info),
                         count = 1,
                     }
                 end

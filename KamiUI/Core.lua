@@ -328,6 +328,37 @@ function UI:GetContainerItemInfo(bagID, slotID)
     return nil
 end
 
+-- Snapshot the actual instance binding, never the static bind type.
+-- Unknown or restricted states stay nil; false must be saved explicitly.
+function UI:GetContainerItemBound(info)
+    if not self:CanAccessValue(info) or not info then return nil end
+    local bound = info.isBound
+    if self:CanAccessValue(bound) and type(bound) == "boolean" then
+        return bound
+    end
+end
+
+function UI:GetEquipmentItemBound(slotID)
+    if not self:CanAccessValue(slotID) or type(slotID) ~= "number"
+        or not ItemLocation or not ItemLocation.CreateFromEquipmentSlot
+        or not C_Item or not C_Item.IsBound or not C_Item.DoesItemExist
+    then
+        return nil
+    end
+
+    local location = self:SafeCall(
+        ItemLocation.CreateFromEquipmentSlot, ItemLocation, slotID
+    )
+    if not self:CanAccessValue(location) or not location then return nil end
+    local exists = self:SafeCall(C_Item.DoesItemExist, location)
+    if not self:CanAccessValue(exists) or exists ~= true then return nil end
+
+    local bound = self:SafeCall(C_Item.IsBound, location)
+    if self:CanAccessValue(bound) and type(bound) == "boolean" then
+        return bound
+    end
+end
+
 function UI:GetContainerNumFreeSlots(bagID)
     if C_Container and C_Container.GetContainerNumFreeSlots then
         return C_Container.GetContainerNumFreeSlots(bagID)

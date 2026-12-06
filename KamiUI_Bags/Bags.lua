@@ -1295,6 +1295,7 @@ local function SaveCurrentCharacter()
                     icon = info.iconFileID,
                     count = info.stackCount or 1,
                     quality = info.quality,
+                    isBound = UI:GetContainerItemBound(info),
                     isQuestItem = questInfo and questInfo.isQuestItem,
                     questID = questInfo and questInfo.questID,
                     questActive = questInfo and questInfo.isActive,
@@ -1339,6 +1340,7 @@ local function SaveCurrentCharacter()
                     name = name,
                     icon = icon,
                     quality = quality,
+                    isBound = UI:GetEquipmentItemBound(inventoryID),
                     count = 1,
                     bagID = bag.bagID,
                 }

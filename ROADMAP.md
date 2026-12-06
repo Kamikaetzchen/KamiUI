@@ -43,6 +43,11 @@ They do not require reopening completed design or implementation work.
   Junk and Gear. Native bank purchases and popup styling remain
   separate work. Seal tooltip mismatch occurs with KamiUI disabled;
   no addon workaround is planned.
+- [ ] Account: verify account-wide AH valuation and tooltip binding counts
+  after refreshing each character's equipment, bags and bank. Test
+  bound/unbound copies of the same item, random suffix prices, stacks,
+  missing prices, unknown legacy binding, absent Aux and search
+  independence. Check alignment below the item counter.
 - [ ] Auto Equip: retest mounting/dismounting with originally empty
   gloves/boots (Naked set), normal equipped items, empty trinket slots,
   and full bags. The owner observed "That item doesn't go in that slot"
