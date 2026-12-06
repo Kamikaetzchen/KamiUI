@@ -112,18 +112,16 @@ item links in both live and cached views. Keep each slot's original
 button, bag/slot identity and bag-family tint; do not move physical
 items or change Bank. Empty categories are hidden and expansion is
 saved account-wide. Respect hidden bags and defer layout in combat.
-Live inventory also displays one collapsible section per equipment set
-with items currently in visible bags. Read native set locations using
-C_EquipmentSet.GetItemLocations and EquipmentManager_GetLocationData,
-not item IDs alone. Empty, equipped-only and bank-only sets do not
-create sections. Extract matching slots from the normal grid once;
-reuse the original button for one section and cached native aliases
-bound to the same physical bag/slot for additional memberships.
-Riding Gear remains first, including any overlap. Collapse state is
-per character/set ID; normal item actions and physical counts remain
-unchanged. Cached alt inventory retains Riding Gear only until exact
-set membership can be captured without ambiguous item-ID matching.
-A content refresh only relayouts if category membership changes.
+Live inventory displays a single collapsible Equipment Sets section
+for all unequipped set items in visible bags. Read native set locations
+using C_EquipmentSet.GetItemLocations and EquipmentManager_GetLocationData,
+not item IDs alone. Deduplicate by actual slot and retain physical bag
+order and original native buttons; no alias buttons or repeated items.
+Riding Gear takes precedence for overlapping membership. Both sections
+hide when empty and save expansion account-wide. Cached alt inventory
+retains Riding Gear only until exact set membership can be captured
+without ambiguous item-ID matching. A content refresh only relayouts if
+category membership changes.
 
 ### Character pet page
 

@@ -293,7 +293,7 @@ end)
 local BAG_DATABASE_DEFAULTS = {
     bagBarExpanded = false,
     ridingGearExpanded = true,
-    equipmentSetCollapsed = {},
+    equipmentSetsExpanded = true,
     hiddenBags = {},
     characters = {},
 }
@@ -1153,9 +1153,6 @@ function Module:SetBagSlotHighlight(bagID, shown)
             bagID,
             shown
         )
-        Components:SetContainerSlotHighlight(
-            self.frame.activeSetAliases, bagID, shown
-        )
     end
 end
 
@@ -1417,14 +1414,14 @@ end
 
 -- Equipment set locations distinguish individual copies of identical gear.
 -- Never infer live membership from a base item ID alone.
-local function GetEquipmentSetGroups(frame)
-    local groups = {}
+local function GetEquipmentSetMembers(frame)
+    local members = {}
     local api = C_EquipmentSet
     if not frame.liveInventory or not api
         or not api.GetEquipmentSetIDs or not api.GetEquipmentSetInfo
         or not api.GetItemLocations or not EquipmentManager_GetLocationData
     then
-        return groups, ""
+        return members, ""
     end
 
     local visible = {}
@@ -1438,23 +1435,18 @@ local function GetEquipmentSetGroups(frame)
 
     local ids = UI:SafeCall(api.GetEquipmentSetIDs)
     if not UI:CanAccessValue(ids) or type(ids) ~= "table" then
-        return groups, ""
+        return members, ""
     end
 
-    local signature = {}
     for _, id in ipairs(ids) do
         if UI:CanAccessValue(id) and type(id) == "number" then
-            local name, _, _, _, numItems =
+            local _, _, _, _, numItems =
                 UI:SafeCall(api.GetEquipmentSetInfo, id)
-            if UI:CanAccessValue(name) and type(name) == "string"
-                and UI:CanAccessValue(numItems)
+            if UI:CanAccessValue(numItems)
                 and type(numItems) == "number" and numItems > 0 then
                 local locations = UI:SafeCall(api.GetItemLocations, id)
                 if UI:CanAccessValue(locations)
                     and type(locations) == "table" then
-                    local group = { id = id, name = name, buttons = {} }
-                    local seen = {}
-                    -- Keep equipment slot order, rather than bag order.
                     for slot = 1, (INVSLOT_LAST_EQUIPPED or 19) do
                         local location = locations[slot]
                         if UI:CanAccessValue(location)
@@ -1467,76 +1459,53 @@ local function GetEquipmentSetGroups(frame)
                                 and not data.isBank then
                                 local bag = visible[data.bag]
                                 local button = bag and bag[data.slot]
-                                if button and not seen[button] then
-                                    seen[button] = true
-                                    group.buttons[#group.buttons + 1] = button
-                                end
+                                if button then members[button] = true end
                             end
-                        end
-                    end
-                    if #group.buttons > 0 then
-                        groups[#groups + 1] = group
-                        signature[#signature + 1] =
-                            tostring(id) .. ":" .. #name .. ":" .. name
-                        for _, button in ipairs(group.buttons) do
-                            signature[#signature + 1] = button.KamiBagID
-                                .. ":" .. button.KamiSlotID
                         end
                     end
                 end
             end
         end
     end
-    return groups, table.concat(signature, "|")
+
+    -- Stable physical slot order; sharing a slot across sets never
+    -- creates a second button or triggers an unnecessary relayout.
+    local signature = {}
+    for _, button in ipairs(frame.itemButtons) do
+        if members[button] then
+            signature[#signature + 1] = button.KamiBagID
+                .. ":" .. button.KamiSlotID
+        end
+    end
+    return members, table.concat(signature, "|")
 end
 
-local function GetEquipmentSetAlias(frame, source, index)
-    local aliases = frame.equipmentSetAliases[source]
-    if not aliases then
-        aliases = {}
-        frame.equipmentSetAliases[source] = aliases
-    end
+local function LayoutInventorySection(frame, header, buttons, expanded,
+    title, gridWidth, gridHeight, gridOptions)
+    local content = header.content
+    header:SetShown(#buttons > 0)
+    content:SetShown(#buttons > 0 and expanded)
+    if #buttons == 0 then return gridHeight end
 
-    local button = aliases[index]
-    if not button then
-        button = Components:CreateContainerItemButton(source:GetParent(), {
-            size = Layout.SLOT_SIZE,
-            metallic = true,
-            frameColor = FRAME_TINT,
-            bagFamilyTint = true,
-            onDragStart = function()
-                itemDragFrame:Show()
-            end,
-        })
-        button.KamiBagID = source.KamiBagID
-        button.KamiSlotID = source.KamiSlotID
-        aliases[index] = button
-    end
-    button.KamiBagBorderColor = source.KamiBagBorderColor
-    UpdateItemButton(button, button.KamiBagID, button.KamiSlotID,
-        button.KamiBagBorderColor)
-    frame.activeSetAliases[#frame.activeSetAliases + 1] = button
-    return button
-end
+    local gap = Styles.Metrics.windowContentGap
+    header:SetExpanded(expanded)
+    header:SetSectionText(title .. " (" .. #buttons .. ")")
+    header:ClearAllPoints()
+    header:SetPoint("TOPLEFT", frame.content, "TOPLEFT",
+        0, -(gridHeight + gap))
+    header:SetWidth(gridWidth)
+    gridHeight = gridHeight + gap + header:GetHeight()
 
-local function GetEquipmentSetSection(frame, index)
-    local section = frame.equipmentSetSections[index]
-    if not section then
-        section = Components:CreateSection(frame.content, {
-            collapsible = true,
-        })
-        section.content = CreateFrame("Frame", nil, frame.content)
-        section:SetScript("OnClick", function(self)
-            if InCombatLockdown and InCombatLockdown() then return end
-            local collapsed = GetDatabase().equipmentSetCollapsed
-            local key = self.setKey
-            if not key then return end
-            collapsed[key] = not collapsed[key] or nil
-            Module:Layout()
-        end)
-        frame.equipmentSetSections[index] = section
+    if expanded then
+        content:ClearAllPoints()
+        content:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -gap)
+        local _, height = Components:LayoutItemGrid(
+            buttons, content, gridOptions
+        )
+        content:SetSize(gridWidth, height)
+        gridHeight = gridHeight + gap + height
     end
-    return section
+    return gridHeight
 end
 
 function Module:Layout()
@@ -1555,35 +1524,26 @@ function Module:Layout()
     end
     UI:CancelOutOfCombat("bags.layout")
 
-    local groups, signature = GetEquipmentSetGroups(frame)
+    local members, signature = GetEquipmentSetMembers(frame)
     frame.equipmentSetSignature = signature
-    for _, button in ipairs(frame.activeSetAliases) do
-        button:Hide()
-    end
-    frame.activeSetAliases = {}
-
-    local members = {}
-    for _, group in ipairs(groups) do
-        for _, button in ipairs(group.buttons) do
-            members[button] = true
-        end
-    end
 
     local buttons = {}
     local ridingButtons = {}
-    local used = {}
-    local expanded = GetDatabase().ridingGearExpanded
+    local setButtons = {}
+    local db = GetDatabase()
     for _, button in ipairs(frame.activeButtons or frame.itemButtons) do
         local riding = IsRidingGear(button.itemLink)
         button.KamiRidingGear = riding
         if riding then
             ridingButtons[#ridingButtons + 1] = button
-            used[button] = 1
-        elseif not members[button] then
+            button:SetShown(db.ridingGearExpanded)
+        elseif members[button] then
+            setButtons[#setButtons + 1] = button
+            button:SetShown(db.equipmentSetsExpanded)
+        else
             buttons[#buttons + 1] = button
+            button:Show()
         end
-        button:SetShown(riding and expanded
-            or not riding and not members[button])
     end
     local bagBarOffset = GetDatabase().bagBarExpanded
         and Layout.BAG_BAR_HEIGHT
@@ -1610,79 +1570,16 @@ function Module:Layout()
     )
     if #buttons == 0 then gridHeight = 0 end
 
-    local header = frame.ridingGearHeader
-    local ridingContent = frame.ridingGearContent
-    header:SetShown(#ridingButtons > 0)
-    ridingContent:SetShown(#ridingButtons > 0 and expanded)
-    if #ridingButtons > 0 then
-        local gap = Styles.Metrics.windowContentGap
-        header:SetExpanded(expanded)
-        header:SetSectionText("Riding Gear (" .. #ridingButtons .. ")")
-        header:ClearAllPoints()
-        header:SetPoint("TOPLEFT", frame.content, "TOPLEFT",
-            0, -(gridHeight + gap))
-        header:SetWidth(gridWidth)
-        gridHeight = gridHeight + gap + header:GetHeight()
-
-        if expanded then
-            ridingContent:ClearAllPoints()
-            ridingContent:SetPoint("TOPLEFT", header, "BOTTOMLEFT",
-                0, -gap)
-            local _, ridingHeight = Components:LayoutItemGrid(
-                ridingButtons, ridingContent, gridOptions
-            )
-            ridingContent:SetSize(gridWidth, ridingHeight)
-            gridHeight = gridHeight + gap + ridingHeight
-        end
-    end
-
-    local gap = Styles.Metrics.windowContentGap
-    local characterKey = UI:GetCurrentCharacterKey()
-    local collapsed = GetDatabase().equipmentSetCollapsed
-    for index, group in ipairs(groups) do
-        local section = GetEquipmentSetSection(frame, index)
-        local key = tostring(characterKey) .. ":" .. group.id
-        section.setKey = key
-        local open = not collapsed[key]
-        section:SetExpanded(open)
-        section:SetSectionText(group.name .. " (" .. #group.buttons .. ")")
-        section:ClearAllPoints()
-        section:SetPoint("TOPLEFT", frame.content, "TOPLEFT",
-            0, -(gridHeight + gap))
-        section:SetWidth(gridWidth)
-        section:Show()
-        gridHeight = gridHeight + gap + section:GetHeight()
-        section.content:SetShown(open)
-
-        if open then
-            local setButtons = {}
-            for _, source in ipairs(group.buttons) do
-                local count = used[source] or 0
-                local button = count == 0 and source
-                    or GetEquipmentSetAlias(frame, source, count)
-                used[source] = count + 1
-                button:Show()
-                setButtons[#setButtons + 1] = button
-            end
-
-            section.content:ClearAllPoints()
-            section.content:SetPoint("TOPLEFT", section, "BOTTOMLEFT",
-                0, -gap)
-            local _, height = Components:LayoutItemGrid(
-                setButtons, section.content, gridOptions
-            )
-            section.content:SetSize(gridWidth, height)
-            gridHeight = gridHeight + gap + height
-        end
-    end
-
-    for index = #groups + 1, #frame.equipmentSetSections do
-        local section = frame.equipmentSetSections[index]
-        section:Hide()
-        section.content:Hide()
-    end
-    Components:SetContainerSlotHighlight(frame.activeSetAliases,
-        self.highlightedBagID, self.highlightedBagID ~= nil)
+    gridHeight = LayoutInventorySection(
+        frame, frame.ridingGearHeader, ridingButtons,
+        db.ridingGearExpanded, "Riding Gear",
+        gridWidth, gridHeight, gridOptions
+    )
+    gridHeight = LayoutInventorySection(
+        frame, frame.equipmentSetsHeader, setButtons,
+        db.equipmentSetsExpanded, "Equipment Sets",
+        gridWidth, gridHeight, gridOptions
+    )
 
     Components:ResizeTopWindow(
         frame,
@@ -1920,12 +1817,8 @@ function Module:Refresh()
             layoutChanged = true
         end
     end
-    for _, button in ipairs(frame.activeSetAliases) do
-        UpdateItemButton(button, button.KamiBagID, button.KamiSlotID,
-            button.KamiBagBorderColor, true)
-    end
     if not (InCombatLockdown and InCombatLockdown()) then
-        local _, signature = GetEquipmentSetGroups(frame)
+        local _, signature = GetEquipmentSetMembers(frame)
         layoutChanged = layoutChanged
             or signature ~= frame.equipmentSetSignature
     else
@@ -2180,9 +2073,6 @@ local function CreateFrameUI()
     frame.cachedButtons = {}
     frame.activeButtons = frame.itemButtons
     frame.bagCarriers = {}
-    frame.equipmentSetSections = {}
-    frame.equipmentSetAliases = {}
-    frame.activeSetAliases = {}
 
     local ridingHeader = Components:CreateSection(content, {
         text = "Riding Gear",
@@ -2197,8 +2087,24 @@ local function CreateFrameUI()
         Module:Layout()
     end)
     frame.ridingGearHeader = ridingHeader
-    frame.ridingGearContent = CreateFrame("Frame", nil, content)
-    frame.ridingGearContent:Hide()
+    ridingHeader.content = CreateFrame("Frame", nil, content)
+    ridingHeader.content:Hide()
+
+    local setsHeader = Components:CreateSection(content, {
+        text = "Equipment Sets",
+        collapsible = true,
+        expanded = GetDatabase().equipmentSetsExpanded,
+    })
+    setsHeader:Hide()
+    setsHeader:SetScript("OnClick", function()
+        if InCombatLockdown and InCombatLockdown() then return end
+        local db = GetDatabase()
+        db.equipmentSetsExpanded = not db.equipmentSetsExpanded
+        Module:Layout()
+    end)
+    frame.equipmentSetsHeader = setsHeader
+    setsHeader.content = CreateFrame("Frame", nil, content)
+    setsHeader.content:Hide()
 
     local sort = CreateFrame("Button", nil, frame)
     sort:SetSize(34, 18)

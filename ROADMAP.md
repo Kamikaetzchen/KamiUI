@@ -45,9 +45,10 @@ They do not require reopening completed design or implementation work.
   styling remain separate work.
   Riding Gear display and dragging between slots confirmed by owner.
   Verify collapse/expand, sorting and mount swaps, cached characters,
-  search and deferred combat layout. Test per-set inventory sections:
-  shared physical slots, duplicate views, ignored/empty sets, changes
-  to saved sets, equipped gear, and native item actions.
+  search and deferred combat layout. Per-set sections worked in game
+  but were replaced by one compact Equipment Sets section on owner
+  feedback. Verify deduplication, riding overlap, collapse, saved-set
+  changes, gear swaps and native item actions.
 - [ ] Characters: cached alt class tint and additional item quality
   and quest glow states. Item Rating: verify supported class profiles
   and native stat/tooltip fallbacks, especially Warrior weapon and
