@@ -7,7 +7,7 @@ additional dependencies, optional integrations and current versions.
 | Addon | Scope |
 | --- | --- |
 | KamiUI | Shared utilities, character identity, UI components, media, events and scheduling |
-| KamiUI_Account | Account-wide character overview, XP, item level, gold, professions, item finder and Aux AH valuation |
+| KamiUI_Account | Account-wide character overview, XP, item level, gold, professions, Bags/Bank shortcuts, item finder and Aux AH valuation |
 | KamiUI_ActionBars | Action bars, pet/stance bars, micro menu and bag bar |
 | KamiUI_Auras | Player/target buffs and debuffs |
 | KamiUI_Bags | Unified inventory and bank, Bagnon-style; 12-column inventory and 16-column bank with 32-unit slots, Consumables above the main grid, separate reagent/keyring rows, fixed Gear and Equipment Sets, compact collapsible categories |

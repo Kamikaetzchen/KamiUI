@@ -6,11 +6,11 @@ local Module = UI:NewModule("Account", "KamiUI_Account")
 
 local INSET = Styles.Metrics.windowContentInset
 local CONTENT_TOP = 32 + 1 + Styles.Metrics.windowContentGap
-local WIDTH = 676
+local WIDTH = 756
 local HEIGHT = 540
 local SLOT_SIZE = 36
 local SLOT_GAP = 3
-local GRID_COLUMNS = 17
+local GRID_COLUMNS = 19
 local GRID_ROWS = 9
 local ROW_HEIGHT = 43
 local ROW_GAP = 2
@@ -260,9 +260,13 @@ local PROFESSION_ICON_SIZE = 32
 local PROFESSION_ICON_GAP = 3
 local PROFESSION_WIDTH = PROFESSION_COUNT * PROFESSION_ICON_SIZE
     + (PROFESSION_COUNT - 1) * PROFESSION_ICON_GAP
-local PROFESSION_RIGHT_INSET = 9
-local PROFESSION_X = WIDTH - 2 * INSET - PROFESSION_RIGHT_INSET
-    - PROFESSION_WIDTH
+local STORAGE_ICON_SIZE = 32
+local STORAGE_ICON_GAP = 3
+local STORAGE_WIDTH = STORAGE_ICON_SIZE * 2 + STORAGE_ICON_GAP
+local STORAGE_RIGHT_INSET = 9
+local STORAGE_X = WIDTH - 2 * INSET - STORAGE_RIGHT_INSET
+    - STORAGE_WIDTH
+local PROFESSION_X = STORAGE_X - 13 - PROFESSION_WIDTH
 local GOLD_WIDTH = PROFESSION_X - GOLD_X - 15
 local SECONDARY_PROFESSIONS = { 185, 129, 356 } -- Cooking, First Aid, Fishing
 local SECONDARY_SLOTS = {}
@@ -280,6 +284,21 @@ local CHARACTER_COLUMNS = {
     { key = "gold", label = "Gold", x = GOLD_X, width = GOLD_WIDTH },
     { key = "professions", label = "Professions", x = PROFESSION_X,
         width = PROFESSION_WIDTH, sortable = false },
+    { key = "storage", label = "Storage", x = STORAGE_X,
+        width = STORAGE_WIDTH, sortable = false },
+}
+
+local STORAGE_SHORTCUTS = {
+    {
+        module = "Bags",
+        label = "Bags",
+        icon = "Interface\\Buttons\\Button-Backpack-Up",
+    },
+    {
+        module = "Bank",
+        label = "Bank",
+        icon = "Interface\\Icons\\INV_Misc_TreasureChest_01",
+    },
 }
 
 -- Center a fixed-width number block in each column, then align the
@@ -502,6 +521,87 @@ local function CreateProfessionButton(row, index)
     return button
 end
 
+local function HasStorageView(key, definition)
+    if not key then return false end
+    -- Without an alt inventory snapshot the existing Bags view can
+    -- fall back to the current player's live slots. Do not open it.
+    if definition.module == "Bags" and key ~= UI:GetCurrentCharacterKey()
+    then
+        local cached = GetBagCharacters()[key]
+        return cached ~= nil and type(cached.bags) == "table"
+    end
+    return true
+end
+
+local function OpenStorage(key, definition)
+    if not HasStorageView(key, definition) then return end
+
+    -- Do not switch a live/cached container grid during combat. Queue
+    -- the selected GUID, not the recyclable row or a native slot.
+    UI:RunOutOfCombat("account.storage." .. definition.module, function()
+        if not Module.frame or not Module.frame:IsShown()
+            or Module.frame.page ~= "characters"
+            or not HasStorageView(key, definition) then return end
+        local module = UI:GetModule(definition.module)
+        if not module or not module.frame or not module.Show
+            or not module.SetViewedCharacter then return end
+
+        -- Bank:Show resets the view to the current player, so select
+        -- the requested character after showing a closed window.
+        if not module.frame:IsShown() then
+            module:Show()
+        end
+        module:SetViewedCharacter(key)
+        if module.frame.Raise then module.frame:Raise() end
+    end)
+end
+
+local function CreateStorageButton(row, index, definition)
+    local button = Components:CreateItemSlot(row, {
+        size = STORAGE_ICON_SIZE,
+        metallic = true,
+        rarityGlow = false,
+        count = false,
+        highlight = true,
+    })
+    button:SetPoint("LEFT", row, "LEFT",
+        STORAGE_X + (index - 1) * (STORAGE_ICON_SIZE + STORAGE_ICON_GAP),
+        0)
+    button:SetFrameLevel(row:GetFrameLevel() + 2)
+    button:RegisterForClicks("LeftButtonUp")
+    button.icon:SetTexture(definition.icon)
+
+    button:SetScript("OnEnter", function(self)
+        if not row.entryKey then return end
+        GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
+        GameTooltip:SetText(definition.label)
+        if HasStorageView(row.entryKey, definition) then
+            GameTooltip:AddLine("Open " .. row.name:GetText()
+                .. "'s " .. definition.label, 1, 1, 1)
+        else
+            GameTooltip:AddLine("No cached inventory.", 0.65, 0.69, 0.76)
+        end
+        GameTooltip:Show()
+    end)
+    local function HideTooltip(self)
+        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end
+    button:SetScript("OnLeave", HideTooltip)
+    button:SetScript("OnHide", HideTooltip)
+    button:SetScript("OnClick", function(self)
+        if not row.entryKey then return end
+        HideTooltip(self)
+        OpenStorage(row.entryKey, definition)
+    end)
+    button:EnableMouseWheel(true)
+    button:SetScript("OnMouseWheel", function(_, delta)
+        local pane = row:GetParent()
+        local scroll = pane:GetScript("OnMouseWheel")
+        if scroll then scroll(pane, delta) end
+    end)
+    return button
+end
+
 local function GetXPPercent(profile)
     local level = tonumber(profile.level)
     local xp = tonumber(profile.xp)
@@ -717,6 +817,11 @@ local function RenderCharacters()
             local tint = Palette:GetClassTint(profile.classFile)
             row.metallicFrame:SetVertexColor(unpack(tint))
             RenderRowProfessions(row, profile)
+            for index, button in ipairs(row.storageButtons) do
+                button.icon:SetDesaturated(not HasStorageView(
+                    entry.key, STORAGE_SHORTCUTS[index]
+                ))
+            end
 
             local level = tonumber(profile.level)
             SetNumberText(row.level,
@@ -941,7 +1046,7 @@ local function CreateCharactersPane(frame)
         if headingText then
             headingText:SetJustifyH(
                 column.key == "gold" and "RIGHT"
-                    or (column.digits or column.key == "professions")
+                    or (column.digits or column.sortable == false)
                         and "CENTER" or "LEFT"
             )
         end
@@ -1041,6 +1146,11 @@ local function CreateCharactersPane(frame)
         row.professionButtons = {}
         for index = 1, PROFESSION_COUNT do
             row.professionButtons[index] = CreateProfessionButton(row, index)
+        end
+        row.storageButtons = {}
+        for index, definition in ipairs(STORAGE_SHORTCUTS) do
+            row.storageButtons[index] =
+                CreateStorageButton(row, index, definition)
         end
 
         -- Use the XPBar module's colors without requiring that addon.

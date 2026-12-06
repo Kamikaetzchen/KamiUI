@@ -408,14 +408,26 @@ The Account character table uses class-colored names instead of a separate
 class column. Show up to two primary profession icons followed by
 Cooking, First Aid and Fishing in fixed positions, with cached skill
 values and direct links to the existing profession window. The wider
-676 UI-pixel Account window also accommodates a 17-column item grid.
+756 UI-pixel Account window also accommodates a 19-column item grid
+with the existing 36-unit slots and 3-unit gaps.
 A sortable iLvl column between XP and Gold displays the last
 measured equipped item level. Its tooltip lists named equipment sets
 with right-aligned last measured values, equipped sets in green, and
 unknown values as --. Do not repeat the equipped item level in the
 tooltip; exclude the naked set.
 Group parent/child skill lines to avoid duplicate icons; the professions
-column is not sortable. Place Professions last, after Gold.
+column is not sortable. Place Professions after Gold, then the
+non-sortable Storage column. Two 32-unit metallic shortcut icons
+(standard backpack and treasure chest), separated by three units,
+open Bags or Bank for the row's character GUID through existing
+module APIs. Keep a 13-unit gap between Professions and Storage
+and a nine-unit right inset. Use live slots only when the target
+is the current character and the relevant container is accessible;
+otherwise use the existing cached view. Missing alt inventory
+snapshots disable that shortcut. Defer the whole character switch
+through the core scheduler in combat; preserve scrolling, row
+clicks, and native bank interaction. The extra 80 units leave
+the Gold, XP track and profession column positions unchanged.
 
 Account XP bars use the shared purple experience and blue rested RGB
 colors, both fully opaque, with a 3 UI-pixel height. The rested opacity
@@ -433,7 +445,8 @@ separately anchored copper icon. Use an opaque light gray track
 (RGB 0.65/0.65/0.67)
 so the unfilled portion is visible against the window. Center the 32-unit
 profession icons vertically in their own column, with three-unit gaps,
-nine units of right inset and 15 units between Gold and the first icon.
+15 units between Gold and the first icon. The Storage column follows
+the professions, using the right inset described above.
 Show current/maximum skill inside each icon with an outlined,
 size-adjusted label. Preserve
 row height and icon geometry for max-level characters.
@@ -456,7 +469,7 @@ neutral, the close glyph red and the XP/rested colors unchanged. Keep
 the existing hover effect within the chamfered fill. After owner feedback, remove the header separator,
 increase the row pitch to 43 units (two-unit gap) and inset the gold
 amount three more units from the right. Preserve the 41-unit row height,
-32-unit profession icons, shortened XP bars, window size, ten visible
+32-unit profession icons, shortened XP bars, ten visible
 rows and mouse-wheel scrolling without a scrollbar or page buttons.
 The frame remains visible at max level. The owner approved the revised
 character overview appearance and confirmed exact XP values and
