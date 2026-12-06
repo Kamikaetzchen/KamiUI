@@ -2753,8 +2753,8 @@ function Module:RefreshRecipeList()
             local collapsed =
                 frame.collapsedCategories[entry.categoryID] == true
             row.text:SetText(entry.name or "Recipes")
-            Components:SetHeaderExpandIcon(row, row.text, not collapsed, 7)
             Styles:ApplyText(row.text, 9, Palette.gold)
+            Components:SetHeaderExpandIcon(row, row.text, not collapsed, 7)
             Styles:SetColor(
                 row.background,
                 Palette.white,

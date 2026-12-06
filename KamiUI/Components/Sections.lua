@@ -13,12 +13,23 @@ function Components:SetExpandIcon(icon, expanded)
     ))
 end
 
+-- SetColorTexture replaces the artwork; use vertex tint for alpha masks.
+local function TintExpandIcon(icon, label, fallback)
+    local r, g, b, a
+    if label and label.GetTextColor then
+        r, g, b, a = label:GetTextColor()
+    else
+        r, g, b, a = Styles:GetColorChannels(fallback or Palette.gold)
+    end
+    icon:SetVertexColor(r, g, b, a or 1)
+end
+
 function Components:CreateExpandIcon(parent, size, color)
     local icon = parent:CreateTexture(nil, "OVERLAY")
     icon:SetSize(size or Styles.Metrics.sectionExpandIconSize,
         size or Styles.Metrics.sectionExpandIconSize)
-    Styles:SetColor(icon, color or Palette.gold)
     self:SetExpandIcon(icon, true)
+    TintExpandIcon(icon, nil, color)
     return icon
 end
 
@@ -32,6 +43,7 @@ function Components:SetHeaderExpandIcon(row, label, expanded, inset)
     icon:ClearAllPoints()
     icon:SetPoint("LEFT", row, "LEFT", inset or 0, 0)
     self:SetExpandIcon(icon, expanded)
+    TintExpandIcon(icon, label)
     icon:Show()
     label:ClearAllPoints()
     label:SetPoint("LEFT", icon, "RIGHT",
@@ -45,7 +57,8 @@ end
 
 -- Icon-only window controls use the square itself as their border.
 -- Labeled bag-bar controls keep the existing metallic button.
-function Components:StyleExpandButton(button, expanded, labeled)
+function Components:StyleExpandButton(button, expanded, labeled, label)
+    if label then button.KamiExpandColorLabel = label end
     local icon = button.KamiExpandIcon
     if not icon then
         icon = self:CreateExpandIcon(button,
@@ -63,14 +76,19 @@ function Components:StyleExpandButton(button, expanded, labeled)
         else
             icon:SetPoint("CENTER")
             button:HookScript("OnEnter", function()
-                Styles:SetColor(icon, Palette.white)
+                icon:SetAlpha(0.8)
             end)
             button:HookScript("OnLeave", function()
-                Styles:SetColor(icon, Palette.gold)
+                icon:SetAlpha(1)
             end)
         end
     end
     self:SetExpandIcon(icon, expanded)
+    local colorLabel = button.KamiExpandColorLabel
+    if labeled then
+        colorLabel = button:GetFontString() or button.KamiButtonText
+    end
+    TintExpandIcon(icon, colorLabel, labeled and Palette.text or Palette.gold)
 end
 
 function Components:CreateSection(parent, options)
@@ -166,6 +184,7 @@ function Components:CreateSection(parent, options)
         self.label:SetText(self.sectionText or "")
         if self.KamiExpandIcon then
             Components:SetExpandIcon(self.KamiExpandIcon, self.expanded)
+            TintExpandIcon(self.KamiExpandIcon, self.label)
         end
     end
 

@@ -447,7 +447,9 @@ character overview appearance.
 
 ### Expand and collapse controls
 
-Use the shared square plus/minus alpha textures for category headers
-and window minimize controls. Keep the text separate from the icon
+Use the shared chamfered square plus/minus alpha textures for category
+headers and window minimize controls. Tint via vertex color to match
+the adjacent text; labeled bag buttons use their light text color,
+while unlabeled window toggles default to gold. Keep the text separate from the icon
 and reserve a fixed width in both states. Icon-only controls use the
 square as their border; keep existing click handlers and combat guards.

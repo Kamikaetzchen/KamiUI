@@ -101,7 +101,9 @@ and alpha are unchanged; the two masks partition the original alpha.
 
 `expand_plus_square.tga` and `collapse_minus_square.tga` are standalone
 32 x 32 white straight-alpha masks with a transparent interior and
-identical square outline and horizontal stroke. Tint using the shared
-palette. Section icons are 9 UI units with a fixed 3-unit text gap;
+identical chamfered square outline and horizontal stroke. The four
+outer corners have a 5-source-pixel diagonal cut; the central strokes
+retain their original thickness. Tint via SetVertexColor, matching
+the adjacent label or the shared palette for unlabeled controls. Section icons are 9 UI units with a fixed 3-unit text gap;
 window controls are 12 units. The square is the border of icon-only
 controls; labeled metallic bag-bar buttons retain their button face.

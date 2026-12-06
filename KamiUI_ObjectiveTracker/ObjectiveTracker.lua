@@ -1216,6 +1216,7 @@ local function CreateFrameUI()
     Styles:ApplyText(title, "panelTitle")
     title:SetText("Objectives")
     frame.title = title
+    Components:StyleExpandButton(toggle, true, false, title)
 
     local scrollFrame = CreateFrame("ScrollFrame", nil, frame)
     scrollFrame:SetPoint(
