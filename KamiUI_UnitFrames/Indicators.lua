@@ -146,9 +146,14 @@ local function LayoutCenterIndicators(frame)
 end
 
 
-local function UpdateRaidMarker(frame)
+local function UpdateRaidMarker(frame, preview)
     local icon = frame.centerIndicators.icons.raid
-    local index = GetRaidTargetIndex and GetRaidTargetIndex(frame.unit)
+    local index
+    if preview then
+        index = preview.marker
+    else
+        index = GetRaidTargetIndex and GetRaidTargetIndex(frame.unit)
+    end
 
     -- The index can be a secret number in instances. Pass it directly to
     -- Blizzard's texture sink rather than discarding it or comparing it.
@@ -203,10 +208,15 @@ local function UpdateReadyCheck(frame)
     end
 end
 
-local function UpdateResurrection(frame)
+local function UpdateResurrection(frame, preview)
     local icon = frame.centerIndicators.icons.resurrect
-    local incoming = UnitHasIncomingResurrection
-        and UnitHasIncomingResurrection(frame.unit)
+    local incoming
+    if preview then
+        incoming = preview.resurrect == true
+    else
+        incoming = UnitHasIncomingResurrection
+            and UnitHasIncomingResurrection(frame.unit)
+    end
 
     SetIndicatorAtlas(
         icon,
@@ -216,19 +226,27 @@ local function UpdateResurrection(frame)
     SetIndicatorVisible(icon, incoming)
 end
 
-local function UpdateSummon(frame)
+local function UpdateSummon(frame, preview)
     local icon = frame.centerIndicators.icons.summon
-    local incoming = C_IncomingSummon
-        and C_IncomingSummon.HasIncomingSummon
-        and C_IncomingSummon.HasIncomingSummon(frame.unit)
+    local incoming
+    if preview then
+        incoming = preview.summon ~= nil
+    else
+        incoming = C_IncomingSummon
+            and C_IncomingSummon.HasIncomingSummon
+            and C_IncomingSummon.HasIncomingSummon(frame.unit)
+    end
 
     if UI:CanAccessValue(incoming) and not incoming then
         icon:Hide()
         return
     end
 
-    local status = C_IncomingSummon.IncomingSummonStatus
-        and C_IncomingSummon.IncomingSummonStatus(frame.unit)
+    local status
+    if not preview and C_IncomingSummon
+        and C_IncomingSummon.IncomingSummonStatus then
+        status = C_IncomingSummon.IncomingSummonStatus(frame.unit)
+    end
 
     local accepted = Enum
         and Enum.SummonStatus
@@ -239,13 +257,15 @@ local function UpdateSummon(frame)
         and Enum.SummonStatus.Declined
         or 3
 
-    if UI:CanAccessValue(status) and status == accepted then
+    if (preview and preview.summon == "accepted")
+        or (UI:CanAccessValue(status) and status == accepted) then
         SetIndicatorAtlas(
             icon,
             "RaidFrame-Icon-SummonAccepted",
             "Interface\\RaidFrame\\Raid-Icon-SummonAccepted"
         )
-    elseif UI:CanAccessValue(status) and status == declined then
+    elseif (preview and preview.summon == "declined")
+        or (UI:CanAccessValue(status) and status == declined) then
         SetIndicatorAtlas(
             icon,
             "RaidFrame-Icon-SummonDeclined",
@@ -262,11 +282,16 @@ local function UpdateSummon(frame)
     SetIndicatorVisible(icon, incoming)
 end
 
-local function UpdateConnection(frame)
+local function UpdateConnection(frame, preview)
     local offlineIcon = frame.centerIndicators.icons.offline
     local ghostIcon = frame.centerIndicators.icons.ghost
 
-    local connected = UnitIsConnected and UnitIsConnected(frame.unit)
+    local connected
+    if preview then
+        connected = not preview.offline
+    else
+        connected = UnitIsConnected and UnitIsConnected(frame.unit)
+    end
     offlineIcon:SetTexture("Interface\\CharacterFrame\\Disconnect-Icon")
     offlineIcon:SetTexCoord(0, 1, 0, 1)
     if UI:CanAccessValue(connected) then
@@ -281,7 +306,9 @@ local function UpdateConnection(frame)
 
     -- Released ghosts and dead players both need a status indicator.
     local deadOrGhost
-    if UnitIsDeadOrGhost then
+    if preview then
+        deadOrGhost = preview.dead == true
+    elseif UnitIsDeadOrGhost then
         deadOrGhost = UnitIsDeadOrGhost(frame.unit)
     elseif UnitIsGhost then
         deadOrGhost = UnitIsGhost(frame.unit)
@@ -315,31 +342,44 @@ local function UpdateCenterIndicators(frame)
 end
 
 local function CreatePortraitIndicators(frame)
-    if not frame.portrait then
-        return
-    end
+    local target = frame.KamiRaidPreview and frame.power or frame.portrait
+    if not target then return end
 
     local overlay = CreateFrame("Frame", nil, frame)
-    overlay:SetAllPoints(frame.portrait)
+    overlay:SetAllPoints(target)
     overlay:SetFrameLevel(math.max(
-        frame:GetFrameLevel(),
-        frame.portrait:GetFrameLevel()
+        frame:GetFrameLevel(), target:GetFrameLevel()
     ) + 20)
     overlay:EnableMouse(false)
 
     local leader = overlay:CreateTexture(nil, "OVERLAY")
     leader:SetSize(10, 10)
-    leader:SetPoint("CENTER", frame.portrait, "TOPLEFT", 5, 0)
+    if frame.KamiRaidPreview then
+        leader:SetSize(8, 8)
+        leader:SetPoint("RIGHT", target, "RIGHT", -10, 0)
+    else
+        leader:SetPoint("CENTER", target, "TOPLEFT", 5, 0)
+    end
     leader:Hide()
 
     local role = overlay:CreateTexture(nil, "OVERLAY")
     role:SetSize(10, 10)
-    role:SetPoint("CENTER", frame.portrait, "TOPRIGHT", -5, 0)
+    if frame.KamiRaidPreview then
+        role:SetSize(9, 9)
+        role:SetPoint("LEFT", target, "LEFT", 1, 0)
+    else
+        role:SetPoint("CENTER", target, "TOPRIGHT", -5, 0)
+    end
     role:Hide()
 
     local loot = overlay:CreateTexture(nil, "OVERLAY")
     loot:SetSize(10, 10)
-    loot:SetPoint("CENTER", frame.portrait, "TOP", 0, 0)
+    if frame.KamiRaidPreview then
+        loot:SetSize(8, 8)
+        loot:SetPoint("RIGHT", target, "RIGHT", -1, 0)
+    else
+        loot:SetPoint("CENTER", target, "TOP", 0, 0)
+    end
     loot:Hide()
 
     frame.portraitIndicatorOverlay = overlay
@@ -373,17 +413,7 @@ local function IsMasterLooter(unit)
     return false
 end
 
-local function UpdatePortraitIndicators(frame)
-    if not frame.portrait
-        or not frame.portraitIndicatorOverlay
-        or not UnitExists(frame.unit)
-    then
-        return
-    end
-
-    local leader = UnitIsGroupLeader and UnitIsGroupLeader(frame.unit)
-    local assistant = UnitIsGroupAssistant and UnitIsGroupAssistant(frame.unit)
-
+local function ApplyGroupIndicators(frame, leader, assistant, master, role)
     if IsTruthy(leader) then
         frame.leaderIndicator:SetTexture(
             "Interface\\GroupFrame\\UI-Group-LeaderIcon"
@@ -398,7 +428,7 @@ local function UpdatePortraitIndicators(frame)
         frame.leaderIndicator:Hide()
     end
 
-    if IsMasterLooter(frame.unit) then
+    if IsTruthy(master) then
         frame.lootIndicator:SetTexture(
             "Interface\\GroupFrame\\UI-Group-MasterLooter"
         )
@@ -406,9 +436,6 @@ local function UpdatePortraitIndicators(frame)
     else
         frame.lootIndicator:Hide()
     end
-
-    local role = UnitGroupRolesAssigned
-        and UnitGroupRolesAssigned(frame.unit)
 
     if UI:CanAccessValue(role)
         and (role == "TANK" or role == "HEALER" or role == "DAMAGER")
@@ -432,6 +459,18 @@ local function UpdatePortraitIndicators(frame)
 end
 
 
+local function UpdatePortraitIndicators(frame)
+    if not frame.portrait or not frame.portraitIndicatorOverlay
+        or not UnitExists(frame.unit) then return end
+    ApplyGroupIndicators(
+        frame,
+        UnitIsGroupLeader and UnitIsGroupLeader(frame.unit),
+        UnitIsGroupAssistant and UnitIsGroupAssistant(frame.unit),
+        IsMasterLooter(frame.unit),
+        UnitGroupRolesAssigned and UnitGroupRolesAssigned(frame.unit)
+    )
+end
+
 local function UpdateUnitLabel(frame)
     if not frame.nameText or not UnitExists(frame.unit) then
         return
@@ -445,13 +484,12 @@ local function UpdateUnitLabel(frame)
 end
 
 local function CreateHealPrediction(frame)
-    if not UF:HasFeature(frame, "healPrediction")
-        or not frame.health
+    if not frame.health then return end
+    if not frame.KamiRaidPreview and (
+        not UF:HasFeature(frame, "healPrediction")
         or not CreateUnitHealPredictionCalculator
         or not UnitGetDetailedHealPrediction
-    then
-        return
-    end
+    ) then return end
 
     if frame.health.SetClipsChildren then
         frame.health:SetClipsChildren(true)
@@ -496,7 +534,8 @@ local function CreateHealPrediction(frame)
     absorb:SetStatusBarColor(0.45, 0.70, 1.00, 0.80)
 
     frame.healPrediction = {
-        calculator = CreateUnitHealPredictionCalculator(),
+        calculator = not frame.KamiRaidPreview
+            and CreateUnitHealPredictionCalculator() or nil,
         incoming = incoming,
         absorb = absorb,
     }
@@ -521,6 +560,31 @@ local function UpdateHealPrediction(frame)
 
     prediction.absorb:SetMinMaxValues(0, maximum)
     prediction.absorb:SetValue(absorbs)
+end
+
+-- Preview-only input; no live unit reads or registrations.
+function UF:RenderRaidPreviewIndicators(frame, sample)
+    if not frame.KamiRaidPreview then return end
+    if not frame.centerIndicators then
+        CreateCenterIndicators(frame)
+        CreatePortraitIndicators(frame)
+        CreateHealPrediction(frame)
+    end
+    frame.readyCheckStatus = sample.ready
+    UpdateRaidMarker(frame, sample)
+    UpdateReadyCheck(frame)
+    UpdateResurrection(frame, sample)
+    UpdateSummon(frame, sample)
+    UpdateConnection(frame, sample)
+    LayoutCenterIndicators(frame)
+    ApplyGroupIndicators(frame, sample.leader == true,
+        sample.assistant == true, sample.master == true, sample.role)
+
+    local prediction = frame.healPrediction
+    prediction.incoming:SetMinMaxValues(0, sample.maximum)
+    prediction.incoming:SetValue(sample.incoming or 0)
+    prediction.absorb:SetMinMaxValues(0, sample.maximum)
+    prediction.absorb:SetValue(sample.absorbs or 0)
 end
 
 local comboBars = {}

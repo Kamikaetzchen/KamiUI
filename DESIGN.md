@@ -523,3 +523,17 @@ a 4-unit inset (6 x 6 at the standard 14-unit size), preferred by the
 owner to the larger indicator. Radio buttons remain circular. Target Macro uses mirrored 20-unit top controls at
 8 units from the respective horizontal edge and 5 from the top, with
 matching 14-unit visible artwork centered in each hitbox.
+
+### Raid frame preview
+
+Use /kami raid test [1-40] to show a visual-only raid preview at the
+existing raid anchor, in columns of five. Repeating the same size,
+using the command without a size while active, or passing off hides
+it. Default to 40. Reuse raid frame geometry, group positioning,
+aura slots, center status icons and heal-prediction widgets. Mock all
+nine Classic classes, roles, leader/assistant/master looter, raid
+markers, ready checks, death, resurrection, offline, summon states,
+range, buffs/debuffs and incoming heals/absorbs. Preview the role
+icon at the left of the power bar and leadership/loot icons at the
+right; these placements are experimental and not applied to live
+raid frames yet.

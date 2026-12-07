@@ -65,6 +65,11 @@ hide realm names and restrict API values.
   restricted access. Use guarded indexed aura reads when permitted;
   never branch on secret aura data or source tokens. Refresh at combat
   and encounter transitions so stale icons do not persist.
+- Raid previews use separate nonsecure, noninteractive frames and plain
+  fixture data; never register them with the live unit dispatchers,
+  register unit watches, or modify actual secure raid visibility.
+  The preview is session-only and closes automatically on joining a
+  real raid. It tests visuals, not actual combat restrictions.
 - Respect combat lockdown, protected actions and taint restrictions.
   Use the existing keyed `UI:RunOutOfCombat()` scheduler for deferred changes;
   re-evaluate current state rather than replay stale requests.

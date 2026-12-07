@@ -844,16 +844,24 @@ function UF:CreateRaidFrame(options)
     local powerHeight = UI.Layout.UnitFrames.Raid.POWER_HEIGHT
     local contentWidth = width - borderSize * 2
 
-    local frame = self:CreateUnitFrameBase({
-        name = options.name,
-        unit = options.unit,
-        parent = options.parent,
-        width = width,
-        height = height,
-        watch = options.watch,
-    })
-
-    self:RegisterFrame(frame, options.features)
+    local frame
+    if options.preview then
+        frame = CreateFrame("Frame", nil, options.parent or UIParent)
+        frame:SetSize(width, height)
+        frame:EnableMouse(false)
+        frame.KamiRaidPreview = true
+        CreateFrameBackground(frame)
+    else
+        frame = self:CreateUnitFrameBase({
+            name = options.name,
+            unit = options.unit,
+            parent = options.parent,
+            width = width,
+            height = height,
+            watch = options.watch,
+        })
+        self:RegisterFrame(frame, options.features)
+    end
 
     local content = CreateFrame("Frame", nil, frame)
     content:SetPoint("TOPLEFT", borderSize, -borderSize)

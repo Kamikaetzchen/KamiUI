@@ -34,6 +34,11 @@ A planned test is not a confirmed bug.
 These checks remain open where specific results have not been recorded.
 They do not require reopening completed design or implementation work.
 
+- [ ] RaidFrames: validate /kami raid test with 1, 5, 10 and 40 members,
+  toggles, all sample indicators, alignment, and automatic close on
+  raid join. Refine the layout before adding role/leader/loot icons to
+  live raid frames. Owner also observed the original Blizzard raid
+  frames reappearing; investigate persistent suppression without taint.
 - [ ] RaidFrames: owner observed a secret health arithmetic error when
   joining a raid and mounting. Retest the guarded deficit display with
   readable and restricted HP, at full health, and in combat. Validate

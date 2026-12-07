@@ -30,7 +30,7 @@ additional dependencies, optional integrations and current versions.
 | KamiUI_ThreatMeter | Threat display and threat meter |
 | KamiUI_Timers | Native aura and totem timer bars |
 | KamiUI_Tooltips | Unit, item, spell and hyperlink tooltips |
-| KamiUI_UnitFrames | Player, target, pet, focus, secondary, party and raid frames |
+| KamiUI_UnitFrames | Player, target, pet, focus, secondary, party and raid frames; /kami raid test visual preview |
 | KamiUI_WorldMap | World map styling and customization |
 | KamiUI_XPBar | Custom experience bar and max-level visibility |
 
