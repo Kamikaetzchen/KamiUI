@@ -56,6 +56,11 @@ hide realm names and restrict API values.
   C_TooltipInfo), but verify the actual supported signatures and events.
 - Check `UI:CanAccessValue()` / `UI:SafeCall()` as appropriate before
   comparing, formatting or calculating with potentially secret API values.
+  Raid health deficits use UnitHealthMissing(unit, false) when health
+  is restricted; pass its secret result to the native FontString
+  formatter without arithmetic or comparison. A restricted zero may
+  display as -0. If the formatter rejects the value or the API is absent,
+  clear the deficit label, not the native health bar.
 - Respect combat lockdown, protected actions and taint restrictions.
   Use the existing keyed `UI:RunOutOfCombat()` scheduler for deferred changes;
   re-evaluate current state rather than replay stale requests.

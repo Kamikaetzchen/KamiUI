@@ -910,10 +910,26 @@ function UF:UpdateHealth(frame)
 
     if frame.healthText then
         if frame.healthTextMode == "deficit" then
-            local deficit = current - maximum
+            local missing
+            if UI:CanAccessValue(current)
+                and UI:CanAccessValue(maximum) then
+                missing = maximum - current
+            elseif UnitHealthMissing then
+                -- Let the client calculate restricted health deficits.
+                -- Do not branch on or perform arithmetic on secret HP.
+                missing = UI:SafeCall(UnitHealthMissing, frame.unit, false)
+            end
 
-            if deficit < 0 then
-                frame.healthText:SetText(tostring(deficit))
+            if not UI:CanAccessValue(missing) then
+                -- A native text sink can format the secret directly.
+                -- If the client rejects it, clear only the deficit text.
+                local ok = pcall(
+                    frame.healthText.SetFormattedText,
+                    frame.healthText, "-%d", missing
+                )
+                if not ok then frame.healthText:SetText("") end
+            elseif type(missing) == "number" and missing > 0 then
+                frame.healthText:SetFormattedText("-%d", missing)
             else
                 frame.healthText:SetText("")
             end

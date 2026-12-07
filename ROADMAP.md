@@ -1,6 +1,6 @@
 # KamiUI roadmap and handoff
 
-Last reviewed: 2026-12-06.
+Last reviewed: 2026-12-07.
 
 Track outstanding work only. See DESIGN.md, ARCHITECTURE.md, module
 documentation and Git history for implemented behavior and decisions.
@@ -34,6 +34,11 @@ A planned test is not a confirmed bug.
 These checks remain open where specific results have not been recorded.
 They do not require reopening completed design or implementation work.
 
+- [ ] RaidFrames: owner observed a secret health arithmetic error when
+  joining a raid and mounting. Retest the guarded deficit display with
+  readable and restricted HP, at full health, and in combat. Validate
+  health/power bars, heal prediction, auras, range, status indicators,
+  roster/group changes and secure unit clicks in an actual raid.
 - [ ] Bags/Bank: check deferred layout after new loot enters visible
   native slots during combat. Verify equipment-set membership changes
   and deduplication. Check explicit profession/utility bonuses versus
