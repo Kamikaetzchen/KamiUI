@@ -78,6 +78,7 @@ local tooltipNames = {
 }
 
 local specCache = {}
+local itemLevelCache = {}
 local pendingInspect
 local queuedInspect
 local lastInspectRequest = 0
@@ -794,6 +795,67 @@ local function GetCachedSpec(guid)
         or nil
 end
 
+local function HasInspectItemLevelAPI()
+    return C_PaperDollInfo
+        and type(C_PaperDollInfo.GetInspectItemLevel) == "function"
+end
+
+local function ValidItemLevel(level)
+    return UI:CanAccessValue(level) and type(level) == "number"
+        and level > 0 and level < math.huge
+end
+
+local function CacheItemLevel(guid, level)
+    local valid = ValidItemLevel(level)
+    itemLevelCache[guid] = {
+        level = valid and level or false,
+        expires = (GetTime and GetTime() or 0)
+            + (valid and INSPECT_CACHE_SECONDS or INSPECT_MISS_CACHE_SECONDS),
+    }
+end
+
+local function GetCachedItemLevel(guid)
+    local cached = guid and itemLevelCache[guid]
+    if not cached then return false, nil end
+    if cached.expires < (GetTime and GetTime() or 0) then
+        itemLevelCache[guid] = nil
+        return false, nil
+    end
+    return true, cached.level or nil
+end
+
+local function HasCachedInspectDetails(guid)
+    return GetCachedSpec(guid)
+        and (not HasInspectItemLevelAPI() or GetCachedItemLevel(guid))
+end
+
+local function CacheMissingInspectDetails(guid)
+    if not GetCachedSpec(guid) then
+        CacheSpec(guid, nil, INSPECT_MISS_CACHE_SECONDS)
+    end
+    if HasInspectItemLevelAPI() and not GetCachedItemLevel(guid) then
+        CacheItemLevel(guid, nil)
+    end
+end
+
+-- Read only after a matching INSPECT_READY, never from an arbitrary
+-- unit's tooltip before its inspect response arrives.
+local function ReadInspectedItemLevel(unit)
+    if not HasInspectItemLevelAPI() then return nil end
+    local level = UI:SafeCall(C_PaperDollInfo.GetInspectItemLevel, unit)
+    return ValidItemLevel(level) and level or nil
+end
+
+local function GetPlayerItemLevel(unit, guid)
+    local isSelf = UI:SafeCall(UnitIsUnit, unit, "player")
+    if UI:CanAccessValue(isSelf) and isSelf == true then
+        local _, equipped = UI:SafeCall(GetAverageItemLevel)
+        return ValidItemLevel(equipped) and equipped or nil
+    end
+    local _, cached = GetCachedItemLevel(guid)
+    return cached
+end
+
 local function GetBlizzardInspectUnit()
     -- Forever's context-menu "View Talents" opens PlayerSpellsFrame
     -- directly. The old InspectFrame may still retain a stale .unit
@@ -841,7 +903,7 @@ end
 
 local function StartSpecInspect(unit, guid)
     local now = GetTime and GetTime() or 0
-    local cached = select(1, GetCachedSpec(guid))
+    local cached = HasCachedInspectDetails(guid)
 
     if cached
         or pendingInspect
@@ -880,11 +942,7 @@ local function StartSpecInspect(unit, guid)
 
                 pendingInspect = nil
 
-                CacheSpec(
-                    guid,
-                    nil,
-                    INSPECT_MISS_CACHE_SECONDS
-                )
+                CacheMissingInspectDetails(guid)
 
                 if ClearInspectPlayer
                     and not IsBlizzardInspectActive()
@@ -942,7 +1000,7 @@ local function ScheduleSpecInspect(unit, guid)
         return
     end
 
-    local cached = select(1, GetCachedSpec(guid))
+    local cached = HasCachedInspectDetails(guid)
 
     if cached
         or (pendingInspect and pendingInspect.guid == guid)
@@ -976,7 +1034,7 @@ local function ScheduleSpecInspect(unit, guid)
             return
         end
 
-        local hasCached = select(1, GetCachedSpec(request.guid))
+        local hasCached = HasCachedInspectDetails(request.guid)
         if hasCached or pendingInspect then
             queuedInspect = nil
             return
@@ -1250,6 +1308,16 @@ local function BuildLevelLine(
         .. Colorize(classText, classColor)
 end
 
+local function FormatPlayerName(text, itemLevel)
+    -- Both the initial post-call and asynchronous refresh use this
+    -- formatter. Replacing our own suffix prevents duplicate labels.
+    text = text:gsub(" %(iLvl %d+%)$", "")
+    if ValidItemLevel(itemLevel) then
+        text = text .. string.format(" (iLvl %d)", math.floor(itemLevel + 0.5))
+    end
+    return text
+end
+
 local function AddPlayerDetails(tooltip)
     if tooltip ~= GameTooltip
         or tooltip.KamiAddingPlayerDetails
@@ -1297,6 +1365,13 @@ local function AddPlayerDetails(tooltip)
         classColor,
         specText
     )
+    local itemLevel = GetPlayerItemLevel(unit, guid)
+    if HasInspectItemLevelAPI() then
+        local isSelf = UI:SafeCall(UnitIsUnit, unit, "player")
+        if UI:CanAccessValue(isSelf) and isSelf == false then
+            ScheduleSpecInspect(unit, guid)
+        end
+    end
 
     tooltip.KamiAddingPlayerDetails = true
 
@@ -1341,7 +1416,7 @@ local function AddPlayerDetails(tooltip)
                     GetColorChannels(classColor)
 
                 tooltip:AddLine(
-                    line.leftText,
+                    FormatPlayerName(line.leftText, itemLevel),
                     r,
                     g,
                     b
@@ -1440,6 +1515,16 @@ local function RefreshVisiblePlayerTooltip(guid)
         local unit = GetVisibleTooltipUnit(guid)
         if not unit then return end
 
+        local itemLevel = GetPlayerItemLevel(unit, guid)
+        if itemLevel then
+            local nameLine = GetTooltipLine(tooltip, "left", 1)
+            local name = nameLine and UI:SafeCall(nameLine.GetText, nameLine)
+            if UI:CanAccessValue(name) and type(name) == "string" then
+                nameLine:SetText(FormatPlayerName(name, itemLevel))
+                FitUpdatedTooltipLine(tooltip, nameLine)
+            end
+        end
+
         local hasCached, cached = GetCachedSpec(guid)
         if not hasCached or not cached then return end
 
@@ -1535,6 +1620,7 @@ local function ResolveInspectReady(
     preferredUnit
 )
     local attempts = 0
+    local foundSpec, foundLevel
 
     local function TryResolve()
         if request and pendingInspect ~= request then
@@ -1564,10 +1650,23 @@ local function ResolveInspectReady(
             and ResolveInspectedSpec(unit)
             or nil
 
+        local itemLevel = unit and ReadInspectedItemLevel(unit)
         if specText then
+            foundSpec = specText
             CacheSpec(guid, specText)
-            FinishInspectRequest(request)
+        end
+        if itemLevel then
+            foundLevel = itemLevel
+            CacheItemLevel(guid, itemLevel)
+        end
+        if specText or itemLevel then
             RefreshVisiblePlayerTooltip(guid)
+        end
+
+        if (foundSpec or GetCachedSpec(guid))
+            and (not HasInspectItemLevelAPI() or foundLevel
+                or GetCachedItemLevel(guid)) then
+            FinishInspectRequest(request)
             return
         end
 
@@ -1583,11 +1682,7 @@ local function ResolveInspectReady(
         end
 
         if request then
-            CacheSpec(
-                guid,
-                nil,
-                INSPECT_MISS_CACHE_SECONDS
-            )
+            CacheMissingInspectDetails(guid)
             FinishInspectRequest(request)
             RefreshVisiblePlayerTooltip(guid)
         end
@@ -1605,6 +1700,7 @@ end
 -- groups, never issue another NotifyInspect or ClearInspectPlayer.
 local function CacheManualInspectSpec(guid)
     local attempts = 0
+    local foundSpec, foundLevel
 
     local function TryCache()
         local unit = GetBlizzardInspectUnit()
@@ -1621,9 +1717,19 @@ local function CacheManualInspectSpec(guid)
         -- Do not globally gate fallback readers on the trait config:
         -- the explicit inspected spec can already be available.
         local spec = ResolveInspectedSpec(unit)
+        local itemLevel = ReadInspectedItemLevel(unit)
         if spec then
+            foundSpec = spec
             CacheSpec(guid, spec)
+        end
+        if itemLevel then
+            foundLevel = itemLevel
+            CacheItemLevel(guid, itemLevel)
+        end
+        if spec or itemLevel then
             RefreshVisiblePlayerTooltip(guid)
+        end
+        if foundSpec and (foundLevel or not HasInspectItemLevelAPI()) then
             return
         end
 

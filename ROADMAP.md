@@ -31,6 +31,11 @@ A planned test is not a confirmed bug.
 
 ## Targeted in-game validation
 
+- [ ] Player tooltips: verify equipped iLvl suffix for self, other
+  players, delayed inspect results, manual inspect priority, rapid
+  mouseover switches and unavailable/restricted values. Existing
+  specialization, guild and item tooltip behavior should be unchanged.
+
 These checks remain open where specific results have not been recorded.
 They do not require reopening completed design or implementation work.
 

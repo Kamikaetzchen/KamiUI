@@ -393,6 +393,17 @@ colors in data displays, existing background alpha, and inventory/bank
 semantic tints. Centralize the player class tint through Palette:GetPlayerClassTint.
 Tooltips now use a separate frame and fill, as described below.
 
+### Player tooltip item level
+
+Append the rounded equipped average item level as " (iLvl N)" to
+the existing class-colored player name. Self uses the second return
+of GetAverageItemLevel; other players use C_PaperDollInfo.GetInspectItemLevel
+after a matching inspect response. Reuse the specialization inspect
+queue, throttle, GUID checks and manual-inspect priority; cache iLvl
+independently for ten minutes, with a short miss cache. Update the
+visible name line in place when data arrives; never reopen the tooltip.
+Unknown/restricted values have no suffix. Keep item tooltips unchanged.
+
 ### Context-sensitive tooltip tint
 
 Use the displayed player's class color, including opposing players;
