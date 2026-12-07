@@ -61,14 +61,24 @@ local function CreateDispelBorder(button, colorMap)
     end
 end
 
-local function InitializeAuraButton(button, size, harmful)
+local function InitializeAuraButton(button, size, harmful, compact)
     button:SetSize(size, size)
-    button:EnableMouse(true)
+    button:EnableMouse(not compact)
 
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
     icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    if compact then
+        CreateDispelBorder(
+            button, harmful and DEBUFF_BORDER_COLORS or BUFF_BORDER_COLORS
+        )
+        button:SetIcon(icon)
+        button:SetMouseMotionEnabled(false)
+        button:SetHideTooltipInCombat(true)
+        return
+    end
 
     local overlay = CreateFrame("Frame", nil, button)
     overlay:SetAllPoints()
@@ -117,22 +127,24 @@ local function AddAuraGroup(
     index,
     forceNewLine,
     harmful,
-    sortDirection
+    sortDirection,
+    compact
 )
+    local spacing = compact and 0 or Layout.AURA_SPACING
     container:AddAuraGroup(key, filter, {
         maxFrameCount = maxCount,
         sortMethod = AuraContainerSortMethod.Expiration,
         sortDirection = sortDirection or AuraContainerSortDirection.Reverse,
         initializeFrame = function(button)
-            InitializeAuraButton(button, size, harmful)
+            InitializeAuraButton(button, size, harmful, compact)
         end,
         layout = {
             elementWidth = size,
             elementHeight = size,
-            elementSpacing = Layout.AURA_SPACING,
-            lineSpacing = Layout.AURA_SPACING,
-            groupSpacing = Layout.AURA_SPACING,
-            groupLineSpacing = Layout.AURA_SPACING,
+            elementSpacing = spacing,
+            lineSpacing = spacing,
+            groupSpacing = spacing,
+            groupLineSpacing = spacing,
             forceNewLine = forceNewLine,
             layoutIndex = index,
         },
@@ -332,6 +344,50 @@ local function CreatePartyDebuffContainer(parent, unit)
     return container
 end
 
+-- Native filtering and aura updates remain in the client's container.
+-- The two compact groups grow inward from opposite health-bar corners.
+local function CreateRaidAuraContainer(frame, harmful)
+    local raidLayout = UI.Layout.UnitFrames.Raid
+    local size = raidLayout.AURA_SIZE
+    local count = harmful and raidLayout.MAX_DEBUFFS or raidLayout.MAX_BUFFS
+    local width = size * count
+    local parent = frame.health
+    local point = harmful and "TOPRIGHT" or "TOPLEFT"
+    local container = CreateFrame(
+        "AuraContainer",
+        nil,
+        parent,
+        "CustomAuraContainerTemplate, DisableUntrustedLayoutScriptsTemplate"
+    )
+    container:SetSize(width, size)
+    container:SetPoint(point, parent, point, 0, 0)
+    container:SetFrameLevel(parent:GetFrameLevel() + 10)
+    container:EnableMouse(false)
+    container:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Horizontal)
+    container:SetFlowLayoutAnchorPoint(point)
+    container:SetFlowLayoutGrowthDirection(
+        harmful and AnchorUtil.FlowDirection.Left
+            or AnchorUtil.FlowDirection.Right,
+        AnchorUtil.FlowDirection.Down
+    )
+    container:SetFlowLayoutMaximumLineSize(width)
+    AddAuraGroup(
+        container,
+        harmful and "debuffs" or "buffs",
+        harmful and "HARMFUL|RAID" or "HELPFUL|RAID",
+        count, size, 1, false, harmful,
+        AuraContainerSortDirection.Normal,
+        true
+    )
+    container:SetEnabled(true)
+    container:SetUnit(frame.unit)
+    container:UpdateAllAuras()
+    container.unit = frame.unit
+    container.KamiRaidAura = true
+    containers[#containers + 1] = container
+    return container
+end
+
 local function UpdatePartyDebuffAnchor(index)
     local group = UF.partyFrames and UF.partyFrames[index]
 
@@ -408,6 +464,11 @@ local function AttachAuras()
         )
         UpdatePartyDebuffAnchor(index)
     end
+
+    for _, frame in ipairs(UF.raidFrames or {}) do
+        frame.raidBuffs = CreateRaidAuraContainer(frame, false)
+        frame.raidDebuffs = CreateRaidAuraContainer(frame, true)
+    end
 end
 
 AttachAuras()
@@ -478,6 +539,9 @@ UI:RegisterEvent("GROUP_ROSTER_UPDATE", function()
         for index = 1, 4 do
             RefreshAuras("party" .. index)
             UpdatePartyDebuffAnchor(index)
+        end
+        for _, container in ipairs(containers) do
+            if container.KamiRaidAura then BounceContainer(container) end
         end
     end)
 end)

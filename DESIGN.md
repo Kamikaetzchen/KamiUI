@@ -533,7 +533,18 @@ it. Default to 40. Reuse raid frame geometry, group positioning,
 aura slots, center status icons and heal-prediction widgets. Mock all
 nine Classic classes, roles, leader/assistant/master looter, raid
 markers, ready checks, death, resurrection, offline, summon states,
-range, buffs/debuffs and incoming heals/absorbs. Preview the role
-icon at the left of the power bar and leadership/loot icons at the
-right; these placements are experimental and not applied to live
-raid frames yet.
+range, buffs/debuffs and incoming heals/absorbs. The owner confirmed
+the 40-member preview and approved the role/leadership placement.
+
+Use the same 75 by 25 frame geometry in live and preview: 18-unit
+health and 4-unit resource bars, name font 7 and deficit font 6.
+Use the full health-bar width minus two units for the full display
+name; truncate readable names on UTF-8 boundaries without ellipses.
+Retain the deficit label over the resource bar and no cast bar.
+Role sits bottom-left, leader/assistant bottom-right, loot master
+immediately to its left; use these anchors in live and preview.
+Aura icons remain 6 units, up to three per corner, growing inward.
+Native live containers use HELPFUL|RAID and HARMFUL|RAID and reuse
+the shared compact aura button initializer without hover/click
+interception, duration or stack labels. Preview icons are fabricated
+and use the same geometry, not real native aura data.

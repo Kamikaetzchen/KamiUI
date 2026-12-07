@@ -34,19 +34,22 @@ A planned test is not a confirmed bug.
 These checks remain open where specific results have not been recorded.
 They do not require reopening completed design or implementation work.
 
-- [ ] RaidFrames: validate /kami raid test with 1, 5, 10 and 40 members,
-  toggles, all sample indicators, alignment, and automatic close on
-  raid join. Refine the layout before adding role/leader/loot icons to
-  live raid frames. Owner also observed the original Blizzard raid
-  frames reappearing; investigate persistent suppression without taint.
+- [ ] RaidFrames: owner confirmed the 40-member preview. Retest
+  revised bar heights, full-name truncation, bottom-corner indicators
+  and aura alignment, other sizes/toggles and automatic close on raid
+  join. Role/leader/loot icons now also use live unit state. Owner
+  observed original Blizzard raid frames reappearing; investigate
+  persistent suppression without taint.
 - [ ] RaidFrames: owner observed a secret health arithmetic error when
   joining a raid and mounting. Retest the guarded deficit display with
   readable and restricted HP, at full health, and in combat. Validate
   health/power bars, heal prediction, auras, range, status indicators,
   roster/group changes and secure unit clicks in an actual raid.
-  The owner also reported GetAuraSlots failing under aura restrictions.
-  Verify that raid aura slots clear without errors while restricted and
-  recover when restrictions lift, including combat and encounter changes.
+  The owner reported GetAuraSlots failing under aura restrictions.
+  Verify native raid aura containers update during combat without Lua
+  aura scans, show personally castable buffs and dispellable debuffs,
+  rebind roster changes and do not intercept secure clicks. Verify
+  existing party/target aura behavior remains unchanged.
 - [ ] Bags/Bank: check deferred layout after new loot enters visible
   native slots during combat. Verify equipment-set membership changes
   and deduplication. Check explicit profession/utility bonuses versus

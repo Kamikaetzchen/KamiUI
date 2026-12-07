@@ -342,7 +342,8 @@ local function UpdateCenterIndicators(frame)
 end
 
 local function CreatePortraitIndicators(frame)
-    local target = frame.KamiRaidPreview and frame.power or frame.portrait
+    local target = frame.frameType == "raid" and frame.power
+        or frame.portrait
     if not target then return end
 
     local overlay = CreateFrame("Frame", nil, frame)
@@ -354,9 +355,9 @@ local function CreatePortraitIndicators(frame)
 
     local leader = overlay:CreateTexture(nil, "OVERLAY")
     leader:SetSize(10, 10)
-    if frame.KamiRaidPreview then
+    if frame.frameType == "raid" then
         leader:SetSize(8, 8)
-        leader:SetPoint("RIGHT", target, "RIGHT", -10, 0)
+        leader:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", -1, 0)
     else
         leader:SetPoint("CENTER", target, "TOPLEFT", 5, 0)
     end
@@ -364,9 +365,9 @@ local function CreatePortraitIndicators(frame)
 
     local role = overlay:CreateTexture(nil, "OVERLAY")
     role:SetSize(10, 10)
-    if frame.KamiRaidPreview then
+    if frame.frameType == "raid" then
         role:SetSize(9, 9)
-        role:SetPoint("LEFT", target, "LEFT", 1, 0)
+        role:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT", 1, 0)
     else
         role:SetPoint("CENTER", target, "TOPRIGHT", -5, 0)
     end
@@ -374,9 +375,9 @@ local function CreatePortraitIndicators(frame)
 
     local loot = overlay:CreateTexture(nil, "OVERLAY")
     loot:SetSize(10, 10)
-    if frame.KamiRaidPreview then
+    if frame.frameType == "raid" then
         loot:SetSize(8, 8)
-        loot:SetPoint("RIGHT", target, "RIGHT", -1, 0)
+        loot:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", -10, 0)
     else
         loot:SetPoint("CENTER", target, "TOP", 0, 0)
     end
@@ -398,16 +399,17 @@ local function IsMasterLooter(unit)
         return false
     end
 
-    if raidID then
-        return UnitIsUnit(unit, "raid" .. raidID)
+    if UI:CanAccessValue(raidID) and type(raidID) == "number"
+        and raidID > 0 then
+        local token = "raid" .. raidID
+        if unit == token then return true end
+        return UI:SafeCall(UnitIsUnit, unit, token)
     end
 
-    if partyID ~= nil then
-        if partyID == 0 then
-            return UnitIsUnit(unit, "player")
-        end
-
-        return UnitIsUnit(unit, "party" .. partyID)
+    if UI:CanAccessValue(partyID) and type(partyID) == "number" then
+        local token = partyID == 0 and "player" or "party" .. partyID
+        if unit == token then return true end
+        return UI:SafeCall(UnitIsUnit, unit, token)
     end
 
     return false
@@ -460,8 +462,14 @@ end
 
 
 local function UpdatePortraitIndicators(frame)
-    if not frame.portrait or not frame.portraitIndicatorOverlay
-        or not UnitExists(frame.unit) then return end
+    if not frame.portraitIndicatorOverlay then return end
+    local exists = UnitExists(frame.unit)
+    if not UI:CanAccessValue(exists) or not exists then
+        frame.leaderIndicator:Hide()
+        frame.roleIndicator:Hide()
+        frame.lootIndicator:Hide()
+        return
+    end
     ApplyGroupIndicators(
         frame,
         UnitIsGroupLeader and UnitIsGroupLeader(frame.unit),
@@ -476,7 +484,9 @@ local function UpdateUnitLabel(frame)
         return
     end
 
-    if frame.nameMode == "first" then
+    if frame.nameMode == "raid" then
+        UF:SetRaidUnitName(frame.nameText, frame.unit)
+    elseif frame.nameMode == "first" then
         UF:SetUnitFirstName(frame.nameText, frame.unit)
     else
         UF:SetUnitDisplayName(frame.nameText, frame.unit)

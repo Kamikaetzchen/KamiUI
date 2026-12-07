@@ -61,10 +61,12 @@ hide realm names and restrict API values.
   formatter without arithmetic or comparison. A restricted zero may
   display as -0. If the formatter rejects the value or the API is absent,
   clear the deficit label, not the native health bar.
-  Raid aura icons clear when C_Secrets.ShouldAurasBeSecret indicates
-  restricted access. Use guarded indexed aura reads when permitted;
-  never branch on secret aura data or source tokens. Refresh at combat
-  and encounter transitions so stale icons do not persist.
+  Live raid auras use the shared native CustomAuraContainer path in
+  UnitAuras.lua. Use HELPFUL|RAID for castable buffs and HARMFUL|RAID
+  for personally dispellable debuffs, not Lua aura enumeration or
+  secret source-token inspection. Rebind roster changes through the
+  existing combat-aware container refresh. Preview-only fake icons
+  remain separate and never query live aura APIs.
 - Raid previews use separate nonsecure, noninteractive frames and plain
   fixture data; never register them with the live unit dispatchers,
   register unit watches, or modify actual secure raid visibility.

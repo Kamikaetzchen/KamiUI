@@ -462,6 +462,51 @@ function UF:SetUnitDisplayName(fontString, unit)
     fontString:SetText(prefix .. "...")
 end
 
+-- Raid names omit level/status prefixes and use the entire health bar.
+-- Measure readable names without the native ellipsis; preserve UTF-8.
+function UF:SetRaidName(fontString, name)
+    self:UpdateNameFontForText(fontString, name)
+    fontString:SetText(name)
+    if not UI:CanAccessValue(name) or type(name) ~= "string" then
+        return
+    end
+
+    local width = fontString:GetWidth()
+    if not UI:CanAccessValue(width) or not width or width <= 0 then
+        return
+    end
+
+    while #name > 0 do
+        local measured
+        if fontString.GetUnboundedStringWidth then
+            measured = fontString:GetUnboundedStringWidth()
+        else
+            measured = fontString:GetStringWidth()
+        end
+        if not UI:CanAccessValue(measured) or type(measured) ~= "number"
+            or measured <= width then
+            return
+        end
+        local length = #name - 1
+        while length > 0 do
+            local byte = string.byte(name, length + 1)
+            if byte < 0x80 or byte >= 0xC0 then break end
+            length = length - 1
+        end
+        name = string.sub(name, 1, length)
+        fontString:SetText(name)
+    end
+end
+
+function UF:SetRaidUnitName(fontString, unit)
+    local name = GetUnitName and UI:SafeCall(GetUnitName, unit)
+    if UI:CanAccessValue(name) and not name then
+        name = UnitName(unit)
+    end
+    if UI:CanAccessValue(name) and not name then name = "" end
+    self:SetRaidName(fontString, name)
+end
+
 function UF:ConfigureUnitButton(frame, unit)
     frame.unit = unit
     frame:RegisterForClicks("AnyUp")
@@ -875,25 +920,25 @@ function UF:CreateRaidFrame(options)
 
     local nameText = self:CreateText(
         health,
-        healthHeight,
+        UI.Layout.UnitFrames.Raid.NAME_FONT_SIZE,
         "CENTER",
-        options.nameFontOffset or -1
+        options.nameFontOffset or 0
     )
     nameText:SetPoint("CENTER", health, "CENTER", 0, 0)
-    nameText:SetWidth(contentWidth - 38)
+    nameText:SetWidth(contentWidth - 2)
     self:ConfigureNameText(nameText)
 
     local deficitText = self:CreateText(
         power,
-        powerHeight,
+        UI.Layout.UnitFrames.Raid.DEFICIT_FONT_SIZE,
         "CENTER",
-        options.healthFontOffset or -1
+        options.healthFontOffset or 0
     )
     deficitText:SetPoint("CENTER", power, "CENTER", 0, 0)
-    deficitText:SetWidth(contentWidth - 4)
+    deficitText:SetWidth(contentWidth - 24)
 
     frame.frameType = "raid"
-    frame.nameMode = "first"
+    frame.nameMode = "raid"
     frame.healthTextMode = "deficit"
     frame.content = content
     frame.health = health
@@ -1044,7 +1089,9 @@ function UF:UpdateIdentity(frame)
     end
 
     if frame.nameText then
-        if frame.nameMode == "first" then
+        if frame.nameMode == "raid" then
+            self:SetRaidUnitName(frame.nameText, frame.unit)
+        elseif frame.nameMode == "first" then
             self:SetUnitFirstName(frame.nameText, frame.unit)
         else
             self:SetUnitDisplayName(frame.nameText, frame.unit)
