@@ -39,6 +39,9 @@ They do not require reopening completed design or implementation work.
   readable and restricted HP, at full health, and in combat. Validate
   health/power bars, heal prediction, auras, range, status indicators,
   roster/group changes and secure unit clicks in an actual raid.
+  The owner also reported GetAuraSlots failing under aura restrictions.
+  Verify that raid aura slots clear without errors while restricted and
+  recover when restrictions lift, including combat and encounter changes.
 - [ ] Bags/Bank: check deferred layout after new loot enters visible
   native slots during combat. Verify equipment-set membership changes
   and deduplication. Check explicit profession/utility bonuses versus

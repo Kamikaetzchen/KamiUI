@@ -61,6 +61,10 @@ hide realm names and restrict API values.
   formatter without arithmetic or comparison. A restricted zero may
   display as -0. If the formatter rejects the value or the API is absent,
   clear the deficit label, not the native health bar.
+  Raid aura icons clear when C_Secrets.ShouldAurasBeSecret indicates
+  restricted access. Use guarded indexed aura reads when permitted;
+  never branch on secret aura data or source tokens. Refresh at combat
+  and encounter transitions so stale icons do not persist.
 - Respect combat lockdown, protected actions and taint restrictions.
   Use the existing keyed `UI:RunOutOfCombat()` scheduler for deferred changes;
   re-evaluate current state rather than replay stale requests.

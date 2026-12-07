@@ -93,7 +93,8 @@ end
 local function IsPlayerAura(auraData)
     local sourceUnit = auraData and auraData.sourceUnit
 
-    if not sourceUnit then
+    if not UI:CanAccessValue(sourceUnit)
+        or type(sourceUnit) ~= "string" then
         return false
     end
 
@@ -105,63 +106,60 @@ local function IsPlayerAura(auraData)
         return false
     end
 
-    local isPlayer = UnitIsUnit(sourceUnit, "player")
+    local isPlayer = UI:SafeCall(UnitIsUnit, sourceUnit, "player")
 
     return UI:CanAccessValue(isPlayer) and isPlayer or false
 end
 
-local function ForEachAura(unit, filter, callback)
-    if AuraUtil and AuraUtil.ForEachAura then
-        AuraUtil.ForEachAura(unit, filter, nil, callback, true)
-        return
+local function CanReadRaidAuras()
+    if C_Secrets and C_Secrets.ShouldAurasBeSecret then
+        local restricted = UI:SafeCall(C_Secrets.ShouldAurasBeSecret)
+        return UI:CanAccessValue(restricted) and restricted == false
     end
-
-    if not C_UnitAuras or not C_UnitAuras.GetAuraDataByIndex then
-        return
-    end
-
-    for index = 1, 40 do
-        local auraData = C_UnitAuras.GetAuraDataByIndex(
-            unit,
-            index,
-            filter
-        )
-
-        if not auraData or callback(auraData) then
-            return
-        end
-    end
+    return true
 end
 
 local function FillAuraSlots(frame, slots, filter, playerOnly)
-    ClearAuraSlots(slots)
-
-    if not UnitExists(frame.unit) then
+    if not C_UnitAuras or not C_UnitAuras.GetAuraDataByIndex then
         return
     end
 
     local shown = 0
 
-    ForEachAura(frame.unit, filter, function(auraData)
-        if playerOnly and not IsPlayerAura(auraData) then
-            return false
+    -- Do not use AuraUtil.ForEachAura: GetAuraSlots throws when the
+    -- client's aura access is restricted. Guard the individual reads
+    -- as well, since some auras can be restricted independently.
+    for index = 1, 40 do
+        local auraData = UI:SafeCall(
+            C_UnitAuras.GetAuraDataByIndex, frame.unit, index, filter
+        )
+        if not UI:CanAccessValue(auraData)
+            or type(auraData) ~= "table" then
+            break
         end
 
-        if not auraData or not auraData.icon then
-            return false
+        local icon = auraData.icon
+        if UI:CanAccessValue(icon) and icon
+            and (not playerOnly or IsPlayerAura(auraData)) then
+            shown = shown + 1
+            local slot = slots[shown]
+            slot.icon:SetTexture(icon)
+            slot:Show()
+            if shown >= #slots then break end
         end
-
-        shown = shown + 1
-
-        local slot = slots[shown]
-        slot.icon:SetTexture(auraData.icon)
-        slot:Show()
-
-        return shown >= #slots
-    end)
+    end
 end
 
 local function UpdateAuras(frame)
+    ClearAuraSlots(frame.raidBuffs)
+    ClearAuraSlots(frame.raidDebuffs)
+
+    local exists = UnitExists(frame.unit)
+    if not UI:CanAccessValue(exists) or not exists
+        or not CanReadRaidAuras() then
+        return
+    end
+
     FillAuraSlots(frame, frame.raidBuffs, "HELPFUL", true)
     FillAuraSlots(frame, frame.raidDebuffs, "HARMFUL", false)
 end
@@ -261,10 +259,22 @@ UI:RegisterEvent("GROUP_ROSTER_UPDATE", function()
     UpdateAll()
 end)
 
+local function RefreshAllAuras()
+    for _, frame in ipairs(frames) do
+        UpdateAuras(frame)
+    end
+end
+
+UI:RegisterEvent("PLAYER_REGEN_DISABLED", RefreshAllAuras)
+UI:RegisterEvent("ENCOUNTER_START", RefreshAllAuras)
+UI:RegisterEvent("ENCOUNTER_END", RefreshAllAuras)
+
 UI:RegisterEvent("PLAYER_REGEN_ENABLED", function()
     if layoutPending then
         LayoutFrames()
         UpdateAll()
+    else
+        RefreshAllAuras()
     end
 end)
 
