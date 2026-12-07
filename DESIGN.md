@@ -538,11 +538,18 @@ the 40-member preview and approved the role/leadership placement.
 
 Use the same 75 by 25 frame geometry in live and preview: 14-unit
 health and 8-unit resource bars, name font 7 and deficit font 6.
-Use 8-unit square group and center status indicators on raid frames;
-the bottom-corner icons fit entirely inside the resource bar.
+Use 8-unit square group indicators at full opacity, entirely inside
+the resource bar. Central status icons use 18-unit squares and
+0.50 alpha, including markers, death, resurrection, summon, offline
+and ready checks. Keep other unit frame indicator settings unchanged.
 Use the full health-bar width minus two units for the full display
 name; truncate readable names on UTF-8 boundaries without ellipses.
 Retain the deficit label over the resource bar and no cast bar.
+Hide missing HP for dead or released players; restore on resurrection.
+Tint the entire empty raid health area with the same class color as
+the filled bar, heavily darkened (0.04 + 0.35 times the filled RGB,
+retaining existing background opacity). This also preserves class
+identity at zero health. Share this coloring with preview frames.
 Role sits bottom-left, leader/assistant bottom-right, loot master
 immediately to its left; use these anchors in live and preview.
 Aura icons remain 6 units, up to three per corner, growing inward.

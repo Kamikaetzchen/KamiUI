@@ -259,12 +259,12 @@ local function RenderPreviewMember(frame, index)
     sample.maximum = sample.role == "TANK" and 8800 or 5200
     local current = math.floor(sample.maximum * (sample.health or 1))
     local color = UI.Palette:GetClassColor(sample.class) or { 0.2, 0.8, 0.2 }
-    frame.health:SetStatusBarColor(UF:DarkenColor(
+    UF:ApplyHealthColor(frame, UF:DarkenColor(
         color.r or color[1], color.g or color[2], color.b or color[3]
     ))
     frame.health:SetMinMaxValues(0, sample.maximum)
     frame.health:SetValue(current)
-    frame.healthText:SetText(current < sample.maximum
+    frame.healthText:SetText(not sample.dead and current < sample.maximum
         and tostring(current - sample.maximum) or "")
 
     local powerType = sample.class == "WARRIOR" and "RAGE"

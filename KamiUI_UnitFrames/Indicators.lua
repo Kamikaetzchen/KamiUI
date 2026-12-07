@@ -15,12 +15,13 @@ end
 -- Evaluate potentially secret unit-state booleans in a native widget sink.
 -- Keep shown-state ordinary so LayoutCenterIndicators can inspect IsShown.
 local function SetIndicatorVisible(icon, state)
+    local alpha = icon.KamiStatusAlpha or 0.60
     if UI:CanAccessValue(state) then
-        icon:SetAlpha(0.60)
+        icon:SetAlpha(alpha)
         icon:SetShown(state == true)
     elseif icon.SetAlphaFromBoolean then
         icon:Show()
-        icon:SetAlphaFromBoolean(state, 0.60, 0)
+        icon:SetAlphaFromBoolean(state, alpha, 0)
     else
         icon:Hide()
     end
@@ -95,13 +96,16 @@ local function CreateCenterIndicators(frame)
 
     local indicatorSize = math.floor(frame:GetHeight() * 0.75 + 0.5)
     indicatorSize = math.max(12, math.min(30, indicatorSize))
+    local alpha = 0.60
     if frame.frameType == "raid" then
-        indicatorSize = UI.Layout.UnitFrames.Raid.INDICATOR_SIZE
+        indicatorSize = UI.Layout.UnitFrames.Raid.CENTER_INDICATOR_SIZE
+        alpha = UI.Layout.UnitFrames.Raid.CENTER_INDICATOR_ALPHA
     end
 
     for _, icon in pairs(row.icons) do
         icon:SetSize(indicatorSize, indicatorSize)
-        icon:SetAlpha(0.60)
+        icon.KamiStatusAlpha = alpha
+        icon:SetAlpha(alpha)
     end
 
     frame.centerIndicators = row
@@ -171,7 +175,7 @@ local function UpdateRaidMarker(frame, preview)
     if SetRaidTargetIconTexture
         and pcall(SetRaidTargetIconTexture, icon, index)
     then
-        icon:SetAlpha(0.60)
+        icon:SetAlpha(icon.KamiStatusAlpha or 0.60)
         icon:Show()
     else
         icon:Hide()
@@ -302,7 +306,9 @@ local function UpdateConnection(frame, preview)
     elseif offlineIcon.SetAlphaFromBoolean then
         -- C-side inversion avoids 'not' on the secret connection flag.
         offlineIcon:Show()
-        offlineIcon:SetAlphaFromBoolean(connected, 0, 0.60)
+        offlineIcon:SetAlphaFromBoolean(
+            connected, 0, offlineIcon.KamiStatusAlpha or 0.60
+        )
     else
         offlineIcon:Hide()
     end

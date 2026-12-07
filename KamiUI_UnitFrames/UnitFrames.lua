@@ -950,6 +950,38 @@ function UF:CreateRaidFrame(options)
     return frame
 end
 
+-- Shared live/preview colors. Tint the empty raid health area even at
+-- zero HP without inspecting restricted health or death values.
+function UF:ApplyHealthColor(frame, r, g, b)
+    frame.health:SetStatusBarColor(r, g, b)
+    if frame.frameType == "raid" and frame.health.background then
+        local tint = UI.Layout.UnitFrames.Raid.EMPTY_HEALTH_TINT
+        frame.health.background:SetVertexColor(
+            0.04 + r * tint,
+            0.04 + g * tint,
+            0.04 + b * tint,
+            Styles.State.unitFrameEmptyBarAlpha
+        )
+    end
+end
+
+local function SetDeficitVisibility(text, dead)
+    if UI:CanAccessValue(dead) then
+        text:SetAlpha(dead == true and 0 or 1)
+        return dead ~= true
+    end
+
+    -- Native alpha selection avoids comparing a secret death flag.
+    if text.SetAlphaFromBoolean and pcall(
+        text.SetAlphaFromBoolean, text, dead, 0, 1
+    ) then
+        return true
+    end
+    -- Fail closed if the native alpha sink is unavailable.
+    text:SetAlpha(0)
+    return false
+end
+
 function UF:UpdateHealth(frame)
     if not frame or not frame.health or not UnitExists(frame.unit) then
         return
@@ -963,6 +995,18 @@ function UF:UpdateHealth(frame)
 
     if frame.healthText then
         if frame.healthTextMode == "deficit" then
+            local dead
+            if UnitIsDeadOrGhost then
+                dead = UI:SafeCall(UnitIsDeadOrGhost, frame.unit)
+            elseif UnitIsDead then
+                dead = UI:SafeCall(UnitIsDead, frame.unit)
+            end
+            if not SetDeficitVisibility(frame.healthText, dead) then
+                frame.healthText:SetText("")
+                self:UpdateHealthColor(frame)
+                return
+            end
+
             local missing
             if UI:CanAccessValue(current)
                 and UI:CanAccessValue(maximum) then
@@ -999,8 +1043,7 @@ function UF:UpdateHealthColor(frame)
     local exists = UnitExists(frame.unit)
     if UI:CanAccessValue(exists) and not exists then return end
 
-    local r, g, b = self:GetUnitColor(frame.unit)
-    frame.health:SetStatusBarColor(r, g, b)
+    self:ApplyHealthColor(frame, self:GetUnitColor(frame.unit))
 end
 
 local function GetDruidManaVisibility()
@@ -1327,6 +1370,14 @@ UI:RegisterEvent("UNIT_NAME_UPDATE", DispatchIdentity)
 UI:RegisterEvent("UNIT_PORTRAIT_UPDATE", DispatchIdentity)
 UI:RegisterEvent("UNIT_MODEL_CHANGED", DispatchIdentity)
 UI:RegisterEvent("UNIT_FLAGS", DispatchIdentity)
+-- Death/release/resurrection flags can settle independently of HP.
+UI:RegisterEvent("UNIT_FLAGS", function(_, unit)
+    if unit then
+        UF:ForEachUnitFrame(unit, function(frame)
+            if frame.frameType == "raid" then UF:UpdateHealth(frame) end
+        end)
+    end
+end)
 -- AFK/DND changes (including clearing AFK through movement) are reported
 -- by PLAYER_FLAGS_CHANGED and may not trigger a UNIT_FLAGS refresh.
 UI:RegisterEvent("PLAYER_FLAGS_CHANGED", DispatchIdentity)

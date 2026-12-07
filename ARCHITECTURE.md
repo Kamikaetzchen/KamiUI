@@ -61,6 +61,10 @@ hide realm names and restrict API values.
   formatter without arithmetic or comparison. A restricted zero may
   display as -0. If the formatter rejects the value or the API is absent,
   clear the deficit label, not the native health bar.
+  Hide raid deficit text when dead/released, using the native alpha
+  boolean sink for secret death flags; fail closed if unavailable.
+  Update on HP and unit flags. Empty health backgrounds use readable
+  class/reaction colors independently of secret health values.
   Live raid auras use the shared native CustomAuraContainer path in
   UnitAuras.lua. Use HELPFUL|RAID for castable buffs and HARMFUL|RAID
   for personally dispellable debuffs, not Lua aura enumeration or
