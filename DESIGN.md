@@ -397,12 +397,14 @@ Tooltips now use a separate frame and fill, as described below.
 
 Append the rounded equipped average item level as " (iLvl N)" to
 the existing class-colored player name. Keep the parentheses and iLvl
-label white; interpolate only the displayed number from red at 40
-through yellow at 60 to green at 75, clamped outside that range.
-These are provisional absolute level-60 equipped-average anchors,
-not maximum single-item levels, level-relative gear quality or a
-performance rating. Reuse the tooltip reaction palette. Keep the
-suffix idempotent on asynchronous refresh. Self uses the second return
+label white; interpolate only the displayed number through the
+GearScore-inspired quality-color anchors in Palette.tooltipItemLevel:
+20 gray, 30 white, 40 green, 50 blue, 60 purple, 70 orange, 80 red.
+Clamp outside the range. These are provisional absolute equipped-average
+anchors, not actual item rarity, maximum single-item levels,
+level-relative gear quality or a performance rating. Classic rarity,
+stat budgets and useful itemization need not follow item level.
+Keep the suffix idempotent on asynchronous refresh. Self uses the second return
 of GetAverageItemLevel; other players use C_PaperDollInfo.GetInspectItemLevel
 after a matching inspect response. Reuse the specialization inspect
 queue, throttle, GUID checks and manual-inspect priority; cache iLvl

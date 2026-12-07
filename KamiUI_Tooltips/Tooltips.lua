@@ -1308,31 +1308,28 @@ local function BuildLevelLine(
         .. Colorize(classText, classColor)
 end
 
--- Absolute equipped-average scale for the current level-60 endgame.
+-- Absolute equipped-average scale, inspired by WoW item quality.
 -- These are display anchors, not gear caps or a performance rating.
-local ITEM_LEVEL_LOW = 40
-local ITEM_LEVEL_MID = 60
-local ITEM_LEVEL_HIGH = 75
-
 local function GetItemLevelColor(level)
-    local colors = Palette.tooltipReaction
-    local low, high, startLevel, endLevel
-    if level <= ITEM_LEVEL_MID then
-        low, high = colors.hostile, colors.neutral
-        startLevel, endLevel = ITEM_LEVEL_LOW, ITEM_LEVEL_MID
-    else
-        low, high = colors.neutral, colors.friendly
-        startLevel, endLevel = ITEM_LEVEL_MID, ITEM_LEVEL_HIGH
+    local stops = Palette.tooltipItemLevel
+    if level <= stops[1].level then return stops[1].color end
+
+    for index = 2, #stops do
+        local low, high = stops[index - 1], stops[index]
+        if level <= high.level then
+            local fraction = (level - low.level)
+                / (high.level - low.level)
+            local r1, g1, b1 = GetColorChannels(low.color)
+            local r2, g2, b2 = GetColorChannels(high.color)
+            return {
+                r1 + (r2 - r1) * fraction,
+                g1 + (g2 - g1) * fraction,
+                b1 + (b2 - b1) * fraction,
+            }
+        end
     end
-    local fraction = math.max(0, math.min(1,
-        (level - startLevel) / (endLevel - startLevel)))
-    local r1, g1, b1 = GetColorChannels(low)
-    local r2, g2, b2 = GetColorChannels(high)
-    return {
-        r1 + (r2 - r1) * fraction,
-        g1 + (g2 - g1) * fraction,
-        b1 + (b2 - b1) * fraction,
-    }
+
+    return stops[#stops].color
 end
 
 local function FormatPlayerName(text, itemLevel)

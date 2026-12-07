@@ -34,7 +34,8 @@ A planned test is not a confirmed bug.
 - [ ] Player tooltips: verify equipped iLvl suffix for self, other
   players, delayed inspect results, manual inspect priority, rapid
   mouseover switches and unavailable/restricted values. Verify the
-  white label and interpolated numeric color at 40/60/75, including
+  white label and interpolated numeric color at 20/30/40/50/60/70/80,
+  including
   clamping and repeated refresh without a duplicate suffix. Existing
   specialization, guild and item tooltip behavior should be unchanged.
 

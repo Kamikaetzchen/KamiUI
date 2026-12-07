@@ -45,6 +45,17 @@ Palette.tooltipReaction = {
     hostile = HexColor(0xFF3333),
 }
 
+-- GearScore-inspired display gradient, independent of actual item rarity.
+Palette.tooltipItemLevel = {
+    { level = 20, color = HexColor(0x9D9D9D) },
+    { level = 30, color = HexColor(0xFFFFFF) },
+    { level = 40, color = HexColor(0x1EFF00) },
+    { level = 50, color = HexColor(0x3999FF) },
+    { level = 60, color = HexColor(0xA335EE) },
+    { level = 70, color = HexColor(0xFF8000) },
+    { level = 80, color = HexColor(0xFF3333) },
+}
+
 Palette.infoPanel = {
     background = HexColor(0x010204, 0.80),
     frame = HexColor(0xD4AF61),
