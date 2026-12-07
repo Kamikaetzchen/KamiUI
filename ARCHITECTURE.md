@@ -71,6 +71,13 @@ hide realm names and restrict API values.
   secret source-token inspection. Rebind roster changes through the
   existing combat-aware container refresh. Preview-only fake icons
   remain separate and never query live aura APIs.
+  A separate one-aura native group owns the full-frame dispel tint
+  through AddDispelTypeTexture. Never inspect protected aura buttons,
+  secret dispel types or secret texture colors to choose that tint.
+  UnitInRange can return two secret booleans. Select range and checked
+  validity alpha through native C_CurveUtil and SetAlphaFromBoolean;
+  use full opacity if the check is invalid or the native sinks fail.
+  No extra range polling loop; reuse the existing 200 ms dispatcher.
 - Raid previews use separate nonsecure, noninteractive frames and plain
   fixture data; never register them with the live unit dispatchers,
   register unit watches, or modify actual secure raid visibility.

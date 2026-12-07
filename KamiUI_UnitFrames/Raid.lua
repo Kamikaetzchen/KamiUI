@@ -203,7 +203,8 @@ local PREVIEW_MEMBERS = {
     { name = "Ironwall Stone", class = "WARRIOR", role = "TANK",
         leader = true, master = true, marker = 6, power = 60 },
     { name = "Moonleaf Dawn", class = "DRUID", role = "HEALER",
-        health = 0.62, incoming = 1250, buffs = 2 },
+        health = 0.62, incoming = 1250, buffs = 2,
+        debuffs = 1, dispel = "Disease" },
     { name = "Nightblade Shade", class = "ROGUE", role = "DAMAGER",
         dead = true, health = 0 },
     { name = "Lightbringer Dawn", class = "PALADIN", role = "HEALER",
@@ -211,20 +212,23 @@ local PREVIEW_MEMBERS = {
     { name = "Stormcaller Wind", class = "SHAMAN", role = "DAMAGER",
         offline = true, health = 0.7 },
     { name = "Frostweaver Snow", class = "MAGE", role = "DAMAGER",
-        assistant = true, health = 0.48, absorbs = 900, debuffs = 2 },
+        assistant = true, health = 0.48, absorbs = 900,
+        debuffs = 2, dispel = "Curse" },
     { name = "Wildshot Thorn", class = "HUNTER", role = "DAMAGER",
         summon = "pending", range = false },
     { name = "Soulbinder Ash", class = "WARLOCK", role = "DAMAGER",
         summon = "accepted", buffs = 1 },
     { name = "Dawnpriest Light", class = "PRIEST", role = "HEALER",
-        summon = "declined", health = 0.22, debuffs = 3 },
+        summon = "declined", health = 0.22,
+        debuffs = 3, dispel = "Magic" },
     { name = "Shieldbearer Rock", class = "WARRIOR", role = "TANK",
         ready = "ready", health = 0.82, incoming = 450 },
     { name = "Swiftstep Fox", class = "ROGUE", role = "DAMAGER",
         ready = "notready", marker = 8, buffs = 3 },
     { name = "Starfall Moon", class = "DRUID", role = "DAMAGER",
         ready = "waiting", health = 0.34, incoming = 1800,
-        absorbs = 400, buffs = 3, debuffs = 3, range = false },
+        absorbs = 400, buffs = 3, debuffs = 3, range = false,
+        dispel = "Poison" },
     { name = "Silentwatch Green", class = "HUNTER", role = "DAMAGER",
         health = 1, power = 100 },
 }
@@ -235,10 +239,23 @@ local PREVIEW_BUFFS = {
     "Interface\\Icons\\Spell_Nature_Regenerate",
 }
 local PREVIEW_DEBUFFS = {
-    "Interface\\Icons\\Spell_Shadow_CurseOfTounges",
-    "Interface\\Icons\\Ability_Creature_Poison_02",
-    "Interface\\Icons\\Spell_Shadow_ShadowWordPain",
+    Curse = "Interface\\Icons\\Spell_Shadow_CurseOfTounges",
+    Poison = "Interface\\Icons\\Ability_Creature_Poison_02",
+    Magic = "Interface\\Icons\\Spell_Shadow_ShadowWordPain",
+    Disease = "Interface\\Icons\\Spell_Shadow_PlagueCloud",
 }
+local PREVIEW_DISPEL_TYPES = { "Curse", "Poison", "Magic", "Disease" }
+
+local function GetPreviewDebuffTextures(primary)
+    local textures = {}
+    if primary then textures[1] = PREVIEW_DEBUFFS[primary] end
+    for _, dispelType in ipairs(PREVIEW_DISPEL_TYPES) do
+        if dispelType ~= primary then
+            textures[#textures + 1] = PREVIEW_DEBUFFS[dispelType]
+        end
+    end
+    return textures
+end
 
 local function RenderPreviewAuras(slots, textures, count)
     ClearAuraSlots(slots)
@@ -280,7 +297,9 @@ local function RenderPreviewMember(frame, index)
         and UI.Styles.State.outOfRangeAlpha or 1)
 
     RenderPreviewAuras(frame.raidBuffs, PREVIEW_BUFFS, sample.buffs)
-    RenderPreviewAuras(frame.raidDebuffs, PREVIEW_DEBUFFS, sample.debuffs)
+    RenderPreviewAuras(frame.raidDebuffs,
+        GetPreviewDebuffTextures(sample.dispel), sample.debuffs)
+    UF:RenderRaidPreviewDispel(frame, sample.dispel)
     UF:RenderRaidPreviewIndicators(frame, sample)
 end
 

@@ -13,7 +13,8 @@ local DISPEL_TYPES = {
     "Poison",
 }
 
-local function BuildDispelColorMap(defaultColor)
+local function BuildDispelColorMap(defaultColor, alpha)
+    alpha = alpha or 1
     local source = DebuffTypeColor or {
         Magic = { r = 0.20, g = 0.60, b = 1.00 },
         Disease = { r = 0.60, g = 0.40, b = 0.00 },
@@ -27,16 +28,18 @@ local function BuildDispelColorMap(defaultColor)
         local color = source[dispelType]
 
         if color then
-            map[dispelType] = CreateColor(color.r, color.g, color.b, 1)
+            map[dispelType] = CreateColor(
+                color.r, color.g, color.b, alpha
+            )
         end
     end
 
-    map.Bleed = CreateColor(0.80, 0.20, 0.20, 1)
+    map.Bleed = CreateColor(0.80, 0.20, 0.20, alpha)
     map.None = CreateColor(
         defaultColor[1],
         defaultColor[2],
         defaultColor[3],
-        1
+        alpha
     )
 
     return map
@@ -44,6 +47,10 @@ end
 
 local BUFF_BORDER_COLORS = BuildDispelColorMap({ 0, 0, 0 })
 local DEBUFF_BORDER_COLORS = BuildDispelColorMap({ 0.80, 0.20, 0.20 })
+local RAID_DISPEL_ALPHA = 0.38
+local RAID_DISPEL_COLORS = BuildDispelColorMap(
+    { 0.80, 0.20, 0.20 }, RAID_DISPEL_ALPHA
+)
 
 local function CreateDispelBorder(button, colorMap)
     local edges = Styles:CreateBorder(button, {
@@ -388,6 +395,102 @@ local function CreateRaidAuraContainer(frame, harmful)
     return container
 end
 
+local function PositionRaidDispelOverlay(overlay, frame)
+    local raidLayout = UI.Layout.UnitFrames.Raid
+    local border = Styles.Metrics.borderSize
+    local width = raidLayout.FRAME_WIDTH - 2 * border
+    local height = raidLayout.FRAME_HEIGHT - 2 * border
+
+    overlay:SetSize(width, height)
+    overlay:SetPoint("TOPLEFT", frame.content, "TOPLEFT")
+    overlay:SetFrameLevel(math.max(
+        frame.health:GetFrameLevel(), frame.power:GetFrameLevel()
+    ) + 5)
+    overlay:EnableMouse(false)
+    return width, height
+end
+
+-- A separate one-aura group owns its full-frame texture. Native aura
+-- filtering, selection, color and visibility stay inside the container.
+-- Never read a secret aura ID, color or button visibility from Lua.
+local function CreateRaidDispelContainer(frame)
+    local container = CreateFrame(
+        "AuraContainer",
+        nil,
+        frame.content,
+        "CustomAuraContainerTemplate, DisableUntrustedLayoutScriptsTemplate"
+    )
+    local width, height = PositionRaidDispelOverlay(container, frame)
+    container:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Horizontal)
+    container:SetFlowLayoutAnchorPoint("TOPLEFT")
+    container:SetFlowLayoutGrowthDirection(
+        AnchorUtil.FlowDirection.Right, AnchorUtil.FlowDirection.Down
+    )
+    container:SetFlowLayoutMaximumLineSize(width)
+    container:AddAuraGroup("dispel", "HARMFUL|RAID", {
+        maxFrameCount = 1,
+        sortMethod = AuraContainerSortMethod.Expiration,
+        sortDirection = AuraContainerSortDirection.Normal,
+        initializeFrame = function(button)
+            button:SetSize(width, height)
+            button:EnableMouse(false)
+            button:SetMouseMotionEnabled(false)
+            button:SetHideTooltipInCombat(true)
+
+            local texture = button:CreateTexture(nil, "ARTWORK")
+            texture:SetAllPoints()
+            texture:SetColorTexture(1, 1, 1, 1)
+            button:AddDispelTypeTexture(texture, {
+                style = Enum.CustomAuraButtonDispelTypeTextureStyle
+                    .PreserveAsset,
+                showWhenHelpful = false,
+                showWhenHarmful = true,
+                showWithoutDispelType = false,
+                customDispelColorMap = RAID_DISPEL_COLORS,
+            })
+        end,
+        layout = {
+            elementWidth = width,
+            elementHeight = height,
+            elementSpacing = 0,
+            lineSpacing = 0,
+            groupSpacing = 0,
+            groupLineSpacing = 0,
+            forceNewLine = false,
+            layoutIndex = 1,
+        },
+    })
+    container:SetEnabled(true)
+    container:SetUnit(frame.unit)
+    container:UpdateAllAuras()
+    container.unit = frame.unit
+    container.KamiRaidAura = true
+    containers[#containers + 1] = container
+    return container
+end
+
+-- Isolated preview: use the same tint and layer, but no real aura data.
+function UF:RenderRaidPreviewDispel(frame, dispelType)
+    if not frame.KamiRaidPreview then return end
+    if not frame.previewDispel then
+        local overlay = CreateFrame("Frame", nil, frame.content)
+        PositionRaidDispelOverlay(overlay, frame)
+        local texture = overlay:CreateTexture(nil, "ARTWORK")
+        texture:SetAllPoints()
+        overlay.texture = texture
+        frame.previewDispel = overlay
+    end
+
+    local overlay = frame.previewDispel
+    local color = dispelType and RAID_DISPEL_COLORS[dispelType]
+    if color then
+        overlay.texture:SetColorTexture(color:GetRGBA())
+        overlay:Show()
+    else
+        overlay:Hide()
+    end
+end
+
 local function UpdatePartyDebuffAnchor(index)
     local group = UF.partyFrames and UF.partyFrames[index]
 
@@ -468,6 +571,7 @@ local function AttachAuras()
     for _, frame in ipairs(UF.raidFrames or {}) do
         frame.raidBuffs = CreateRaidAuraContainer(frame, false)
         frame.raidDebuffs = CreateRaidAuraContainer(frame, true)
+        frame.raidDispel = CreateRaidDispelContainer(frame)
     end
 end
 

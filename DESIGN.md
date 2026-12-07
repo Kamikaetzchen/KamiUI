@@ -557,3 +557,19 @@ Native live containers use HELPFUL|RAID and HARMFUL|RAID and reuse
 the shared compact aura button initializer without hover/click
 interception, duration or stack labels. Preview icons are fabricated
 and use the same geometry, not real native aura data.
+For personally removable debuffs, a separate one-aura native group
+with HARMFUL|RAID renders a full-content dispel-color overlay at
+38% opacity, above the bars and below the small aura icons and
+status indicators. Use the existing native dispel palette. The
+first aura in native expiration sort order supplies the color;
+never stack multiple colored overlays. Clear automatically when
+no matching aura remains. Preview all four dispel colors irrespective
+of the logged-in class; actual units use the native personal filter.
+
+Range fading uses 45% alpha for a valid out-of-range check and full
+opacity otherwise. Apply to raid, party, target, focus, pet and
+secondary frames (including party pets/targets). Use native alpha
+selection for secret UnitInRange results, including the validity
+flag; do not treat unsupported/non-group range checks as definite
+out of range. This is the client's general range check, not the
+range of a selected healing or offensive spell.

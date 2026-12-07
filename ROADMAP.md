@@ -52,7 +52,12 @@ They do not require reopening completed design or implementation work.
   Verify native raid aura containers update during combat without Lua
   aura scans, show personally castable buffs and dispellable debuffs,
   rebind roster changes and do not intercept secure clicks. Verify
-  existing party/target aura behavior remains unchanged.
+  full-frame personal dispel tint in preview and actual raids,
+  including multiple types, undispellable debuffs, combat, removal
+  and roster rebinding; ensure labels and HP remain legible.
+  Verify range fade on valid ordinary/secret checks and reset to
+  full opacity on invalid checks, for raid, party and target chains.
+  Existing party/target aura behavior must remain unchanged.
 - [ ] Bags/Bank: check deferred layout after new loot enters visible
   native slots during combat. Verify equipment-set membership changes
   and deduplication. Check explicit profession/utility bonuses versus

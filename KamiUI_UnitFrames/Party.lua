@@ -42,6 +42,7 @@ local function CreatePartyPet(index, ownerFrame)
         healthHeight = Layout.PET_HEALTH_HEIGHT,
         powerHeight = Layout.PET_POWER_HEIGHT,
         nameWidth = Layout.PET_NAME_WIDTH,
+        features = { range = true },
     })
 
     frame:SetPoint("BOTTOMLEFT", ownerFrame, "BOTTOMRIGHT", 2, 0)
@@ -56,6 +57,7 @@ local function CreatePartyTarget(index, petFrame, ownerFrame)
         width = Layout.TARGET_WIDTH,
         height = Layout.TARGET_HEIGHT,
         healthHeight = Layout.TARGET_HEALTH_HEIGHT,
+        features = { range = true },
     })
 
     frame:SetPoint("BOTTOMLEFT", petFrame, "TOPLEFT", 0, 2)

@@ -868,6 +868,49 @@ UI:RegisterEvent("UNIT_ABSORB_AMOUNT_CHANGED", UpdateUnit)
 UI:RegisterEvent("UNIT_POWER_UPDATE", UpdateUnit)
 UI:RegisterEvent("PLAYER_TARGET_CHANGED", UpdateAll)
 
+-- Native alpha selection is permitted for secret range booleans. A
+-- failed or invalid check must not be interpreted as out of range.
+local function UpdateRangeAlpha(frame)
+    if not frame:IsVisible() then return end
+    local exists = UI:SafeCall(UnitExists, frame.unit)
+    if UI:CanAccessValue(exists) and exists ~= true then
+        frame:SetAlpha(1)
+        return
+    end
+
+    local inRange, checked = UI:SafeCall(UnitInRange, frame.unit)
+    local dim = Styles.State.outOfRangeAlpha
+
+    if UI:CanAccessValue(checked) then
+        if checked ~= true then
+            frame:SetAlpha(1)
+        elseif UI:CanAccessValue(inRange) then
+            frame:SetAlpha(inRange == false and dim or 1)
+        elseif frame.SetAlphaFromBoolean and pcall(
+            frame.SetAlphaFromBoolean, frame, inRange, 1, dim
+        ) then
+            return
+        else
+            frame:SetAlpha(1)
+        end
+        return
+    end
+
+    -- Both results may be restricted. Select the range alpha natively,
+    -- then select it only if the range check itself was valid.
+    if frame.SetAlphaFromBoolean and C_CurveUtil
+        and C_CurveUtil.EvaluateColorValueFromBoolean then
+        local ok = pcall(function()
+            local alpha = C_CurveUtil.EvaluateColorValueFromBoolean(
+                inRange, 1, dim
+            )
+            frame:SetAlphaFromBoolean(checked, alpha, 1)
+        end)
+        if ok then return end
+    end
+    frame:SetAlpha(1)
+end
+
 local rangeElapsed = 0
 local rangeUpdater = CreateFrame("Frame")
 
@@ -879,19 +922,5 @@ rangeUpdater:SetScript("OnUpdate", function(_, elapsed)
 
     rangeElapsed = 0
 
-    UF:ForEachFrame(function(frame)
-        if not UnitExists(frame.unit) then
-            return
-        end
-
-        local inRange, checkedRange = UnitInRange(frame.unit)
-
-        if UI:CanAccessValue(checkedRange) and checkedRange
-            and UI:CanAccessValue(inRange)
-        then
-            frame:SetAlpha(inRange and 1 or Styles.State.outOfRangeAlpha)
-        else
-            frame:SetAlpha(1)
-        end
-    end, "range")
+    UF:ForEachFrame(UpdateRangeAlpha, "range")
 end)
