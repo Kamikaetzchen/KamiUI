@@ -560,8 +560,13 @@ and use the same geometry, not real native aura data.
 For personally removable debuffs, a separate one-aura native group
 with HARMFUL|RAID renders a full-content dispel-color overlay at
 38% opacity, above the bars and below the small aura icons and
-status indicators. Use the existing native dispel palette. The
-first aura in native expiration sort order supplies the color;
+status indicators. Use the existing opaque native dispel palette;
+apply 38% alpha to an ordinary parent frame, also in the preview.
+The owner observed a fully opaque green live target overlay when
+alpha was supplied through the native color map. Keep opacity
+independent of native coloring, and retain readable bars, names,
+portrait and values. The first aura in native expiration sort
+order supplies the color;
 never stack multiple colored overlays. Clear automatically when
 no matching aura remains. Preview all four dispel colors irrespective
 of the logged-in class; actual units use the native personal filter.

@@ -13,8 +13,7 @@ local DISPEL_TYPES = {
     "Poison",
 }
 
-local function BuildDispelColorMap(defaultColor, alpha)
-    alpha = alpha or 1
+local function BuildDispelColorMap(defaultColor)
     local source = DebuffTypeColor or {
         Magic = { r = 0.20, g = 0.60, b = 1.00 },
         Disease = { r = 0.60, g = 0.40, b = 0.00 },
@@ -29,17 +28,17 @@ local function BuildDispelColorMap(defaultColor, alpha)
 
         if color then
             map[dispelType] = CreateColor(
-                color.r, color.g, color.b, alpha
+                color.r, color.g, color.b, 1
             )
         end
     end
 
-    map.Bleed = CreateColor(0.80, 0.20, 0.20, alpha)
+    map.Bleed = CreateColor(0.80, 0.20, 0.20, 1)
     map.None = CreateColor(
         defaultColor[1],
         defaultColor[2],
         defaultColor[3],
-        alpha
+        1
     )
 
     return map
@@ -47,10 +46,9 @@ end
 
 local BUFF_BORDER_COLORS = BuildDispelColorMap({ 0, 0, 0 })
 local DEBUFF_BORDER_COLORS = BuildDispelColorMap({ 0.80, 0.20, 0.20 })
+-- Native dispel coloring can replace the texture alpha. Keep the
+-- palette opaque and apply the tint opacity to an ordinary parent.
 local DISPEL_ALPHA = 0.38
-local DISPEL_COLORS = BuildDispelColorMap(
-    { 0.80, 0.20, 0.20 }, DISPEL_ALPHA
-)
 
 local function CreateDispelBorder(button, colorMap)
     local edges = Styles:CreateBorder(button, {
@@ -417,17 +415,18 @@ local function PositionDispelOverlay(overlay, frame)
     return width, height
 end
 
--- Keep friendliness separate from native aura filtering. Secret reaction
--- booleans go straight to an alpha sink; unknown states stay untinted.
+-- Gate the wrapper's opacity, never the native aura button or texture.
+-- Secret reaction booleans go straight to an alpha sink; unknown states
+-- stay untinted.
 function UF:UpdateDispelFriendliness(frame)
     local overlay = frame.dispelFriendliness
     if not overlay then return end
 
     local assist = UI:SafeCall(UnitCanAssist, "player", frame.unit)
     if UI:CanAccessValue(assist) then
-        overlay:SetAlpha(assist == true and 1 or 0)
+        overlay:SetAlpha(assist == true and DISPEL_ALPHA or 0)
     elseif overlay.SetAlphaFromBoolean and pcall(
-        overlay.SetAlphaFromBoolean, overlay, assist, 1, 0
+        overlay.SetAlphaFromBoolean, overlay, assist, DISPEL_ALPHA, 0
     ) then
         return
     else
@@ -439,32 +438,30 @@ end
 -- filtering, selection, color and visibility stay inside the container.
 -- Never read a secret aura ID, color or button visibility from Lua.
 local function CreateDispelContainer(frame, checkFriendly)
-    local parent = frame.content or frame
-    local containerParent = parent
+    -- All live units inherit the same opacity from a non-aura frame.
+    -- The native color/visibility update cannot overwrite this alpha.
+    local overlay = CreateFrame("Frame", nil, frame.content or frame)
+    local width, height = PositionDispelOverlay(overlay, frame)
+    overlay:SetAlpha(DISPEL_ALPHA)
+
     if checkFriendly then
-        -- The wrapper gates alpha independently of native aura visibility.
-        local overlay = CreateFrame("Frame", nil, parent)
-        PositionDispelOverlay(overlay, frame)
         overlay:SetAlpha(0)
         frame.dispelFriendliness = overlay
         UF:UpdateDispelFriendliness(frame)
-        containerParent = overlay
     end
 
     local container = CreateFrame(
         "AuraContainer",
         nil,
-        containerParent,
+        overlay,
         "CustomAuraContainerTemplate, DisableUntrustedLayoutScriptsTemplate"
     )
-    local width, height
-    if checkFriendly then
-        width, height = containerParent:GetSize()
-        container:SetSize(width, height)
-        container:SetPoint("TOPLEFT", containerParent, "TOPLEFT")
-        container:EnableMouse(false)
-    else
-        width, height = PositionDispelOverlay(container, frame)
+    container:SetSize(width, height)
+    container:SetPoint("TOPLEFT", overlay, "TOPLEFT")
+    container:EnableMouse(false)
+    container:SetFrameLevel(overlay:GetFrameLevel() + 1)
+    if container.SetIgnoreParentAlpha then
+        container:SetIgnoreParentAlpha(false)
     end
     container:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Horizontal)
     container:SetFlowLayoutAnchorPoint("TOPLEFT")
@@ -481,17 +478,23 @@ local function CreateDispelContainer(frame, checkFriendly)
             button:EnableMouse(false)
             button:SetMouseMotionEnabled(false)
             button:SetHideTooltipInCombat(true)
+            if button.SetIgnoreParentAlpha then
+                button:SetIgnoreParentAlpha(false)
+            end
 
             local texture = button:CreateTexture(nil, "ARTWORK")
             texture:SetAllPoints()
             texture:SetColorTexture(1, 1, 1, 1)
+            if texture.SetIgnoreParentAlpha then
+                texture:SetIgnoreParentAlpha(false)
+            end
             button:AddDispelTypeTexture(texture, {
                 style = Enum.CustomAuraButtonDispelTypeTextureStyle
                     .PreserveAsset,
                 showWhenHelpful = false,
                 showWhenHarmful = true,
                 showWithoutDispelType = false,
-                customDispelColorMap = DISPEL_COLORS,
+                customDispelColorMap = DEBUFF_BORDER_COLORS,
             })
         end,
         layout = {
@@ -521,6 +524,7 @@ function UF:RenderRaidPreviewDispel(frame, dispelType)
     if not frame.previewDispel then
         local overlay = CreateFrame("Frame", nil, frame.content)
         PositionDispelOverlay(overlay, frame)
+        overlay:SetAlpha(DISPEL_ALPHA)
         local texture = overlay:CreateTexture(nil, "ARTWORK")
         texture:SetAllPoints()
         overlay.texture = texture
@@ -528,7 +532,7 @@ function UF:RenderRaidPreviewDispel(frame, dispelType)
     end
 
     local overlay = frame.previewDispel
-    local color = dispelType and DISPEL_COLORS[dispelType]
+    local color = dispelType and DEBUFF_BORDER_COLORS[dispelType]
     if color then
         overlay.texture:SetColorTexture(color:GetRGBA())
         overlay:Show()

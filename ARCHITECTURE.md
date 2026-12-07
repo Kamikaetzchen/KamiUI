@@ -74,9 +74,12 @@ hide realm names and restrict API values.
   A shared one-aura native group owns the full-frame dispel tint
   through AddDispelTypeTexture and HARMFUL|RAID. Use it for raid,
   player, party members and friendly target/focus chains (including
-  party targets and pet target). Dynamic units use a separate wrapper
-  with native alpha selection for UnitCanAssist; unknown states hide
-  the tint. Refresh on existing unit changes and the 200 ms range
+  party targets and pet target). Apply 38% opacity to a separate
+  ordinary parent frame on all units, not the native dispel color map:
+  live native coloring produced an opaque overlay on the target.
+  Dynamic units use native alpha selection on the same wrapper for
+  UnitCanAssist (0.38 or 0); unknown states hide the tint.
+  Refresh on existing unit changes and the 200 ms range
   dispatcher. Never inspect protected aura buttons, secret dispel
   types or secret texture colors to choose that tint.
   UnitInRange can return two secret booleans. Select range and checked
