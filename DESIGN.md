@@ -128,8 +128,8 @@ Quest Items, Consumables, Recipes, Cooking Ingredients and Junk. Remaining equip
 use Gear, below existing classification priorities. Display Consumables
 first, then ordinary slots, remaining reagent bag slots and occupied
 keyring slots, each grid beginning on a new row. Next display Gear,
-Equipment Sets, then compact Quest Items, Cooking, Utility, Recipes
-and Junk. Gear and Equipment Sets are always expanded and full width,
+Equipment Sets, then compact Quest Items, Cooking, Utility, Tools,
+Recipes and Junk. Gear and Equipment Sets are always expanded and full width,
 without a collapse control, so native buttons are available for manual
 combat swaps when permitted by the client. The owner confirmed manual
 idol and weapon swaps, inventory opening and dragging during combat,
@@ -174,12 +174,21 @@ GetItemInfo; retry unavailable names rather than caching a guess.
 The English client is the supported target. The owner confirmed
 Waylaid and Sealed Crate exclusions, undeciphered Mage scrolls,
 ordinary buff scrolls and quest glow/start markers in game.
+Tools uses an explicit item-ID allowlist of reusable profession tools:
+Mining Pick, Blacksmith Hammer, Skinning Knife, Arclight Spanner,
+Gyromatic Micro-Adjustor, all five Classic runed enchanting rods and
+Forever's Jewelcrafting Chisel. Utility and exact Equipment Sets
+membership retain precedence, so equipped-use utility gear and
+manual combat swaps remain available. No generic weapon subclass,
+profession requirements, ordinary reagents, unruned rods or recipe
+items qualify. Fishing poles remain Utility. Tools starts collapsed
+and uses the shared measured compact width (minimum two slots).
 Recipes use native
 item class 9 across all subclasses; Cooking Ingredients use Trade
 Goods class 7/subclass 8 (Cooking/Meat), not every crafting reagent.
 Junk uses poor quality (0). Categories are mutually exclusive, hide when
-empty; collapsible sections save expansion account-wide. Recipes and
-Junk start collapsed; Quest Items, Consumables and Cooking Ingredients
+empty; collapsible sections save expansion account-wide. Tools, Recipes
+and Junk start collapsed; Quest Items, Consumables and Cooking Ingredients
 start expanded. Cached alt inventory uses all categories except
 Equipment Sets until exact set membership can be captured without
 ambiguous item-ID matching. Bank keeps its existing grid; only its

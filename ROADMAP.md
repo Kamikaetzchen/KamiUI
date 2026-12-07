@@ -40,15 +40,17 @@ They do not require reopening completed design or implementation work.
   mere requirements. Active item cooldowns are confirmed in Bags;
   Bank cooldown display has not been tested separately.
   Check delayed item data and category precedence for Recipes, Cooking,
-  Junk and Gear. Native bank purchases and popup styling remain
+  Junk and Gear. Verify Tools classification, compact collapsed width
+  and persistence in live/cached Bags; raw rods and reagents must stay
+  outside Tools. Bank is unchanged. Native bank purchases and popup styling remain
   separate work. Seal tooltip mismatch occurs with KamiUI disabled;
   no addon workaround is planned.
 - [ ] Account: verify Bags/Bank shortcuts for current and cached
   characters, already-open windows, live bank access, missing cached
   inventory, recycled rows, deferred combat switching and 19-column
-  Items layout. Retest the corrected Bank icon (INV_Box_01) and
-  same-target click-to-close behavior for Bags, Bank and professions;
-  different targets must still switch directly.
+  Items layout. The owner confirmed the corrected Bank icon
+  and shortcut toggle behavior; different targets must still switch
+  directly.
 - [ ] Account: verify account-wide AH valuation and tooltip binding counts
   after refreshing each character's equipment, bags and bank. Owner
   confirmed a plausible AH total with one bank still unrefreshed. Test

@@ -293,6 +293,7 @@ end)
 local BAG_DATABASE_DEFAULTS = {
     bagBarExpanded = false,
     ridingGearExpanded = true, -- Legacy key: now Utility Gear.
+    toolsExpanded = false,
     questItemsExpanded = true,
     consumablesExpanded = true,
     recipesExpanded = false,
@@ -418,6 +419,34 @@ local function GetInventoryBags()
     end
 
     return bags
+end
+
+-- Reusable profession tools span weapon and trade-good classes.
+-- Match the finished tools only, never raw rods or crafting materials.
+local PROFESSION_TOOLS = {
+    [2901] = true, -- Mining Pick
+    [5956] = true, -- Blacksmith Hammer
+    [7005] = true, -- Skinning Knife
+    [6219] = true, -- Arclight Spanner
+    [10498] = true, -- Gyromatic Micro-Adjustor
+    [6218] = true, -- Runed Copper Rod
+    [6339] = true, -- Runed Silver Rod
+    [11130] = true, -- Runed Golden Rod
+    [11145] = true, -- Runed Truesilver Rod
+    [16207] = true, -- Runed Arcanite Rod
+    [271965] = true, -- Jewelcrafting Chisel (Forever)
+}
+
+local function IsProfessionTool(button)
+    local id = button.KamiBagItemID
+    if not UI:CanAccessValue(id) or type(id) ~= "number" then
+        local link = button.itemLink
+        if not UI:CanAccessValue(link) or type(link) ~= "string" then
+            return false
+        end
+        id = tonumber(link:match("item:(%d+)"))
+    end
+    return PROFESSION_TOOLS[id] == true
 end
 
 -- Explicit IDs cover the AutoEquipment items and known permanent
@@ -578,6 +607,8 @@ local INVENTORY_SECTIONS = {
         setting = "cookingIngredientsExpanded", compact = true },
     { key = "utility", title = "Utility", setting = "ridingGearExpanded",
         compact = true },
+    { key = "tools", title = "Tools", setting = "toolsExpanded",
+        compact = true },
     { key = "recipes", title = "Recipes", setting = "recipesExpanded",
         compact = true },
     { key = "junk", title = "Junk", setting = "junkExpanded",
@@ -643,6 +674,7 @@ end
 local function GetItemCategory(button)
     local link = button.itemLink
     if IsUtilityGear(link) then return "utility" end
+    if IsProfessionTool(button) then return "tools" end
     if button.KamiQuestItem then return "quest" end
     local category = GetClassCategory(link or button.KamiBagItemID)
     if category and category ~= "gear" then return category end
