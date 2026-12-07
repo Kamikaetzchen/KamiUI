@@ -1,7 +1,7 @@
 # KamiUI - Item Rating
 
 WoW Forever equipment comparisons with fixed, editable stat weights.
-Supports Druid (4 profiles), Shaman (4 profiles), Warrior (7 profiles)
+Supports Druid (5 profiles), Shaman (4 profiles), Warrior (7 profiles)
 and Hunter (4 profiles).
 See the TOC for the current version. The shared tooltip visibility and
 editor behavior apply to all supported classes, including future profiles.
@@ -12,10 +12,11 @@ Druid profiles:
 2. **Bear Threat** — SixtySim TPS reference (one boss, one minute).
 3. **Bear Survival** — Pawn Forever endgame Bear scale, mixing defense
    with some threat; NOT a dedicated mitigation simulation.
-4. **Restoration (3 min)** — DoubleZug's Mobalytics three-minute
+4. **Bear Balanced** — local Stamina-normalized hybrid tank scale.
+5. **Restoration (3 min)** — DoubleZug's Mobalytics three-minute
    fully raid-buffed healing simulation.
 
-On a Druid, an equipment tooltip shows all four Item Rating lines
+On a Druid, an equipment tooltip shows all five Item Rating lines
 by default, in that order. Individual lines can be hidden without
 changing the selected editor profile.
 Each line shows its own score and the difference from the equipped slot;
@@ -102,6 +103,29 @@ Pawn's percentages were converted to raw Forever ratings
 (Dodge /12, Expertise /10, Hit /10, Crit /14, Haste /10).
 Flat Weapon Damage defaults to a provisional 4.90, but is not
 an explicit Pawn source column value.
+
+### Bear Balanced
+
+Owner-approved local heuristic (Dec 7, 2026), **1 Stamina = 1 point**.
+Designed for dungeon and pre-raid tank gearing, assuming uncapped
+offensive ratings. Fixed editable weights per raw point:
+
+Stamina 1.00, Agility 0.65, Strength 0.50, Armor 0.18,
+Defense Skill 0.90, Dodge Rating 0.50, Hit 0.85, Expertise 1.80,
+Crit 0.40, Haste 0.30, AP/Feral AP 0.25, Armor Pen 0.10,
+Weapon DPS 5.00 and flat Weapon Damage 5.00 (local approximation).
+Unlisted stats default to zero.
+
+This is not a normalized blend of the two source profiles or a measured
+TPS/mitigation model. No dynamic caps or armor multipliers. There is no
+external reference column for this custom scale; Reset Defaults restores
+the agreed weights. Bear Threat and Bear Survival retain their own
+source columns, weights, IDs and saved visibility.
+
+Armor uses the existing native RESISTANCE0_NAME field, with no separate
+Bonus Armor field. Bonus armor is included only to the extent the API
+reports it there; confirm using actual Forever items before adding any
+separate stat or fallback to avoid double counting.
 
 ### Restoration (3 min)
 

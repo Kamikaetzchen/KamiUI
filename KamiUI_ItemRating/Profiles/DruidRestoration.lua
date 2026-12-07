@@ -19,7 +19,7 @@ local RESTO = {
 Module:RegisterProfile("DRUID", "resto3m", {
     label = "Restoration (3 min)",
     shortLabel = "Resto 3m",
-    order = 4,
+    order = 5,
     assumptions = "Level 60 / raid buffs / 3-minute healing",
     weights = Module:NewWeightTable(RESTO),
     -- If both API keys represent the same healing bonus on an item,

@@ -92,6 +92,9 @@ They do not require reopening completed design or implementation work.
   Confirm the temporary gear returns to bags and no unrelated item moves.
 - [ ] Item Rating: verify native stat/tooltip fallbacks, especially
   Warrior weapon and defensive stats; Hunter profiles are implemented.
+  Verify Bear Balanced's editable defaults, tooltip visibility and
+  gear comparisons in game, including native Armor coverage on leather
+  and items with bonus armor. No separate Bonus Armor key is assumed.
 - [ ] Professions: check live ability use/drag, recipe selection, crafting
   quantities, input focus, X/Escape during combat, reopening before
   combat ends and missing schematic fallback (only when encountered).
