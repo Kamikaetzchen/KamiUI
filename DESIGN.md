@@ -536,8 +536,10 @@ markers, ready checks, death, resurrection, offline, summon states,
 range, buffs/debuffs and incoming heals/absorbs. The owner confirmed
 the 40-member preview and approved the role/leadership placement.
 
-Use the same 75 by 25 frame geometry in live and preview: 18-unit
-health and 4-unit resource bars, name font 7 and deficit font 6.
+Use the same 75 by 25 frame geometry in live and preview: 14-unit
+health and 8-unit resource bars, name font 7 and deficit font 6.
+Use 8-unit square group and center status indicators on raid frames;
+the bottom-corner icons fit entirely inside the resource bar.
 Use the full health-bar width minus two units for the full display
 name; truncate readable names on UTF-8 boundaries without ellipses.
 Retain the deficit label over the resource bar and no cast bar.

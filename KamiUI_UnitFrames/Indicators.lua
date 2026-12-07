@@ -95,6 +95,9 @@ local function CreateCenterIndicators(frame)
 
     local indicatorSize = math.floor(frame:GetHeight() * 0.75 + 0.5)
     indicatorSize = math.max(12, math.min(30, indicatorSize))
+    if frame.frameType == "raid" then
+        indicatorSize = UI.Layout.UnitFrames.Raid.INDICATOR_SIZE
+    end
 
     for _, icon in pairs(row.icons) do
         icon:SetSize(indicatorSize, indicatorSize)
@@ -356,7 +359,8 @@ local function CreatePortraitIndicators(frame)
     local leader = overlay:CreateTexture(nil, "OVERLAY")
     leader:SetSize(10, 10)
     if frame.frameType == "raid" then
-        leader:SetSize(8, 8)
+        local size = UI.Layout.UnitFrames.Raid.INDICATOR_SIZE
+        leader:SetSize(size, size)
         leader:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", -1, 0)
     else
         leader:SetPoint("CENTER", target, "TOPLEFT", 5, 0)
@@ -366,7 +370,8 @@ local function CreatePortraitIndicators(frame)
     local role = overlay:CreateTexture(nil, "OVERLAY")
     role:SetSize(10, 10)
     if frame.frameType == "raid" then
-        role:SetSize(9, 9)
+        local size = UI.Layout.UnitFrames.Raid.INDICATOR_SIZE
+        role:SetSize(size, size)
         role:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT", 1, 0)
     else
         role:SetPoint("CENTER", target, "TOPRIGHT", -5, 0)
@@ -376,7 +381,8 @@ local function CreatePortraitIndicators(frame)
     local loot = overlay:CreateTexture(nil, "OVERLAY")
     loot:SetSize(10, 10)
     if frame.frameType == "raid" then
-        loot:SetSize(8, 8)
+        local size = UI.Layout.UnitFrames.Raid.INDICATOR_SIZE
+        loot:SetSize(size, size)
         loot:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", -10, 0)
     else
         loot:SetPoint("CENTER", target, "TOP", 0, 0)

@@ -34,9 +34,10 @@ A planned test is not a confirmed bug.
 These checks remain open where specific results have not been recorded.
 They do not require reopening completed design or implementation work.
 
-- [ ] RaidFrames: owner confirmed the 40-member preview. Retest
-  revised bar heights, full-name truncation, bottom-corner indicators
-  and aura alignment, other sizes/toggles and automatic close on raid
+- [ ] RaidFrames: owner confirmed the 40-member preview and improved
+  name readability. Retest the revised 14/8 bar split and 8-unit
+  status/group indicators, full-name truncation, aura alignment,
+  other sizes/toggles and automatic close on raid
   join. Role/leader/loot icons now also use live unit state. Owner
   observed original Blizzard raid frames reappearing; investigate
   persistent suppression without taint.
