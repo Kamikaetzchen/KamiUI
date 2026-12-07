@@ -872,6 +872,7 @@ UI:RegisterEvent("PLAYER_TARGET_CHANGED", UpdateAll)
 -- failed or invalid check must not be interpreted as out of range.
 local function UpdateRangeAlpha(frame)
     if not frame:IsVisible() then return end
+    UF:UpdateDispelFriendliness(frame)
     local exists = UI:SafeCall(UnitExists, frame.unit)
     if UI:CanAccessValue(exists) and exists ~= true then
         frame:SetAlpha(1)

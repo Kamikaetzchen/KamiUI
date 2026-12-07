@@ -26,10 +26,13 @@ if partyAnchor then
         partyAnchor,
         "TOPLEFT",
         Layout.LEFT_OFFSET,
-        Layout.PARTY_GAP
+        Layout.PARTY_GAP + Layout.VERTICAL_OFFSET
     )
 else
-    anchor:SetPoint("BOTTOMLEFT", UIParent, "LEFT", Layout.LEFT_OFFSET, 190)
+    anchor:SetPoint(
+        "BOTTOMLEFT", UIParent, "LEFT",
+        Layout.LEFT_OFFSET, 190 + Layout.VERTICAL_OFFSET
+    )
 end
 
 -- Only the isolated preview uses fabricated aura textures.

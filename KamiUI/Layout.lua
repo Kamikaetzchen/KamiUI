@@ -301,6 +301,7 @@ UI.Layout = {
             GROUP_SPACING = 2,
             MEMBER_SPACING = 1,
             PARTY_GAP = 2,
+            VERTICAL_OFFSET = 50,
             LEFT_OFFSET = 100,
             AURA_SIZE = 6,
             MAX_BUFFS = 3,

@@ -71,9 +71,14 @@ hide realm names and restrict API values.
   secret source-token inspection. Rebind roster changes through the
   existing combat-aware container refresh. Preview-only fake icons
   remain separate and never query live aura APIs.
-  A separate one-aura native group owns the full-frame dispel tint
-  through AddDispelTypeTexture. Never inspect protected aura buttons,
-  secret dispel types or secret texture colors to choose that tint.
+  A shared one-aura native group owns the full-frame dispel tint
+  through AddDispelTypeTexture and HARMFUL|RAID. Use it for raid,
+  player, party members and friendly target/focus chains (including
+  party targets and pet target). Dynamic units use a separate wrapper
+  with native alpha selection for UnitCanAssist; unknown states hide
+  the tint. Refresh on existing unit changes and the 200 ms range
+  dispatcher. Never inspect protected aura buttons, secret dispel
+  types or secret texture colors to choose that tint.
   UnitInRange can return two secret booleans. Select range and checked
   validity alpha through native C_CurveUtil and SetAlphaFromBoolean;
   use full opacity if the check is invalid or the native sinks fail.

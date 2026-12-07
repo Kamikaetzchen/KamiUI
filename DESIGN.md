@@ -565,6 +565,13 @@ first aura in native expiration sort order supplies the color;
 never stack multiple colored overlays. Clear automatically when
 no matching aura remains. Preview all four dispel colors irrespective
 of the logged-in class; actual units use the native personal filter.
+The owner approved the preview tint and range fade. Reuse the same
+38% full-content overlay on player, party members and friendly target
+and focus chains (including party targets and pet target). Hostile or
+unknown reaction never tints; retain ordinary aura icons and secure
+clicks. Pet frames themselves retain their previous appearance.
+Move the common raid and preview anchor 50 UI units upward without
+changing the individual frame geometry or horizontal position.
 
 Range fading uses 45% alpha for a valid out-of-range check and full
 opacity otherwise. Apply to raid, party, target, focus, pet and

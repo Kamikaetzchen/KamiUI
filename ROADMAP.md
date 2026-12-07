@@ -57,7 +57,11 @@ They do not require reopening completed design or implementation work.
   and roster rebinding; ensure labels and HP remain legible.
   Verify range fade on valid ordinary/secret checks and reset to
   full opacity on invalid checks, for raid, party and target chains.
-  Existing party/target aura behavior must remain unchanged.
+  Owner approved preview dispel colors and range fade. Verify the
+  additional full-content tint on player, party and friendly target
+  chains, including switches to hostile units, removal and combat.
+  Verify the 50-unit upward anchor shift. Existing party/target
+  aura icon behavior must remain unchanged.
 - [ ] Bags/Bank: check deferred layout after new loot enters visible
   native slots during combat. Verify equipment-set membership changes
   and deduplication. Check explicit profession/utility bonuses versus

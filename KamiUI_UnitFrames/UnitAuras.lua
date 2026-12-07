@@ -47,9 +47,9 @@ end
 
 local BUFF_BORDER_COLORS = BuildDispelColorMap({ 0, 0, 0 })
 local DEBUFF_BORDER_COLORS = BuildDispelColorMap({ 0.80, 0.20, 0.20 })
-local RAID_DISPEL_ALPHA = 0.38
-local RAID_DISPEL_COLORS = BuildDispelColorMap(
-    { 0.80, 0.20, 0.20 }, RAID_DISPEL_ALPHA
+local DISPEL_ALPHA = 0.38
+local DISPEL_COLORS = BuildDispelColorMap(
+    { 0.80, 0.20, 0.20 }, DISPEL_ALPHA
 )
 
 local function CreateDispelBorder(button, colorMap)
@@ -246,6 +246,9 @@ local function RebindContainer(container)
 end
 
 local function BounceContainer(container)
+    if container.KamiDispelFrame then
+        UF:UpdateDispelFriendliness(container.KamiDispelFrame)
+    end
     if InCombatLockdown and InCombatLockdown() then
         pendingBounce[container] = true
         container:UpdateAllAuras()
@@ -395,32 +398,74 @@ local function CreateRaidAuraContainer(frame, harmful)
     return container
 end
 
-local function PositionRaidDispelOverlay(overlay, frame)
-    local raidLayout = UI.Layout.UnitFrames.Raid
+local function PositionDispelOverlay(overlay, frame)
     local border = Styles.Metrics.borderSize
-    local width = raidLayout.FRAME_WIDTH - 2 * border
-    local height = raidLayout.FRAME_HEIGHT - 2 * border
+    local width = frame:GetWidth() - 2 * border
+    local height = frame:GetHeight() - 2 * border
+    local level = frame.health:GetFrameLevel()
 
+    -- Health-only secondary frames do not have a content wrapper.
     overlay:SetSize(width, height)
-    overlay:SetPoint("TOPLEFT", frame.content, "TOPLEFT")
-    overlay:SetFrameLevel(math.max(
-        frame.health:GetFrameLevel(), frame.power:GetFrameLevel()
-    ) + 5)
+    overlay:SetPoint("TOPLEFT", frame.content or frame.health, "TOPLEFT")
+    for _, key in ipairs({ "power", "portrait", "cast", "druidMana" }) do
+        if frame[key] then
+            level = math.max(level, frame[key]:GetFrameLevel())
+        end
+    end
+    overlay:SetFrameLevel(level + 5)
     overlay:EnableMouse(false)
     return width, height
+end
+
+-- Keep friendliness separate from native aura filtering. Secret reaction
+-- booleans go straight to an alpha sink; unknown states stay untinted.
+function UF:UpdateDispelFriendliness(frame)
+    local overlay = frame.dispelFriendliness
+    if not overlay then return end
+
+    local assist = UI:SafeCall(UnitCanAssist, "player", frame.unit)
+    if UI:CanAccessValue(assist) then
+        overlay:SetAlpha(assist == true and 1 or 0)
+    elseif overlay.SetAlphaFromBoolean and pcall(
+        overlay.SetAlphaFromBoolean, overlay, assist, 1, 0
+    ) then
+        return
+    else
+        overlay:SetAlpha(0)
+    end
 end
 
 -- A separate one-aura group owns its full-frame texture. Native aura
 -- filtering, selection, color and visibility stay inside the container.
 -- Never read a secret aura ID, color or button visibility from Lua.
-local function CreateRaidDispelContainer(frame)
+local function CreateDispelContainer(frame, checkFriendly)
+    local parent = frame.content or frame
+    local containerParent = parent
+    if checkFriendly then
+        -- The wrapper gates alpha independently of native aura visibility.
+        local overlay = CreateFrame("Frame", nil, parent)
+        PositionDispelOverlay(overlay, frame)
+        overlay:SetAlpha(0)
+        frame.dispelFriendliness = overlay
+        UF:UpdateDispelFriendliness(frame)
+        containerParent = overlay
+    end
+
     local container = CreateFrame(
         "AuraContainer",
         nil,
-        frame.content,
+        containerParent,
         "CustomAuraContainerTemplate, DisableUntrustedLayoutScriptsTemplate"
     )
-    local width, height = PositionRaidDispelOverlay(container, frame)
+    local width, height
+    if checkFriendly then
+        width, height = containerParent:GetSize()
+        container:SetSize(width, height)
+        container:SetPoint("TOPLEFT", containerParent, "TOPLEFT")
+        container:EnableMouse(false)
+    else
+        width, height = PositionDispelOverlay(container, frame)
+    end
     container:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Horizontal)
     container:SetFlowLayoutAnchorPoint("TOPLEFT")
     container:SetFlowLayoutGrowthDirection(
@@ -446,7 +491,7 @@ local function CreateRaidDispelContainer(frame)
                 showWhenHelpful = false,
                 showWhenHarmful = true,
                 showWithoutDispelType = false,
-                customDispelColorMap = RAID_DISPEL_COLORS,
+                customDispelColorMap = DISPEL_COLORS,
             })
         end,
         layout = {
@@ -464,7 +509,8 @@ local function CreateRaidDispelContainer(frame)
     container:SetUnit(frame.unit)
     container:UpdateAllAuras()
     container.unit = frame.unit
-    container.KamiRaidAura = true
+    container.KamiRaidAura = frame.frameType == "raid"
+    container.KamiDispelFrame = checkFriendly and frame or nil
     containers[#containers + 1] = container
     return container
 end
@@ -474,7 +520,7 @@ function UF:RenderRaidPreviewDispel(frame, dispelType)
     if not frame.KamiRaidPreview then return end
     if not frame.previewDispel then
         local overlay = CreateFrame("Frame", nil, frame.content)
-        PositionRaidDispelOverlay(overlay, frame)
+        PositionDispelOverlay(overlay, frame)
         local texture = overlay:CreateTexture(nil, "ARTWORK")
         texture:SetAllPoints()
         overlay.texture = texture
@@ -482,7 +528,7 @@ function UF:RenderRaidPreviewDispel(frame, dispelType)
     end
 
     local overlay = frame.previewDispel
-    local color = dispelType and RAID_DISPEL_COLORS[dispelType]
+    local color = dispelType and DISPEL_COLORS[dispelType]
     if color then
         overlay.texture:SetColorTexture(color:GetRGBA())
         overlay:Show()
@@ -517,7 +563,11 @@ local function UpdatePartyDebuffAnchor(index)
 end
 
 local function AttachAuras()
+    if UF.playerFrame then
+        UF.playerFrame.dispel = CreateDispelContainer(UF.playerFrame)
+    end
     if UF.targetFrame then
+        UF.targetFrame.dispel = CreateDispelContainer(UF.targetFrame, true)
         UF.targetFrame.auras = CreateAuraContainer(
             UF.targetFrame,
             "target",
@@ -553,8 +603,18 @@ local function AttachAuras()
         end
     end
 
+    -- Secondary targets may be friendly or hostile, just like target.
+    for _, frame in ipairs({
+        UF.targetTargetFrame, UF.targetTargetTargetFrame,
+        UF.focusFrame, UF.focusTargetFrame, UF.petTargetFrame,
+    }) do
+        frame.dispel = CreateDispelContainer(frame, true)
+    end
+
     for index, group in ipairs(UF.partyFrames or {}) do
         local unit = "party" .. index
+        group.main.dispel = CreateDispelContainer(group.main)
+        group.target.dispel = CreateDispelContainer(group.target, true)
 
         group.main.buffs = CreatePartyBuffContainer(
             group.main,
@@ -571,7 +631,7 @@ local function AttachAuras()
     for _, frame in ipairs(UF.raidFrames or {}) do
         frame.raidBuffs = CreateRaidAuraContainer(frame, false)
         frame.raidDebuffs = CreateRaidAuraContainer(frame, true)
-        frame.raidDispel = CreateRaidDispelContainer(frame)
+        frame.raidDispel = CreateDispelContainer(frame)
     end
 end
 
@@ -609,6 +669,7 @@ end)
 
 UI:RegisterEvent("PLAYER_FOCUS_CHANGED", function()
     RefreshAuras("focus")
+    RefreshAuras("focustarget")
 end)
 
 UI:RegisterEvent("UNIT_TARGET", function(_, unit)
@@ -622,6 +683,10 @@ UI:RegisterEvent("UNIT_TARGET", function(_, unit)
         RefreshAuras("targettargettarget")
     elseif unit == "focus" then
         RefreshAuras("focustarget")
+    elseif unit == "pet" then
+        RefreshAuras("pettarget")
+    elseif unit and string.match(unit, "^party%d$") then
+        RefreshAuras(unit .. "target")
     end
 end)
 
@@ -629,10 +694,12 @@ UI:RegisterEvent("UNIT_PET", function(_, unit)
     if unit == "player" then
         C_Timer.After(0, function()
             RefreshAuras("pet")
+            RefreshAuras("pettarget")
         end)
     elseif unit and string.match(unit, "^party%d$") then
         C_Timer.After(0, function()
             RefreshAuras(unit)
+            RefreshAuras(unit .. "target")
             UpdatePartyDebuffAnchor(tonumber(string.match(unit, "%d")))
         end)
     end
@@ -642,6 +709,7 @@ UI:RegisterEvent("GROUP_ROSTER_UPDATE", function()
     C_Timer.After(0, function()
         for index = 1, 4 do
             RefreshAuras("party" .. index)
+            RefreshAuras("party" .. index .. "target")
             UpdatePartyDebuffAnchor(index)
         end
         for _, container in ipairs(containers) do
