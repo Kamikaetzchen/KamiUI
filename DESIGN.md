@@ -396,7 +396,13 @@ Tooltips now use a separate frame and fill, as described below.
 ### Player tooltip item level
 
 Append the rounded equipped average item level as " (iLvl N)" to
-the existing class-colored player name. Self uses the second return
+the existing class-colored player name. Keep the parentheses and iLvl
+label white; interpolate only the displayed number from red at 40
+through yellow at 60 to green at 75, clamped outside that range.
+These are provisional absolute level-60 equipped-average anchors,
+not maximum single-item levels, level-relative gear quality or a
+performance rating. Reuse the tooltip reaction palette. Keep the
+suffix idempotent on asynchronous refresh. Self uses the second return
 of GetAverageItemLevel; other players use C_PaperDollInfo.GetInspectItemLevel
 after a matching inspect response. Reuse the specialization inspect
 queue, throttle, GUID checks and manual-inspect priority; cache iLvl

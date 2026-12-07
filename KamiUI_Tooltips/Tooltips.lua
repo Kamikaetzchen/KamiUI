@@ -1308,12 +1308,45 @@ local function BuildLevelLine(
         .. Colorize(classText, classColor)
 end
 
+-- Absolute equipped-average scale for the current level-60 endgame.
+-- These are display anchors, not gear caps or a performance rating.
+local ITEM_LEVEL_LOW = 40
+local ITEM_LEVEL_MID = 60
+local ITEM_LEVEL_HIGH = 75
+
+local function GetItemLevelColor(level)
+    local colors = Palette.tooltipReaction
+    local low, high, startLevel, endLevel
+    if level <= ITEM_LEVEL_MID then
+        low, high = colors.hostile, colors.neutral
+        startLevel, endLevel = ITEM_LEVEL_LOW, ITEM_LEVEL_MID
+    else
+        low, high = colors.neutral, colors.friendly
+        startLevel, endLevel = ITEM_LEVEL_MID, ITEM_LEVEL_HIGH
+    end
+    local fraction = math.max(0, math.min(1,
+        (level - startLevel) / (endLevel - startLevel)))
+    local r1, g1, b1 = GetColorChannels(low)
+    local r2, g2, b2 = GetColorChannels(high)
+    return {
+        r1 + (r2 - r1) * fraction,
+        g1 + (g2 - g1) * fraction,
+        b1 + (b2 - b1) * fraction,
+    }
+end
+
 local function FormatPlayerName(text, itemLevel)
     -- Both the initial post-call and asynchronous refresh use this
-    -- formatter. Replacing our own suffix prevents duplicate labels.
+    -- formatter. Strip only our own plain or colored suffix.
     text = text:gsub(" %(iLvl %d+%)$", "")
+    text = text:gsub(
+        " |cffffffff%(iLvl |c%x%x%x%x%x%x%x%x%d+|r"
+            .. "|cffffffff%)|r$", "")
     if ValidItemLevel(itemLevel) then
-        text = text .. string.format(" (iLvl %d)", math.floor(itemLevel + 0.5))
+        local rounded = math.floor(itemLevel + 0.5)
+        text = text .. " |cffffffff(iLvl "
+            .. Colorize(rounded, GetItemLevelColor(rounded))
+            .. "|cffffffff)|r"
     end
     return text
 end
