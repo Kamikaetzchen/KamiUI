@@ -304,6 +304,7 @@ UI.Layout = {
             VERTICAL_OFFSET = 50,
             LEFT_OFFSET = 100,
             AURA_SIZE = 6,
+            AURA_BORDER_SIZE = 0.5,
             MAX_BUFFS = 3,
             MAX_DEBUFFS = 3,
         },

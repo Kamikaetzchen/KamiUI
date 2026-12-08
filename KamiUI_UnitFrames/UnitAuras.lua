@@ -50,12 +50,22 @@ local DEBUFF_BORDER_COLORS = BuildDispelColorMap({ 0.80, 0.20, 0.20 })
 -- palette opaque and apply the tint opacity to an ordinary parent.
 local DISPEL_ALPHA = 0.38
 
-local function CreateDispelBorder(button, colorMap)
+local function CreateDispelBorder(button, colorMap, thickness)
     local edges = Styles:CreateBorder(button, {
         color = { 1, 1, 1, 1 },
+        size = thickness,
     })
 
     for _, edge in ipairs(edges) do
+        if thickness then
+            -- Preserve fractional raid icon borders where supported.
+            if edge.SetSnapToPixelGrid then
+                edge:SetSnapToPixelGrid(false)
+            end
+            if edge.SetTexelSnappingBias then
+                edge:SetTexelSnappingBias(0)
+            end
+        end
         button:AddDispelTypeTexture(edge, {
             style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset,
             showWhenHelpful = true,
@@ -70,14 +80,21 @@ local function InitializeAuraButton(button, size, harmful, compact)
     button:SetSize(size, size)
     button:EnableMouse(not compact)
 
+    local inset = compact and UI.Layout.UnitFrames.Raid.AURA_BORDER_SIZE
+        or 1
     local icon = button:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
-    icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+    icon:SetPoint("TOPLEFT", button, "TOPLEFT", inset, -inset)
+    icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -inset, inset)
+    if compact then
+        if icon.SetSnapToPixelGrid then icon:SetSnapToPixelGrid(false) end
+        if icon.SetTexelSnappingBias then icon:SetTexelSnappingBias(0) end
+    end
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
     if compact then
         CreateDispelBorder(
-            button, harmful and DEBUFF_BORDER_COLORS or BUFF_BORDER_COLORS
+            button, harmful and DEBUFF_BORDER_COLORS or BUFF_BORDER_COLORS,
+            inset
         )
         button:SetIcon(icon)
         button:SetMouseMotionEnabled(false)

@@ -52,8 +52,11 @@ They do not require reopening completed design or implementation work.
   observed original Blizzard raid frames reappearing; investigate
   persistent suppression without taint.
 - [ ] RaidFrames: owner observed a secret health arithmetic error when
-  joining a raid and mounting. Retest the guarded deficit display with
-  readable and restricted HP, at full health, and in combat. Validate
+  joining a raid and mounting. Owner confirmed live raid frames render
+  but full-health restricted deficits show -0 and aura borders are
+  too thick. Retest the native missing-HP alpha curve and half-unit
+  aura borders, including injury, full health, death and resurrection,
+  with readable/restricted HP and in combat. Validate
   health/power bars, heal prediction, auras, range, status indicators,
   roster/group changes and secure unit clicks in an actual raid.
   The owner reported GetAuraSlots failing under aura restrictions.

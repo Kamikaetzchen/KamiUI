@@ -48,8 +48,11 @@ local function CreateAuraSlot(parent)
     border:SetColorTexture(0, 0, 0, 1)
 
     local icon = slot:CreateTexture(nil, "OVERLAY")
-    icon:SetPoint("TOPLEFT", 1, -1)
-    icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    local inset = Layout.AURA_BORDER_SIZE
+    icon:SetPoint("TOPLEFT", inset, -inset)
+    icon:SetPoint("BOTTOMRIGHT", -inset, inset)
+    if icon.SetSnapToPixelGrid then icon:SetSnapToPixelGrid(false) end
+    if icon.SetTexelSnappingBias then icon:SetTexelSnappingBias(0) end
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
     slot.icon = icon

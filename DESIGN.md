@@ -564,7 +564,8 @@ and ready checks. Keep other unit frame indicator settings unchanged.
 Use the full health-bar width minus two units for the full display
 name; truncate readable names on UTF-8 boundaries without ellipses.
 Retain the deficit label over the resource bar and no cast bar.
-Hide missing HP for dead or released players; restore on resurrection.
+Hide missing HP for full-health, dead or released players; restore
+when injured and alive, including restricted HP via native alpha.
 Tint the entire empty raid health area with the same class color as
 the filled bar, heavily darkened (0.04 + 0.35 times the filled RGB,
 retaining existing background opacity). This also preserves class
@@ -574,8 +575,10 @@ immediately to its left; use these anchors in live and preview.
 Aura icons remain 6 units, up to three per corner, growing inward.
 Native live containers use HELPFUL|RAID and HARMFUL|RAID and reuse
 the shared compact aura button initializer without hover/click
-interception, duration or stack labels. Preview icons are fabricated
-and use the same geometry, not real native aura data.
+interception, duration or stack labels. Use 0.5-unit aura borders and
+matching icon insets for the 6-unit raid icons; normal aura icons keep
+their existing borders. Preview icons are fabricated and use the same
+geometry, not real native aura data.
 For personally removable debuffs, a separate one-aura native group
 with HARMFUL|RAID renders a full-content dispel-color overlay at
 38% opacity, above the bars and below the small aura icons and
