@@ -88,6 +88,10 @@ hide realm names and restrict API values.
   validity alpha through native C_CurveUtil and SetAlphaFromBoolean;
   use full opacity if the check is invalid or the native sinks fail.
   No extra range polling loop; reuse the existing 200 ms dispatcher.
+- Portrait PvP indicators prefer the native UnitFrameUtil
+  UpdateUnitPvPIndicator delegate with fixed icon sizing, allowing
+  secret identity display without Lua comparisons. Fall back only to
+  readable PvP/faction flags if the delegate is unavailable or fails.
 - Raid previews use separate nonsecure, noninteractive frames and plain
   fixture data; never register them with the live unit dispatchers,
   register unit watches, or modify actual secure raid visibility.

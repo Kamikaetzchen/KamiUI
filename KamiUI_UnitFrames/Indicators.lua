@@ -399,6 +399,52 @@ local function CreatePortraitIndicators(frame)
     frame.leaderIndicator = leader
     frame.roleIndicator = role
     frame.lootIndicator = loot
+
+    if frame.portrait then
+        local pvp = overlay:CreateTexture(nil, "OVERLAY")
+        pvp:SetSize(10, 10)
+        -- Target combo points occupy y = 2 through 5.
+        local _, class = UnitClass("player")
+        local hasComboPoints = frame.unit == "target"
+            and UI:CanAccessValue(class)
+            and (class == "DRUID" or class == "ROGUE")
+        pvp:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT",
+            1, hasComboPoints and 6 or 1)
+        pvp:Hide()
+        frame.pvpIndicator = pvp
+        frame.pvpElements = { pvpIcon = pvp }
+    end
+end
+
+local function UpdatePvPIndicator(frame)
+    local icon = frame.pvpIndicator
+    if not icon then return end
+
+    -- The shared Blizzard delegate can select the icon and visibility
+    -- even when unit identity is restricted. Keep our own icon size.
+    if UnitFrameUtil and UnitFrameUtil.UpdateUnitPvPIndicator
+        and pcall(UnitFrameUtil.UpdateUnitPvPIndicator,
+            frame.pvpElements, frame.unit, true, nil, false) then
+        return
+    end
+
+    -- Older clients may not expose the delegate. Only inspect readable
+    -- PvP and faction values; never infer PvP from hostile reaction.
+    local ffa = UI:SafeCall(UnitIsPVPFreeForAll, frame.unit)
+    if IsTruthy(ffa) then
+        icon:SetTexture("Interface\\TargetingFrame\\UI-PVP-FFA")
+    else
+        local pvp = UI:SafeCall(UnitIsPVP, frame.unit)
+        local faction = UI:SafeCall(UnitFactionGroup, frame.unit)
+        if not IsTruthy(pvp) or not UI:CanAccessValue(faction)
+            or (faction ~= "Alliance" and faction ~= "Horde") then
+            icon:Hide()
+            return
+        end
+        icon:SetTexture("Interface\\TargetingFrame\\UI-PVP-" .. faction)
+    end
+    icon:SetTexCoord(0, 1, 0, 1)
+    icon:Show()
 end
 
 local function IsMasterLooter(unit)
@@ -480,8 +526,10 @@ local function UpdatePortraitIndicators(frame)
         frame.leaderIndicator:Hide()
         frame.roleIndicator:Hide()
         frame.lootIndicator:Hide()
+        if frame.pvpIndicator then frame.pvpIndicator:Hide() end
         return
     end
+    UpdatePvPIndicator(frame)
     ApplyGroupIndicators(
         frame,
         UnitIsGroupLeader and UnitIsGroupLeader(frame.unit),
@@ -859,6 +907,16 @@ UI:RegisterEvent(
 )
 
 UI:RegisterEvent("UNIT_FLAGS", UpdateUnit)
+UI:RegisterEvent("UNIT_FACTION", function(_, unit)
+    if unit then
+        UF:ForEachMatchingUnitFrame(unit, UpdatePvPIndicator, "indicators")
+    else
+        UF:ForEachFrame(UpdatePvPIndicator, "indicators")
+    end
+end)
+UI:RegisterEvent("PLAYER_FLAGS_CHANGED", function()
+    if UF.playerFrame then UpdatePvPIndicator(UF.playerFrame) end
+end)
 UI:RegisterEvent("UNIT_CONNECTION", UpdateUnit)
 UI:RegisterEvent("UNIT_HEALTH", UpdateCenterIndicatorsForUnit)
 UI:RegisterEvent("UNIT_MAXHEALTH", UpdateCenterIndicatorsForUnit)

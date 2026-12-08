@@ -555,6 +555,11 @@ markers, ready checks, death, resurrection, offline, summon states,
 range, buffs/debuffs and incoming heals/absorbs. The owner confirmed
 the 40-member preview and approved the role/leadership placement.
 
+Player, target and party portraits show a 10-unit PvP indicator at
+the bottom left only while flagged, using faction/FFA artwork.
+On Druid/Rogue targets, place it just above the combo-point row.
+Do not add PvP icons to compact frames without portraits.
+
 Use the same 75 by 25 frame geometry in live and preview: 14-unit
 health and 8-unit resource bars, name font 7 and deficit font 6.
 Use 8-unit square group indicators at full opacity, entirely inside

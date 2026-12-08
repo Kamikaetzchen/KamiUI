@@ -31,6 +31,10 @@ A planned test is not a confirmed bug.
 
 ## Targeted in-game validation
 
+- [ ] UnitFrames: verify portrait PvP icons on player, target and party
+  with Alliance/Horde/FFA and unflagged units, target changes, PvP
+  toggles and restricted identities. Verify no combo-point overlap.
+
 - [ ] Player tooltips: verify equipped iLvl suffix for self, other
   players, delayed inspect results, manual inspect priority, rapid
   mouseover switches and unavailable/restricted values. Verify the
