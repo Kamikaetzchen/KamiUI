@@ -2,7 +2,7 @@
 ## Title: KamiUI - UnitFrames
 ## Notes: UnitFrames module for KamiUI
 ## Author: Kami Katze
-## Version: 0.9.1
+## Version: 0.9.2
 ## IconTexture: Interface\Icons\INV_Misc_GroupLooking
 ## RequiredDeps: KamiUI
 

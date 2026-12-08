@@ -402,12 +402,12 @@ local function CreatePortraitIndicators(frame)
 
     if frame.portrait then
         local pvp = overlay:CreateTexture(nil, "OVERLAY")
-        pvp:SetSize(10, 10)
-        -- Mirror the icon along the outer portrait edge.
+        pvp:SetSize(14, 14)
+        -- Mirror the icon with a three-unit portrait-edge overhang.
         if frame.unit == "target" then
-            pvp:SetPoint("RIGHT", target, "RIGHT", -1, 0)
+            pvp:SetPoint("CENTER", target, "RIGHT", -4, 0)
         else
-            pvp:SetPoint("LEFT", target, "LEFT", 1, 0)
+            pvp:SetPoint("CENTER", target, "LEFT", 4, 0)
         end
         pvp:Hide()
         frame.pvpIndicator = pvp
