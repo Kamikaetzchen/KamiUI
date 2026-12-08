@@ -12,6 +12,9 @@ local BLIZZARD_FRAMES = {
     "TargetFrameSpellBar",
     "PartyFrame",
     "CompactPartyFrame",
+}
+
+local RAID_ROOTS = {
     "CompactRaidFrameManager",
     "CompactRaidFrameContainer",
 }
@@ -28,6 +31,38 @@ local function DisableBlizzardUnitFrames()
     end
 end
 
-UI:RegisterEvent("PLAYER_LOGIN", DisableBlizzardUnitFrames)
+-- Native raid layout can call Show() again after a roster or state
+-- change. Keep the roots under the core's hidden parent instead of
+-- fighting Blizzard's protected visibility updates with Hide hooks.
+local function SuppressRaidRoots()
+    UI:RunOutOfCombat("unitframes.blizzardRaidRoots", function()
+        for _, name in ipairs(RAID_ROOTS) do
+            local frame = _G[name]
+            if frame then
+                UI:KeepFrameHidden(frame)
+            end
+        end
+    end)
+end
 
-UI:RegisterEvent("PLAYER_ENTERING_WORLD", DisableBlizzardUnitFrames)
+local function RefreshBlizzardUnitFrames()
+    UI:RunOutOfCombat(
+        "unitframes.blizzardUnitFrames", DisableBlizzardUnitFrames
+    )
+    SuppressRaidRoots()
+end
+
+UI:RegisterEvent("PLAYER_LOGIN", RefreshBlizzardUnitFrames)
+UI:RegisterEvent("PLAYER_ENTERING_WORLD", RefreshBlizzardUnitFrames)
+UI:RegisterEvent("GROUP_ROSTER_UPDATE", SuppressRaidRoots)
+UI:RegisterEvent("PLAYER_DEAD", SuppressRaidRoots)
+UI:RegisterEvent("PLAYER_ALIVE", SuppressRaidRoots)
+UI:RegisterEvent("PLAYER_UNGHOST", SuppressRaidRoots)
+
+UI:RegisterEvent("ADDON_LOADED", function(_, addon)
+    if addon == "Blizzard_CompactRaidFrames"
+        or addon == "Blizzard_RaidUI"
+        or addon == "Blizzard_CUFProfiles" then
+        SuppressRaidRoots()
+    end
+end)

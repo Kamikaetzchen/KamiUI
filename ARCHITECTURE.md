@@ -93,6 +93,12 @@ hide realm names and restrict API values.
   register unit watches, or modify actual secure raid visibility.
   The preview is session-only and closes automatically on joining a
   real raid. It tests visuals, not actual combat restrictions.
+- Blizzard compact raid roots (manager and container) are reparented
+  to the existing hidden frame sink outside combat. Leave their native
+  lifecycle running; a subsequent Show() must not make them visible.
+  Recheck on login, world entry, roster and death/recovery events,
+  and relevant Blizzard addon loads. Do not override Show/Hide or
+  reparent protected raid roots during combat.
 - Respect combat lockdown, protected actions and taint restrictions.
   Use the existing keyed `UI:RunOutOfCombat()` scheduler for deferred changes;
   re-evaluate current state rather than replay stale requests.

@@ -49,16 +49,17 @@ They do not require reopening completed design or implementation work.
   text on dead players (including incoming resurrection),
   other sizes/toggles and automatic close on raid
   join. Role/leader/loot icons now also use live unit state. Owner
-  observed original Blizzard raid frames reappearing; investigate
-  persistent suppression without taint.
+  observed original Blizzard raid frames reappearing around death.
+  Retest hidden-parent suppression across death, resurrection,
+  roster changes and combat; verify no protected-action errors and
+  normal KamiUI secure unit clicks.
 - [ ] RaidFrames: owner observed a secret health arithmetic error when
   joining a raid and mounting. Owner confirmed live raid frames render
   but full-health restricted deficits show -0 and aura borders are
-  too thick. Owner reported the native missing-HP alpha curve hides
-  all deficits. Retest native zero-truncating string formatting
-  with numeric formatting fallback and half-unit aura borders,
-  including injury, full health, death and resurrection,
-  with readable/restricted HP and in combat. Validate
+  too thick. Owner confirmed native zero-truncating string formatting
+  restores deficits and hides -0, and half-unit aura borders look
+  better in live frames. Retest death/resurrection and combat edge
+  cases with readable/restricted HP. Validate
   health/power bars, heal prediction, auras, range, status indicators,
   roster/group changes and secure unit clicks in an actual raid.
   The owner reported GetAuraSlots failing under aura restrictions.
