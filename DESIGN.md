@@ -565,7 +565,9 @@ Use the full health-bar width minus two units for the full display
 name; truncate readable names on UTF-8 boundaries without ellipses.
 Retain the deficit label over the resource bar and no cast bar.
 Hide missing HP for full-health, dead or released players; restore
-when injured and alive, including restricted HP via native alpha.
+when injured and alive. For restricted HP use native zero-truncating
+string formatting, retaining the native numeric formatter as fallback
+(which may display -0).
 Tint the entire empty raid health area with the same class color as
 the filled bar, heavily darkened (0.04 + 0.35 times the filled RGB,
 retaining existing background opacity). This also preserves class

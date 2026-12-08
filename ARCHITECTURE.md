@@ -57,13 +57,14 @@ hide realm names and restrict API values.
 - Check `UI:CanAccessValue()` / `UI:SafeCall()` as appropriate before
   comparing, formatting or calculating with potentially secret API values.
   Raid health deficits use UnitHealthMissing(unit, false) when health
-  is restricted; pass its secret result to the native FontString
-  formatter and a native missing-HP alpha curve (0 -> 0, 1 -> 1),
-  without arithmetic or comparison. Keep the death/released alpha
-  gate on a separate parent so both gates compose without reading
-  either secret alpha. If the curve or formatter rejects the value,
-  clear the deficit label, not the native health bar. Use the native
-  alpha boolean sink for secret death flags; fail closed if unavailable.
+  is restricted; use C_StringUtil.TruncateWhenZero and WrapString
+  to format the secret with a conditional minus sign. Do not compare
+  the returned secret string in Lua. The previous missing-HP alpha
+  curve hid all live deficits and has been removed. If native string
+  helpers fail, use the previously working native FontString
+  formatter (may show -0); clear only the label if that also fails.
+  Use the native alpha boolean sink for secret death flags; fail
+  closed if unavailable.
   Update on HP and unit flags. Empty health backgrounds use readable
   class/reaction colors independently of secret health values.
   Live raid auras use the shared native CustomAuraContainer path in

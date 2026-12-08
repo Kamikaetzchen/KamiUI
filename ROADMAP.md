@@ -54,8 +54,10 @@ They do not require reopening completed design or implementation work.
 - [ ] RaidFrames: owner observed a secret health arithmetic error when
   joining a raid and mounting. Owner confirmed live raid frames render
   but full-health restricted deficits show -0 and aura borders are
-  too thick. Retest the native missing-HP alpha curve and half-unit
-  aura borders, including injury, full health, death and resurrection,
+  too thick. Owner reported the native missing-HP alpha curve hides
+  all deficits. Retest native zero-truncating string formatting
+  with numeric formatting fallback and half-unit aura borders,
+  including injury, full health, death and resurrection,
   with readable/restricted HP and in combat. Validate
   health/power bars, heal prediction, auras, range, status indicators,
   roster/group changes and secure unit clicks in an actual raid.

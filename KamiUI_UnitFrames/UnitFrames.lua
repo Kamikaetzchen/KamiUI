@@ -928,14 +928,8 @@ function UF:CreateRaidFrame(options)
     nameText:SetWidth(contentWidth - 2)
     self:ConfigureNameText(nameText)
 
-    -- Independent alpha gates: parent for death, text for missing HP.
-    -- Neither gate needs to read the other's potentially secret alpha.
-    local deficitVisibility = CreateFrame("Frame", nil, power)
-    deficitVisibility:SetAllPoints(power)
-    deficitVisibility:EnableMouse(false)
-
     local deficitText = self:CreateText(
-        deficitVisibility,
+        power,
         UI.Layout.UnitFrames.Raid.DEFICIT_FONT_SIZE,
         "CENTER",
         options.healthFontOffset or 0
@@ -952,7 +946,6 @@ function UF:CreateRaidFrame(options)
     frame.nameText = nameText
     frame.healthText = deficitText
     frame.deficitText = deficitText
-    frame.deficitVisibility = deficitVisibility
 
     return frame
 end
@@ -970,18 +963,6 @@ function UF:ApplyHealthColor(frame, r, g, b)
             Styles.State.unitFrameEmptyBarAlpha
         )
     end
-end
-
--- Map integer missing HP to alpha inside the client: 0 -> 0,
--- >= 1 -> 1. Never compare a restricted missing-health value in Lua.
-local missingHealthAlphaCurve
-if C_CurveUtil and C_CurveUtil.CreateCurve then
-    missingHealthAlphaCurve = UI:SafeCall(function()
-        local curve = C_CurveUtil.CreateCurve()
-        curve:AddPoint(0, 0)
-        curve:AddPoint(1, 1)
-        return curve
-    end)
 end
 
 local function SetDeficitVisibility(text, dead)
@@ -1020,7 +1001,7 @@ function UF:UpdateHealth(frame)
             elseif UnitIsDead then
                 dead = UI:SafeCall(UnitIsDead, frame.unit)
             end
-            if not SetDeficitVisibility(frame.deficitVisibility, dead) then
+            if not SetDeficitVisibility(frame.healthText, dead) then
                 frame.healthText:SetText("")
                 self:UpdateHealthColor(frame)
                 return
@@ -1037,23 +1018,27 @@ function UF:UpdateHealth(frame)
             end
 
             if not UI:CanAccessValue(missing) then
-                -- Native formatting and alpha evaluation both consume
-                -- the secret without arithmetic or branching in Lua.
-                local ok = missingHealthAlphaCurve and pcall(function()
-                    frame.healthText:SetAlpha(
-                        missingHealthAlphaCurve:Evaluate(missing)
-                    )
-                    frame.healthText:SetFormattedText("-%d", missing)
-                end)
+                -- Forever's native string helpers hide zero and attach
+                -- the minus sign without branching on secret values.
+                local ok = C_StringUtil and C_StringUtil.TruncateWhenZero
+                    and C_StringUtil.WrapString and pcall(function()
+                        local text = C_StringUtil.TruncateWhenZero(missing)
+                        frame.healthText:SetText(
+                            C_StringUtil.WrapString(text, "-")
+                        )
+                    end)
                 if not ok then
-                    frame.healthText:SetAlpha(0)
-                    frame.healthText:SetText("")
+                    -- Preserve useful nonzero deficits even if the native
+                    -- helpers fail; the previous formatter may show -0.
+                    ok = pcall(
+                        frame.healthText.SetFormattedText,
+                        frame.healthText, "-%d", missing
+                    )
+                    if not ok then frame.healthText:SetText("") end
                 end
             elseif type(missing) == "number" and missing > 0 then
-                frame.healthText:SetAlpha(1)
                 frame.healthText:SetFormattedText("-%d", missing)
             else
-                frame.healthText:SetAlpha(0)
                 frame.healthText:SetText("")
             end
         else
