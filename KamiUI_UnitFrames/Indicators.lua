@@ -403,13 +403,12 @@ local function CreatePortraitIndicators(frame)
     if frame.portrait then
         local pvp = overlay:CreateTexture(nil, "OVERLAY")
         pvp:SetSize(10, 10)
-        -- Target combo points occupy y = 2 through 5.
-        local _, class = UnitClass("player")
-        local hasComboPoints = frame.unit == "target"
-            and UI:CanAccessValue(class)
-            and (class == "DRUID" or class == "ROGUE")
-        pvp:SetPoint("BOTTOMLEFT", target, "BOTTOMLEFT",
-            1, hasComboPoints and 6 or 1)
+        -- Mirror the icon along the outer portrait edge.
+        if frame.unit == "target" then
+            pvp:SetPoint("RIGHT", target, "RIGHT", -1, 0)
+        else
+            pvp:SetPoint("LEFT", target, "LEFT", 1, 0)
+        end
         pvp:Hide()
         frame.pvpIndicator = pvp
         frame.pvpElements = { pvpIcon = pvp }

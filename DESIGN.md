@@ -555,9 +555,10 @@ markers, ready checks, death, resurrection, offline, summon states,
 range, buffs/debuffs and incoming heals/absorbs. The owner confirmed
 the 40-member preview and approved the role/leadership placement.
 
-Player, target and party portraits show a 10-unit PvP indicator at
-the bottom left only while flagged, using faction/FFA artwork.
-On Druid/Rogue targets, place it just above the combo-point row.
+Player, target and party portraits show a 10-unit PvP indicator
+only while flagged, using faction/FFA artwork. Center it vertically
+on the left edge for player and party, and on the right edge for
+target, with a one-unit inward inset. Keep combo points unobstructed.
 Do not add PvP icons to compact frames without portraits.
 
 Use the same 75 by 25 frame geometry in live and preview: 14-unit
