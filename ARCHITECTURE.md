@@ -182,7 +182,12 @@ and local quote/confirm budget permits. The hardware click submits
 directly; only the native client may queue it, never a Lua timer or
 ready event. Other purchases and searches retain readiness gates.
 Trace shared throttle and outcome events with timestamps and readable
-arguments. Preserve the frozen displayed total and unit ceiling;
+arguments. Record native quote duration at receipt, before confirmation
+and at trace/outcome events, plus a local countdown estimate and money
+delta. These are diagnostic only; no inferred outcome or retry.
+Consume a snapshot once before the restricted native call and count
+additional click callbacks and unexpected quote events; do not delay
+the first click. Preserve the frozen displayed total and unit ceiling;
 diagnostics record rejected quotes without relaxing either guard.
 Purchase plans cap eligible units and freeze the target and total.
 Only a successful purchase event decrements the session remainder.

@@ -104,7 +104,14 @@ A planned test is not a confirmed bug.
   COMMODITY_PURCHASE_FAILED 844ms after confirmation. Retest 0.6.3
   two-click unlock, early sniper Buy with native queue diagnostics,
   unchanged price caps, dropped requests and no automatic retry.
-  Native queue support for the quote API remains unverified.
+  Owner confirmed early Buy (1ms) and native quote/confirm queueing.
+  Matching Runecloth quotes produced both failure and success; observed
+  confirm queue times were 511ms and 506ms respectively. Success
+  followed one deliberate click; multiple quote submissions from rapid
+  clicks are not established. Retest 0.6.4 native quote duration,
+  local expiry estimate, money delta, UI error context, per-snapshot
+  click guard and call/extra-event counts. Exclusive reservation
+  semantics and cause of failed confirmation remain unverified.
 - [ ] Add price history plots, multi-item Sniper watchlists and then
   Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

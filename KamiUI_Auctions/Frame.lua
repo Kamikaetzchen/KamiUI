@@ -675,9 +675,11 @@ function Module:CreateFrame()
     quantity:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     quantity:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     frame.buyButton = Button(buyBar, "Buy", 92, function()
-        if not Module.purchase then
-            Module:BeginPurchase(tonumber(quantity:GetText()), Module.selected)
+        if Module.purchase then
+            Module:BeginPurchase(nil, nil)
+            return
         end
+        Module:BeginPurchase(tonumber(quantity:GetText()), Module.selected)
         quantity:ClearFocus()
     end)
     frame.buyButton:RegisterForClicks("LeftButtonUp")

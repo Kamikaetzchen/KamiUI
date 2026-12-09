@@ -158,6 +158,16 @@ remain unimplemented.
   and quote call, plus first observed readiness. AH trace lines record
   relative times, phase and readable event arguments for queue/sent/
   ready/drop and outcomes. Events are shared, not uniquely correlated.
+  Quote diagnostics report the native duration in seconds at receipt,
+  before confirmation, and at subsequent trace events/outcome. Est is
+  a local countdown from the first quote duration, not a server
+  guarantee; the native value may reset on submission/outcome. Include
+  readable generic UI errors and the net money delta from click to
+  outcome as context only, never as proof of purchase success.
+  Consume each complete purchase snapshot once, before the native
+  call; do not delay the first click. Report quote/confirm call counts,
+  extra click callbacks while pending (disabled-button clicks do not
+  fire callbacks), and unexpected quote events after confirmation.
   Buy purchases at most remaining quantity and eligible supply,
   rechecking the native tiers and freezing the displayed total.
   Confirm only within the total and quoted unit cap; the native quote

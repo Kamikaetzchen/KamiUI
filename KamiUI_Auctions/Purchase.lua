@@ -9,6 +9,23 @@ local function Milliseconds(first, last)
         .. "ms"
 end
 
+local function QuoteRemaining()
+    local fn = C_AuctionHouse and C_AuctionHouse.GetQuoteDurationRemaining
+    if type(fn) ~= "function" then return nil end
+    local value = UI:SafeCall(fn)
+    if Module:IsNumber(value) then return value end
+end
+
+local function Seconds(value)
+    if not Module:IsNumber(value) then return "-" end
+    return string.format("%.3fs", value)
+end
+
+local function EstimatedRemaining(plan, now)
+    if not plan.quoteDeadline then return nil end
+    return math.max(0, plan.quoteDeadline - now)
+end
+
 -- Native AH events are shared, not uniquely correlated with our quote.
 local function TraceEvent(plan, event, ...)
     if not plan or not plan.clickedAt then return end
@@ -25,9 +42,17 @@ local function TraceEvent(plan, event, ...)
             args[#args + 1] = "-"
         end
     end
-    plan.trace[#plan.trace + 1] = Milliseconds(plan.foundAt, Clock())
+    local now = Clock()
+    local quote = ""
+    if plan.commodity and plan.quoteAt then
+        local remaining = QuoteRemaining()
+        quote = " | Quote left: " .. Seconds(remaining)
+            .. " | Est: " .. Seconds(EstimatedRemaining(plan, now))
+    end
+    plan.trace[#plan.trace + 1] = Milliseconds(plan.foundAt, now)
         .. " " .. (plan.phase or "preflight") .. " " .. event
         .. (#args > 0 and ("(" .. table.concat(args, ",") .. ")") or "")
+        .. quote
 end
 
 -- Temporary timing diagnostics: one line per terminal purchase outcome.
@@ -67,6 +92,24 @@ local function ReportTiming(plan, outcome)
             .. " | Found->NativeReady: "
             .. Milliseconds(plan.foundAt, plan.nativeReadyAt))
     end
+    if plan.commodity then
+        local money = UI:SafeCall(GetMoney)
+        local delta = Module:IsNumber(money)
+            and Module:IsNumber(plan.moneyBefore)
+            and tostring(money - plan.moneyBefore) .. "c" or "-"
+        print("|cffffd700KamiUI Quote|r At receive: "
+            .. Seconds(plan.quoteRemainingAtReceive)
+            .. " | Before confirm: " .. Seconds(plan.quoteRemainingAtConfirm)
+            .. " | At outcome: " .. Seconds(QuoteRemaining())
+            .. " | Est at outcome: "
+            .. Seconds(EstimatedRemaining(plan, finished))
+            .. " | Gold delta: " .. delta)
+        print(string.format(
+            "|cffffd700KamiUI Clicks|r Quote calls: %d | Confirm calls: %d"
+            .. " | Ignored extra clicks: %d | Extra quote events: %d",
+            plan.quoteCalls or 0, plan.confirmCalls or 0,
+            plan.ignoredClicks or 0, plan.extraQuoteEvents or 0))
+    end
     if plan.trace then
         for _, entry in ipairs(plan.trace) do
             print("|cffffd700KamiUI AH|r " .. entry)
@@ -104,7 +147,7 @@ end
 function Module:PurchasePlan(quantity, selected)
     local snapshot = self.purchaseSnapshot
     if self.purchaseBlocked or not self.ahOpen or self.job
-        or self.queryUncertain or not snapshot
+        or self.queryUncertain or not snapshot or snapshot.purchaseStarted
         or snapshot.rows ~= self.results or not self.detailItem
         or self.page ~= "Browse"
         or snapshot.scope ~= self:GetMarketKey()
@@ -327,7 +370,12 @@ end
 
 function Module:BeginPurchase(quantity, selected)
     local clickedAt = Clock()
-    if self.purchase then return end
+    if self.purchase then
+        self.purchase.ignoredClicks = (self.purchase.ignoredClicks or 0) + 1
+        return
+    end
+    local snapshot = self.purchaseSnapshot
+    if not snapshot or snapshot.purchaseStarted then return end
     local plan = self:PurchasePlan(quantity, selected)
     if not plan or not Affordable(plan.total) then return end
     local allowQueue = plan.sniper ~= nil and plan.commodity == true
@@ -338,6 +386,7 @@ function Module:BeginPurchase(quantity, selected)
     plan.readyAt = self.purchaseSnapshot.readyAt
     plan.nativeReadyAt = self.purchaseSnapshot.nativeReadyAt
     plan.nativeReadyAtClick = ready
+    plan.moneyBefore = UI:SafeCall(GetMoney)
     self.purchaseNotice = nil
     if not CheckLive(plan) then
         ReportTiming(plan, "Offer changed.")
@@ -351,6 +400,9 @@ function Module:BeginPurchase(quantity, selected)
         local reserved, nativeReady = self:ReservePurchaseRequest(allowQueue)
         if not reserved then return end
         plan.nativeReadyAtRequest = nativeReady
+        -- Consume this snapshot only once. Do not introduce a click
+        -- delay; a fresh complete result can authorize the next click.
+        snapshot.purchaseStarted = true
         self.purchase = plan
         plan.phase = "waiting"
         -- Do not disable the clicked button or change focus before
@@ -361,6 +413,7 @@ function Module:BeginPurchase(quantity, selected)
         plan.requestAt = Clock()
         -- Still execute directly on LeftButtonUp; only the native
         -- client decides whether to queue or drop this quote.
+        plan.quoteCalls = 1
         C_AuctionHouse.StartCommoditiesPurchase(
             plan.request.id, plan.quantity)
         if self.UpdateControls then self:UpdateControls() end
@@ -369,6 +422,7 @@ function Module:BeginPurchase(quantity, selected)
         -- It must stay on the original hardware click stack.
         if type(C_AuctionHouse.PlaceBid) ~= "function"
             or not self:ReservePurchaseRequest() then return end
+        snapshot.purchaseStarted = true
         self.purchase = plan
         plan.phase = "submitted"
         self.status = "Waiting for purchase result..."
@@ -394,7 +448,8 @@ function Module:TryConfirmCommodity(plan)
         self:CancelPurchase("Quote no longer valid.")
         return
     end
-    local remaining = API("GetQuoteDurationRemaining")
+    local remaining = QuoteRemaining()
+    plan.quoteRemainingAtConfirm = remaining
     if not Module:IsNumber(remaining) or remaining <= 0 then
         self:CancelPurchase("Quote expired.")
         return
@@ -411,6 +466,7 @@ function Module:TryConfirmCommodity(plan)
     self.status = "Waiting for purchase result..."
     Watch(plan, 15, true)
     plan.submittedAt = Clock()
+    plan.confirmCalls = 1
     C_AuctionHouse.ConfirmCommoditiesPurchase(
         plan.request.id, plan.quantity)
     if self.UpdateControls then self:UpdateControls() end
@@ -449,10 +505,17 @@ end
 
 UI:RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total)
     local plan = Module.purchase
-    if not plan or not plan.commodity or plan.phase ~= "waiting" then
+    if not plan or not plan.commodity then return end
+    if plan.phase ~= "waiting" then
+        plan.extraQuoteEvents = (plan.extraQuoteEvents or 0) + 1
+        TraceEvent(plan, "EXTRA_COMMODITY_PRICE_UPDATED", unit, total)
         return
     end
     plan.quoteAt = Clock()
+    plan.quoteRemainingAtReceive = QuoteRemaining()
+    if Module:IsNumber(plan.quoteRemainingAtReceive) then
+        plan.quoteDeadline = plan.quoteAt + plan.quoteRemainingAtReceive
+    end
     TraceEvent(plan, "COMMODITY_PRICE_UPDATED", unit, total)
     if not PositiveInteger(unit) or not PositiveInteger(total) then
         Module:CancelPurchase("Invalid quote.")
@@ -534,6 +597,12 @@ local function PurchaseError(event, errorCode, ...)
 end
 UI:RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", PurchaseError)
 UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", PurchaseError)
+
+-- Passive context only: these errors may be unrelated to the purchase.
+-- Do not infer success/failure or retry from a generic UI message.
+UI:RegisterEvent("UI_ERROR_MESSAGE", function(event, ...)
+    if Module.purchase then TraceEvent(Module.purchase, event, ...) end
+end)
 
 UI:RegisterEvent("ADDON_ACTION_BLOCKED", function(_, addon)
     if not Module:IsString(addon) or addon ~= "KamiUI_Auctions" then
