@@ -4,7 +4,7 @@ Initial, read-only foundation for an integrated Aux-style auction house
 and targeted sniper. No external service, Aux dependency, purchase,
 bid, sale or cancellation API is invoked by this version.
 
-## First iteration (0.1.0)
+## First iteration (0.1.x)
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
@@ -16,8 +16,11 @@ bid, sale or cancellation API is invoked by this version.
   item to see recent daily history. Uncached names may appear as IDs.
 - Full scan requests ReplicateItems manually, waits for the buffer to
   settle, reads it in 250-listing chunks and aggregates buyout tiers.
-  A partial/unreadable snapshot saves observations but no reference
-  prices. The conservative local account-wide 900-second cooldown
+  Retry unreadable rows locally up to twice, requesting missing item
+  metadata. Remaining unreadable rows disqualify their item ID's
+  reference; if an ID is unknown, disqualify all references. Save
+  partial observations separately from complete references.
+  The conservative local account-wide 900-second cooldown
   starts at request submission. Other addons may have used the server
   cooldown; local readiness alone cannot prove a full scan is permitted.
 - One active query at a time; require native readiness plus one second
@@ -49,7 +52,7 @@ as a listing identity or buying authorization.
 
 Each observed item stores latest unit low, listed buyout quantity,
 timestamp and source (browse/full/partial), plus daily observed low/high
-and, for a complete full scan, the quantity-weighted 25th percentile
+and, for a complete item group in a full scan, the quantity-weighted 25th percentile
 of unit prices. A new complete reference replaces the day's previous
 one. Browse lows do not modify that reference. Usual = median of at
 least three reference days in the preceding 14 UTC days, excluding

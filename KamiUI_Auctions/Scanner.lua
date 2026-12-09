@@ -222,14 +222,18 @@ local function ReadListing(index)
     local ok, name, icon, count, quality, _, _, _, _, _, buyout,
         _, _, _, _, _, _, id, complete =
         pcall(C_AuctionHouse.GetReplicateItemInfo, index)
+    local knownID = ok and Module:IsNumber(id) and id > 0
+        and id % 1 == 0 and id or nil
     if not ok or not UI:CanAccessValue(complete) or complete ~= true
-        or not Module:IsNumber(id) or id <= 0
-        or not Module:IsNumber(count) or count <= 0
-        or not Module:IsNumber(buyout) or buyout < 0 then return nil end
+        or not knownID or not Module:IsNumber(count) or count <= 0
+        or count % 1 ~= 0 or not Module:IsNumber(buyout)
+        or buyout < 0 or buyout % 1 ~= 0 then
+        return nil, knownID
+    end
     if buyout == 0 then return false end -- bid-only listing
     local link = API("GetReplicateItemLink", index)
     name = NameFromLink(link) or name
-    if not Module:IsString(name) then return nil end
+    if not Module:IsString(name) then return nil, knownID end
     return {
         itemID = id, name = name,
         link = Module:IsString(link) and link or nil,
@@ -256,24 +260,70 @@ local function Collect(job, row)
     return true
 end
 
+local function TakeListing(job, index)
+    local row, id = ReadListing(index)
+    if row == false then return true end -- bid-only
+    if row then
+        local price, qty = row.price, row.quantity
+        local key = Module:PriceKey(row.itemID, row.name)
+        if key and Collect(job, row) then
+            local group = job.groups[key]
+            group.tiers[price] = (group.tiers[price] or 0) + qty
+            return true
+        end
+        id = row.itemID
+    end
+    -- Request metadata once per missing item. Do not retry the whole
+    -- snapshot, and do not send another auction house request.
+    if id and not job.requestedItems[id] then
+        job.requestedItems[id] = true
+        if C_Item and C_Item.RequestLoadItemDataByID then
+            UI:SafeCall(C_Item.RequestLoadItemDataByID, id)
+        end
+    end
+    return false, id
+end
+
 local function Harvest(job)
     local stop = math.min(job.count, job.index + 250)
     while job.index < stop do
-        local row = ReadListing(job.index)
+        local index = job.index
         job.index = job.index + 1
-        if row then
-            local price, qty = row.price, row.quantity
-            local key = Module:PriceKey(row.itemID, row.name)
-            if key and Collect(job, row) then
-                local group = job.groups[key]
-                group.tiers[price] = (group.tiers[price] or 0) + qty
-            else
-                job.unread = job.unread + 1
-            end
-        elseif row == nil then
-            job.unread = job.unread + 1
+        local ok = TakeListing(job, index)
+        if not ok then
+            job.pending[#job.pending + 1] = index
         end
     end
+end
+
+local function RetryListings(job)
+    local stop = math.min(#job.pending, job.retryIndex + 249)
+    while job.retryIndex <= stop do
+        local index = job.pending[job.retryIndex]
+        job.retryIndex = job.retryIndex + 1
+        local ok, id = TakeListing(job, index)
+        if not ok then
+            if job.retryRound < 2 then
+                job.retryPending[#job.retryPending + 1] = index
+            else
+                job.unread = job.unread + 1
+                if id then
+                    job.unreadIDs[id] = true
+                else
+                    job.unknownUnread = true
+                end
+            end
+        end
+    end
+end
+
+local function StartRetry(job, pending, round)
+    job.phase = "retry"
+    job.pending = pending
+    job.retryPending = {}
+    job.retryIndex = 1
+    job.retryRound = round
+    job.retryAfter = GetTime() + 1
 end
 
 function Module:Pump(job)
@@ -349,31 +399,53 @@ function Module:Pump(job)
             job.phase = "harvest"
             job.index, job.unread = 0, 0
             job.groups, job.keys = {}, {}
+            job.pending, job.requestedItems, job.unreadIDs = {}, {}, {}
             job.observedAt = self:Now()
             job.deadline = now + 180
         end
-    elseif job.phase == "harvest" then
-        if job.dirty or API("GetNumReplicateItems") ~= job.count then
+    elseif job.phase == "harvest" or job.phase == "retry" then
+        local count = API("GetNumReplicateItems")
+        if job.dirty or not self:IsNumber(count) or count ~= job.count then
             -- Never publish a reference from a changing replicate buffer.
             self:FinishJob(job, "Full scan changed while reading; discarded.",
                 true)
             return
         end
-        Harvest(job)
-        self:SetStatus(string.format("Reading %d / %d auctions...",
-            job.index, job.count))
-        if job.index == job.count then
-            job.phase, job.commitIndex = "commit", 1
+        if job.phase == "harvest" then
+            Harvest(job)
+            self:SetStatus(string.format("Reading %d / %d auctions...",
+                job.index, job.count))
+            if job.index == job.count then
+                if #job.pending > 0 then
+                    StartRetry(job, job.pending, 1)
+                else
+                    job.phase, job.commitIndex = "commit", 1
+                end
+            end
+        elseif now >= job.retryAfter then
+            RetryListings(job)
+            self:SetStatus(string.format("Retry %d: %d / %d listings...",
+                job.retryRound, job.retryIndex - 1, #job.pending))
+            if job.retryIndex > #job.pending then
+                if #job.retryPending > 0 then
+                    StartRetry(job, job.retryPending, job.retryRound + 1)
+                else
+                    job.phase, job.commitIndex = "commit", 1
+                end
+            end
         end
     elseif job.phase == "commit" then
         local last = math.min(#job.keys, job.commitIndex + 99)
         while job.commitIndex <= last do
             local group = job.groups[job.keys[job.commitIndex]]
-            local reference = job.unread == 0
+            -- Missing rows with known item IDs only disqualify that
+            -- item's reference. Unknown IDs make all groups uncertain.
+            local complete = not job.unknownUnread
+                and not job.unreadIDs[group.itemID]
+            local reference = complete
                 and self:ReferencePrice(group.tiers, group.quantity)
                 or nil
-            self:Record(job.scope, group,
-                job.unread == 0 and "full" or "partial",
+            self:Record(job.scope, group, complete and "full" or "partial",
                 job.observedAt, reference)
             job.commitIndex = job.commitIndex + 1
         end
@@ -388,8 +460,9 @@ function Module:Pump(job)
         end
     end
 
-    self:Wake(job, (job.phase == "harvest" or job.phase == "commit")
-        and 0 or 0.2)
+    local immediate = job.phase == "harvest" or job.phase == "commit"
+        or (job.phase == "retry" and GetTime() >= job.retryAfter)
+    self:Wake(job, immediate and 0 or 0.2)
 end
 
 local function Signal(kind)
