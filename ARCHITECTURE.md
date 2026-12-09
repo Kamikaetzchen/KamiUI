@@ -164,8 +164,10 @@ without a second readiness gate. Native throttling still applies.
 Record pending state before submission
 but defer button/focus changes until after restricted native calls or
 synchronous outcome events. Native ready events refresh the UI.
-Safe rejections refresh the detail query and retain quantity; changed
-search or ItemKey resets it. Never claim refreshed results until
+Safe rejections and explicit COMMODITY_PURCHASE_FAILED refresh the
+detail query and retain quantity; changed search or ItemKey resets it.
+An explicit failure does not lock or stop sniping; ambiguous outcomes
+still do. Never retry a purchase without a new hardware click. Never claim refreshed results until
 complete detail data has arrived. Ambiguous submissions block further buys
 until manual reconciliation followed by explicit two-click Unlock or
 reload. Unlock discards the snapshot, refreshes the identifiable current
@@ -181,10 +183,11 @@ sniper commodity Buy may enable when readiness is explicitly false
 and local quote/confirm budget permits. The hardware click submits
 directly; only the native client may queue it, never a Lua timer or
 ready event. Other purchases and searches retain readiness gates.
-Trace shared throttle and outcome events with timestamps and readable
-arguments. Record native quote duration at receipt, before confirmation
-and at trace/outcome events, plus a local countdown estimate and money
-delta. These are diagnostic only; no inferred outcome or retry.
+Normal chat emits one compact purchase outcome line. Optional
+session-only /kami auctions debug enables shared throttle and outcome
+traces, readable arguments, native quote duration at receipt/before
+confirmation/trace events and a local countdown estimate. No gold
+delta tracking; never infer an outcome or retry from diagnostics.
 Consume a snapshot once before the restricted native call and count
 additional click callbacks and unexpected quote events; do not delay
 the first click. Preserve the frozen displayed total and unit ceiling;

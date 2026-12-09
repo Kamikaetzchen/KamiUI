@@ -108,10 +108,18 @@ A planned test is not a confirmed bug.
   Matching Runecloth quotes produced both failure and success; observed
   confirm queue times were 511ms and 506ms respectively. Success
   followed one deliberate click; multiple quote submissions from rapid
-  clicks are not established. Retest 0.6.4 native quote duration,
-  local expiry estimate, money delta, UI error context, per-snapshot
-  click guard and call/extra-event counts. Exclusive reservation
-  semantics and cause of failed confirmation remain unverified.
+  clicks are not established. In 0.6.4 the owner confirmed two single
+  Runecloth purchases, two price-cap rejections and an explicit
+  eight-unit failure with 29s of native quote duration remaining,
+  one quote/confirm call each and no extra quote event. Gold delta
+  was zero even on success. Native quote expiration is not supported
+  as the cause of this failure; exclusive reservation semantics and
+  server rejection reason remain unknown. The native Blizzard buy
+  dialog treats COMMODITY_PURCHASE_FAILED as PriceUnavailable.
+  Retest 0.6.5 explicit-failure refresh without stopping sniping,
+  retained target, ambiguous-outcome lock, compact purchase messages
+  and session-only /kami auctions debug toggle. Keep manual clicks
+  and price guards unchanged.
 - [ ] Add price history plots, multi-item Sniper watchlists and then
   Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

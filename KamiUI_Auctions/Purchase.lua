@@ -3,6 +3,23 @@ local Module = UI:GetModule("Auctions")
 
 local Clock = GetTimePreciseSec or GetTime
 
+-- Diagnostics are session-only and off by default. A purchase keeps
+-- the setting it had at the click so its trace is internally consistent.
+UI:RegisterCommand("auctions", "debug", function(mode)
+    if mode == "on" then
+        Module.purchaseDebug = true
+    elseif mode == "off" then
+        Module.purchaseDebug = false
+    elseif not mode then
+        Module.purchaseDebug = not Module.purchaseDebug
+    else
+        print("|cffffd700KamiUI Auctions|r Usage: /kami auctions debug [on|off]")
+        return
+    end
+    print("|cffffd700KamiUI Auctions|r Purchase debug "
+        .. (Module.purchaseDebug and "enabled." or "disabled."))
+end, "Toggle verbose purchase diagnostics (session only).")
+
 local function Milliseconds(first, last)
     if not first or not last then return "-" end
     return tostring(math.floor(math.max(0, last - first) * 1000 + 0.5))
@@ -28,7 +45,7 @@ end
 
 -- Native AH events are shared, not uniquely correlated with our quote.
 local function TraceEvent(plan, event, ...)
-    if not plan or not plan.clickedAt then return end
+    if not plan or not plan.debug or not plan.clickedAt then return end
     plan.trace = plan.trace or {}
     if #plan.trace >= 32 then return end
     local args = {}
@@ -55,12 +72,37 @@ local function TraceEvent(plan, event, ...)
         .. quote
 end
 
--- Temporary timing diagnostics: one line per terminal purchase outcome.
--- Timestamp boundaries measure client-observed elapsed time, not pure
--- network latency. Do not print or update the UI before restricted calls.
+-- One compact chat line per clicked purchase, followed by optional
+-- diagnostics. Never infer a successful purchase from a quote alone.
 local function ReportTiming(plan, outcome)
     if plan.timingReported or not plan.clickedAt then return end
     plan.timingReported = true
+    local prefix = plan.sniper and "KamiUI Sniper" or "KamiUI Auctions"
+    local message = outcome
+    if outcome == "Purchase successful." then
+        local total = plan.commodity and plan.quoteTotal or plan.total
+        message = "|cff45cc65Purchased for|r " .. Module:Money(total)
+        if plan.quantity > 1 then
+            message = message .. " total"
+        end
+    elseif outcome == "Price increased." then
+        message = "|cffffaa40Price increased|r ("
+            .. Module:Money(plan.total) .. " -> "
+            .. Module:Money(plan.quoteTotal) .. " total)"
+        if plan.maximum and Module:IsNumber(plan.quoteUnit)
+            and plan.quoteUnit > plan.maximum then
+            message = message .. "; " .. Module:Money(plan.quoteUnit)
+                .. "/unit exceeds " .. Module:Money(plan.maximum)
+        end
+    elseif outcome == "Purchase failed." then
+        message = "|cffff6666Purchase failed.|r"
+    else
+        message = "|cffffaa40" .. outcome .. "|r"
+    end
+    print(string.format("|cffffd700%s|r %s x%d - %s",
+        prefix, plan.name or "Item", plan.quantity, message))
+    if not plan.debug then return end
+    -- Client-observed intervals, not pure network latency.
     local finished = Clock()
     print(string.format(
         "|cffffd700KamiUI Auctions|r %s x%d [%s] | Preflight: %s"
@@ -93,17 +135,12 @@ local function ReportTiming(plan, outcome)
             .. Milliseconds(plan.foundAt, plan.nativeReadyAt))
     end
     if plan.commodity then
-        local money = UI:SafeCall(GetMoney)
-        local delta = Module:IsNumber(money)
-            and Module:IsNumber(plan.moneyBefore)
-            and tostring(money - plan.moneyBefore) .. "c" or "-"
         print("|cffffd700KamiUI Quote|r At receive: "
             .. Seconds(plan.quoteRemainingAtReceive)
             .. " | Before confirm: " .. Seconds(plan.quoteRemainingAtConfirm)
             .. " | At outcome: " .. Seconds(QuoteRemaining())
             .. " | Est at outcome: "
-            .. Seconds(EstimatedRemaining(plan, finished))
-            .. " | Gold delta: " .. delta)
+            .. Seconds(EstimatedRemaining(plan, finished)))
         print(string.format(
             "|cffffd700KamiUI Clicks|r Quote calls: %d | Confirm calls: %d"
             .. " | Ignored extra clicks: %d | Extra quote events: %d",
@@ -279,7 +316,9 @@ end
 function Module:FinishPurchase(plan, message, uncertain, refresh)
     if self.purchase ~= plan then return end
     self.purchase = nil
-    ReportTiming(plan, message)
+    ReportTiming(plan, uncertain
+        and (message .. " Outcome unknown; check mail/gold before unlocking.")
+        or message)
     if uncertain then
         -- Generic AH errors can occur after a successful purchase.
         -- Never permit a duplicate retry until the player has checked.
@@ -386,7 +425,7 @@ function Module:BeginPurchase(quantity, selected)
     plan.readyAt = self.purchaseSnapshot.readyAt
     plan.nativeReadyAt = self.purchaseSnapshot.nativeReadyAt
     plan.nativeReadyAtClick = ready
-    plan.moneyBefore = UI:SafeCall(GetMoney)
+    plan.debug = self.purchaseDebug == true
     self.purchaseNotice = nil
     if not CheckLive(plan) then
         ReportTiming(plan, "Offer changed.")
@@ -491,7 +530,7 @@ for _, name in ipairs({
 }) do
     local ok = pcall(UI.RegisterEvent, UI, name, function(event, ...)
         local plan = Module.purchase
-        if not plan then return end
+        if not plan or not plan.debug then return end
         if event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY"
             and not plan.nativeReadyAt then
             plan.nativeReadyAt = Clock()
@@ -512,9 +551,11 @@ UI:RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total)
         return
     end
     plan.quoteAt = Clock()
-    plan.quoteRemainingAtReceive = QuoteRemaining()
-    if Module:IsNumber(plan.quoteRemainingAtReceive) then
-        plan.quoteDeadline = plan.quoteAt + plan.quoteRemainingAtReceive
+    if plan.debug then
+        plan.quoteRemainingAtReceive = QuoteRemaining()
+        if Module:IsNumber(plan.quoteRemainingAtReceive) then
+            plan.quoteDeadline = plan.quoteAt + plan.quoteRemainingAtReceive
+        end
     end
     TraceEvent(plan, "COMMODITY_PRICE_UPDATED", unit, total)
     if not PositiveInteger(unit) or not PositiveInteger(total) then
@@ -558,7 +599,12 @@ UI:RegisterEvent("COMMODITY_PURCHASE_FAILED", function(event, ...)
     if not plan or not plan.commodity then return end
     TraceEvent(plan, event, ...)
     if plan.phase == "submitted" then
-        Module:FinishPurchase(plan, "Purchase failed or unconfirmed.", true)
+        -- The explicit terminal failure is distinct from a missing
+        -- outcome. Discard the consumed snapshot, keep the target
+        -- quantity, and refresh. Never retry a purchase automatically.
+        Module.purchase = nil
+        ReportTiming(plan, "Purchase failed.")
+        Module:RefreshPurchaseResults(plan, "Purchase failed.")
     else
         Module:CancelPurchase("Purchase quote failed.")
     end

@@ -116,8 +116,12 @@ remain unimplemented.
   No automatic initiation or retry. Safe pre-payment rejection and
   explicit gear ItemNotFound refresh detail rows, retain quantity and
   select the cheapest eligible row. Only report refreshed prices after
-  complete results. Confirmed success also refreshes. Ambiguous
-  errors/timeouts lock purchases for this session
+  complete results. Confirmed success also refreshes. An explicit
+  COMMODITY_PURCHASE_FAILED after confirmation discards the snapshot,
+  refreshes prices and keeps the remaining target; no automatic retry.
+  This matches the native Blizzard buy dialog's PriceUnavailable
+  treatment, but the Forever server's precise reason is unknown.
+  Ambiguous errors/timeouts lock purchases for this session
   and clear offers. Check mail and gold, then use the separate Unlock
   and Confirm unlock control (or reload). Unlock discards the old
   snapshot and refreshes the current detail when identifiable; never
@@ -148,9 +152,12 @@ remain unimplemented.
   for quote and confirm. The click calls the restricted API directly;
   only the native client may queue it. Unknown readiness fails closed.
   Ordinary purchases retain their readiness gate.
-  An in-flight query is drained
-  on Stop. Temporary sniper diagnostics report snapshot-to-first-ready,
-  first-ready-to-click, snapshot-to-click and snapshot-to-quote, plus
+  An in-flight query is drained on Stop. Normal chat output is one
+  compact line per purchase attempt, with item, quantity, total on
+  success, changed price or failure reason. Use /kami auctions debug
+  (or debug on/off) for verbose diagnostics; off by default, session
+  only, applied to subsequent clicks. Diagnostics report snapshot-
+  to-button, button-to-click, snapshot-to-click and snapshot-to-quote, plus
   expected/quoted totals and quoted/max unit prices in copper. These
   are client timestamps, not the age of an auction on the server.
   Found->Button and Button->Click distinguish button availability
@@ -162,8 +169,9 @@ remain unimplemented.
   before confirmation, and at subsequent trace events/outcome. Est is
   a local countdown from the first quote duration, not a server
   guarantee; the native value may reset on submission/outcome. Include
-  readable generic UI errors and the net money delta from click to
-  outcome as context only, never as proof of purchase success.
+  readable generic UI errors as context only. Gold-delta tracking
+  was removed because successful purchases also reported zero at
+  the outcome event. The native won notification remains unchanged.
   Consume each complete purchase snapshot once, before the native
   call; do not delay the first click. Report quote/confirm call counts,
   extra click callbacks while pending (disabled-button clicks do not
