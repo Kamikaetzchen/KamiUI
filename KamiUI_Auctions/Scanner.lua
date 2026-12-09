@@ -142,8 +142,12 @@ local function NameFromLink(link)
 end
 
 local function ResolveRow(row)
+    -- Do not let a cached commodity flag survive failed revalidation.
+    row.isCommodity = nil
     local info = API("GetItemKeyInfo", row.itemKey)
-    if not ReadableTable(info) or not Module:IsString(info.itemName) then
+    if not ReadableTable(info) or not Module:IsString(info.itemName)
+        or not Module:IsNumber(info.itemID)
+        or info.itemID ~= row.itemID then
         if C_Item and C_Item.RequestLoadItemDataByID then
             UI:SafeCall(C_Item.RequestLoadItemDataByID, row.itemID)
         end
