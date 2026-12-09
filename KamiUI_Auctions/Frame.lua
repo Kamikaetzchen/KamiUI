@@ -541,10 +541,7 @@ function Module:CreateFrame()
     if scrollbar.SetObeyStepOnDrag then
         scrollbar:SetObeyStepOnDrag(true)
     end
-    Components:StyleScrollBar(scrollbar, {
-        width = 8,
-        thumbColor = { GOLD_TINT[1], GOLD_TINT[2], GOLD_TINT[3], 0.65 },
-    })
+    Components:StyleScrollBar(scrollbar)
     scrollbar:SetScript("OnValueChanged", function(_, value)
         if Module.syncingScroll then return end
         Module.offset = math.floor(value + 0.5)

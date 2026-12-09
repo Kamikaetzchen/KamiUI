@@ -381,7 +381,7 @@ local function StyleNPCChrome(frame)
         }) do
             local scroll = _G[name]
             if scroll and scroll.ScrollBar then
-                Components:StyleScrollBar(scroll.ScrollBar, { width = 6 })
+                Components:StyleScrollBar(scroll.ScrollBar)
             end
         end
 
@@ -397,7 +397,7 @@ local function StyleNPCChrome(frame)
         local panel = frame.GreetingPanel
         StyleNPCButton(panel.GoodbyeButton)
         if panel.ScrollBar then
-            Components:StyleScrollBar(panel.ScrollBar, { width = 6 })
+            Components:StyleScrollBar(panel.ScrollBar)
         end
     end
 

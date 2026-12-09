@@ -116,6 +116,15 @@ hide realm names and restrict API values.
   Legacy class visibility is copied once per character; empty visibility
   tables must be retained. Do not persist visibility under fallback keys.
 
+## Shared scrollbars
+
+Components:StyleScrollBar resolves the owning metallic window through
+the parent chain, with the nearest standalone metallic panel as fallback.
+The shared palette owns default width and thumb brightness. Panel tint
+changes refresh registered scrollbar thumb colors only; do not rebuild
+their layout or change scroll positions. OnShow restyling resolves the
+current parent again, including reparented native pages.
+
 ## Auctions
 
 The independent Auctions module owns one asynchronous native AH query

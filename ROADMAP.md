@@ -50,9 +50,13 @@ A planned test is not a confirmed bug.
 - [ ] Verify persistent native ItemKeys, direct known lookup after
   reload, existing price record recovery, variant ambiguity,
   unknown/partial names and Back from direct search. Owner confirmed
-  direct Sungrass lookup; extend to a single known equipment key and
-  retest with Fiery War Axe and random-suffix gear.
-- [ ] Review gold-tinted Auctions window and controls in game.
+  direct Sungrass and Fiery War Axe lookup; retest random-suffix gear,
+  ambiguous names and explicit Browse discovery.
+- [ ] Owner approved the dark gold Auctions window and controls, but
+  found its scrollbar too bright and wide. Retest shared four-unit
+  darkened scrollbar tints on Auctions, Characters (including switching
+  classes and native pages), ItemRating and neutral windows; verify
+  unchanged thumb size, drag/wheel handling and scroll positions.
 - [ ] Add price history plots, targeted Sniper watchlists and safe
   purchase state machine, then Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

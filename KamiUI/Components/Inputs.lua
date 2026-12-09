@@ -106,6 +106,47 @@ function Components:StyleInput(input, options)
     return input
 end
 
+-- A nested panel may be neutral while its owning window has a tint.
+-- Prefer the actual window; fall back to the nearest standalone panel.
+local function FindScrollBarPanel(scrollbar)
+    local parent = scrollbar:GetParent()
+    local fallback
+    while parent do
+        local panel = parent.KamiMetallicPanel
+        if panel and panel.scrollTint then
+            if parent.KamiWindowPanel == panel then return panel end
+            fallback = fallback or panel
+        end
+        parent = parent:GetParent()
+    end
+    return fallback
+end
+
+function Components:RefreshScrollBarTint(scrollbar)
+    local thumb = scrollbar.KamiStyledScrollThumb
+    if not thumb then return end
+
+    local options = scrollbar.KamiScrollBarOptions or {}
+    local panel = FindScrollBarPanel(scrollbar)
+    local previous = scrollbar.KamiScrollTintPanel
+    if previous ~= panel then
+        if previous and previous.scrollbars then
+            previous.scrollbars[scrollbar] = nil
+        end
+        scrollbar.KamiScrollTintPanel = panel
+        if panel then
+            panel.scrollbars = panel.scrollbars
+                or setmetatable({}, { __mode = "k" })
+            panel.scrollbars[scrollbar] = true
+        end
+    end
+
+    local r, g, b, a = Styles:GetColorChannels(Palette.scrollbar.thumb)
+    local tr, tg, tb = Styles:GetColorChannels(panel and panel.scrollTint)
+    Styles:SetColor(thumb, options.thumbColor
+        or { r * tr, g * tg, b * tb, a })
+end
+
 function Components:StyleScrollBar(scrollbar, options)
     if not scrollbar then
         return nil
@@ -113,11 +154,9 @@ function Components:StyleScrollBar(scrollbar, options)
 
     options = options or {}
 
-    local width = options.width or 6
+    local width = options.width or Palette.scrollbar.width
     local trackColor = options.trackColor
         or Palette.scrollbar.track
-    local thumbColor = options.thumbColor
-        or Palette.scrollbar.thumb
     local thumb
 
     if scrollbar.SetWidth then
@@ -172,7 +211,6 @@ function Components:StyleScrollBar(scrollbar, options)
             scrollbar.KamiScrollThumb = thumb
         end
 
-        Styles:SetColor(thumb, thumbColor)
     elseif scrollbar.SetThumbTexture then
         local track = scrollbar.KamiScrollTrack
 
@@ -189,7 +227,6 @@ function Components:StyleScrollBar(scrollbar, options)
 
         if thumb then
             thumb:SetWidth(width)
-            Styles:SetColor(thumb, thumbColor)
         end
     end
 
@@ -207,6 +244,8 @@ function Components:StyleScrollBar(scrollbar, options)
     end
 
     scrollbar.KamiScrollBarOptions = options
+    scrollbar.KamiStyledScrollThumb = thumb
+    self:RefreshScrollBarTint(scrollbar)
 
     return scrollbar, thumb
 end

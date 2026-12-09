@@ -144,11 +144,19 @@ function Components:ApplyMetallicPanel(frame, options)
             options.backgroundColor or Palette.window.neutral),
         frame = Layer(Media.DarkMetallic.panelFrame, -6,
             options.frameColor or Palette.metallicTint.neutral),
+        scrollTint = options.frameColor or Palette.metallicTint.neutral,
     }
 
     function panel:SetFrameColor(color)
         local r, g, b = Styles:GetColorChannels(color)
         self.frame:SetVertexColor(r, g, b, 1)
+        self.scrollTint = { r, g, b, 1 }
+        -- Refresh only already styled scrollbars, never their layout.
+        if self.scrollbars then
+            for scrollbar in pairs(self.scrollbars) do
+                Components:RefreshScrollBarTint(scrollbar)
+            end
+        end
     end
 
     function panel:SetColors(background, frameColor)

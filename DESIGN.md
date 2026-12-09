@@ -4,10 +4,11 @@
 
 Use the shared dark-metallic window, bottom tabs, input and
 text-button components. Tint the Auctions window rim, button frames,
-tabs, input frame, completion border and scrollbar thumb with the
-gold currency color (#FFD700), independent of class. Keep the dark
-window fill, text and red close glyph unchanged; button faces retain
-the shared gentler tint. This appearance is awaiting owner review.
+tabs, input frame and completion border with the gold currency color
+(#FFD700), independent of class. The owner approved the dark gold theme.
+Keep the dark window fill, text and red close glyph unchanged; button
+faces retain the shared gentler tint. The scrollbar inherits the window
+color through the shared darkened scrollbar style.
 Browse, Sell, Auctions, History and Sniper
 share one window and one scanner. The first read-only iteration shows
 lowest unit price, quantity, usual and percent in Browse/History.
@@ -65,6 +66,13 @@ frames: outer window, model, equipment slots, all tabs and text buttons.
 Keep window and slot fills, text, opacity and rarity/quest glows independent.
 Raised text-button faces inherit a gentler tint from their frames.
 Use one central class tint strength (RGB blend with white, not alpha).
+Shared scrollbars use a four-unit width and a neutral gray track.
+Multiply the neutral gray thumb RGB by the owning window's frame tint
+(gold for Auctions, viewed character class for Characters, neutral gray
+without a colored window), retaining 65% opacity. Do not tint the track
+or change scrolling behavior. Refresh the thumb when the window tint
+changes, including visible and hidden character pages. No per-module
+width or thumb color overrides for ordinary scrollbars.
 
 ## Modular assets and rendering
 

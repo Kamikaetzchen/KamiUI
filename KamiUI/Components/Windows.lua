@@ -221,6 +221,7 @@ function Components:CreateWindow(name, options)
             backgroundColor = options.backgroundColor or Palette.window.neutral,
             frameColor = Palette:GetMetallicTint(options.borderColor),
         })
+        frame.KamiWindowPanel = frame.KamiMetallicPanel
     else
         Styles:ApplyBackdrop(
             frame,

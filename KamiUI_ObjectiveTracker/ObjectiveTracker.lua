@@ -1258,7 +1258,6 @@ local function CreateFrameUI()
         -3,
         4
     )
-    scrollbar:SetWidth(6)
     scrollbar:SetMinMaxValues(0, 0)
     scrollbar:SetValueStep(20)
     local _, scrollThumb = Components:StyleScrollBar(scrollbar)

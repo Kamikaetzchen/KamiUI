@@ -1712,11 +1712,7 @@ local function CreateCraftingPage(frame)
         recipeScrollBar:SetObeyStepOnDrag(false)
     end
 
-    local _, recipeThumb =
-        Components:StyleScrollBar(
-            recipeScrollBar,
-            { width = 6 }
-        )
+    local _, recipeThumb = Components:StyleScrollBar(recipeScrollBar)
 
     if recipeThumb then
         recipeThumb:SetHeight(28)
