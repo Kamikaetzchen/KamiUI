@@ -1,14 +1,15 @@
 # KamiUI Auctions
 
 Integrated Aux-style auction browser and player-initiated buyouts.
-No external service or Aux dependency. Selling, cancellation of posted
-auctions and sniper remain unimplemented.
+No external service or Aux dependency. Single-commodity sniping is
+integrated into Browse. Selling and cancellation of posted auctions
+remain unimplemented.
 
-## Current iteration (0.5.x)
+## Current iteration (0.6.x)
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
-  History and Sniper. Only Browse and History are operational.
+  and History. Only Browse and History are operational.
   The shared dark-metallic frame, buttons, tabs and search input
   use a class-independent gold tint (#FFD700),
   matching the gold currency suffix. The shared four-unit scrollbar
@@ -125,6 +126,29 @@ auctions and sniper remain unimplemented.
   Auctions query: native result events have no unique request token.
   Disable Aux/Sniper while testing. No frame suppression is attempted
   until the replacement supports the native purchase/sell lifecycle.
+
+- Single-commodity sniper: enter exactly one known, confirmed
+  item name/exact, a positive target quantity and Max / unit
+  (e.g. 20s, 1g25s5c). Start validates the market and key locally,
+  rejects ambiguous/unknown keys and non-commodities. Missing money
+  denominations become zero; reject invalid syntax, duplicate or
+  out-of-order denominations, silver/copper above 99, zero total,
+  and more than six digits in a denomination.
+  Start/Stop in Browse replaces the placeholder Sniper tab.
+  Search one key through the existing query manager, never start a
+  purchase from a timer. Leave two request slots for buying; refresh
+  immediately when ready without a deal, hold a cheap result for two
+  seconds before refreshing. An in-flight query is drained on Stop.
+  Buy purchases at most remaining quantity and eligible supply,
+  rechecking the native tiers and freezing the displayed total.
+  Confirm only within the total and quoted unit cap; the native quote
+  does not expose the individual prices of each unit. Only confirmed
+  success decrements remaining quantity. Stop on completion,
+  uncertain outcome, query failure, editing the search, manual search,
+  full scan, Back, leaving Browse or closing the window/AH.
+  The maximum and target are fixed while running. Stopping does not
+  undo a purchase already initiated by a click. Multi-item watchlists
+  remain future work.
 
 ## Database
 

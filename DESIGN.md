@@ -9,8 +9,8 @@ tabs and input frame with the gold currency color
 Keep the dark window fill, text and red close glyph unchanged; button
 faces retain the shared gentler tint. The scrollbar inherits the window
 color through the shared darkened scrollbar style.
-Browse, Sell, Auctions, History and Sniper
-share one window and one scanner. The first read-only iteration shows
+Browse, Sell, Auctions and History
+share one window and one scanner. Single-item sniping lives in Browse. The first read-only iteration shows
 lowest unit price, quantity, usual and percent in Browse/History.
 Exact Browse automatically opens a single resolved match, groups commodity
 price tiers and keeps equipment buckets distinct. Use a shared styled
@@ -37,9 +37,12 @@ complete a clicked quote within the frozen price ceiling automatically;
 individual gear uses the selected listing on the click. Retain the
 quantity across same-item refreshes, reset for a different search or
 ItemKey, and auto-select the cheapest eligible detail row independently
-of visible sorting without initiating a transaction. Later, auto-select a validated
-Sniper deal without auto-buying and keep the buy target stable during
-a player-initiated transaction. Remove unavailable deals and block
+of visible sorting without initiating a transaction. The left-hand
+Start/Stop and Max / unit controls accept compact gold/silver/copper
+input, display validation errors above, and lock the target during
+single-commodity sniping. Hold a matching offer briefly for a click;
+show eligible supply, remaining target and actual Buy quantity.
+Keep the buy target stable during a player-initiated transaction. Remove unavailable deals and block
 unresolved purchase retries. Keep price and derived economic tooltip
 values separate from exact live listing/quote data.
 

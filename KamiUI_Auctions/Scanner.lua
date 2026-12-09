@@ -23,12 +23,12 @@ function Module:FullScanRemaining()
     return math.max(0, COOLDOWN - (self:Now() - last))
 end
 
-function Module:CanRequest()
+function Module:CanRequest(reserved)
     local now = GetTime()
     while requests[1] and now - requests[1] >= 60 do
         table.remove(requests, 1)
     end
-    if #requests >= MAX_REQUESTS then
+    if #requests + (reserved or 0) >= MAX_REQUESTS then
         return false
     end
     local ready = API("IsThrottledMessageSystemReady")
@@ -95,6 +95,9 @@ function Module:FinishJob(job, message, uncertain, completed)
     end
     self:SetStatus(message)
     if self.Refresh then self:Refresh() end
+    if self.OnSnipeQueryFinished then
+        self:OnSnipeQueryFinished(job, message, uncertain)
+    end
 end
 
 function Module:Wake(job, delay)
@@ -183,6 +186,7 @@ local function ParseSearch(expression)
 end
 
 function Module:Search(expression)
+    if self.sniper then self:StopSniping("Sniping stopped: Manual search.") end
     local terms = ParseSearch(expression or "")
     if #terms > 50 then
         self:SetStatus("Use at most 50 different search terms.")
@@ -286,6 +290,7 @@ function Module:NextMultiSearch()
 end
 
 function Module:FullScan()
+    if self.sniper then self:StopSniping("Sniping stopped: Full scan.") end
     self:StartJob("full")
 end
 
@@ -601,6 +606,7 @@ function Module:OpenDetails(row, directQuery)
 end
 
 function Module:BackToBrowse()
+    if self.sniper then self:StopSniping("Sniping stopped.") end
     if self.job or self.purchase or not self.detailItem then return end
     if self.directQuery then
         -- Allow discovery of other variants even after a direct lookup.
@@ -952,7 +958,10 @@ function Module:Pump(job)
     end
 
     if job.phase == "ready" or job.phase == "page" then
-        if not self:CanRequest() then self:Wake(job, 0.05); return end
+        if not self:CanRequest(job.sniper and 2 or 0) then
+            self:Wake(job, 0.05)
+            return
+        end
         local page = job.phase == "page"
         job.phase = "reply"
         job.sent = true
@@ -1251,6 +1260,8 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", QueryError)
 
 UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.ahOpen = true
+    Module.sniper = nil
+    Module.sniperNotice = nil
     Module.purchaseSearchSignature = nil
     Module.purchaseItemSignature = nil
     Module.purchaseNotice = nil
@@ -1269,6 +1280,7 @@ end)
 
 UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     Module.ahOpen = false
+    if Module.sniper then Module:StopSniping("Sniping stopped: AH closed.") end
     if Module.OnPurchaseAHClosed then Module:OnPurchaseAHClosed() end
     Module.purchaseSnapshot = nil
     Module.multiSearch = nil

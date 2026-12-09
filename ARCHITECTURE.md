@@ -168,6 +168,13 @@ Safe rejections refresh the detail query and retain quantity; changed
 search or ItemKey resets it. Never claim refreshed results until
 complete detail data has arrived. Ambiguous submissions block further buys
 until reload after manual reconciliation. Never retry automatically.
+The single-commodity Sniper controller owns a session token and
+schedules only direct detail queries through the same query manager.
+Reserve two request slots during background scans, hold eligible
+results briefly for a click, and drain in-flight jobs on Stop.
+Purchase plans cap eligible units and freeze the target and total.
+Only a successful purchase event decrements the session remainder.
+No timer or search event may initiate a purchase.
 Retain the native AH until purchase and sell lifecycle support is tested. See
 [KamiUI_Auctions/README.md](KamiUI_Auctions/README.md) for the schema,
 known limitations and implementation phases.

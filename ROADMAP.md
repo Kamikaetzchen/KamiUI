@@ -85,7 +85,14 @@ A planned test is not a confirmed bug.
   to completion. Retest immediate quote confirmation without the
   additional local readiness gate; compare temporary chat timings
   (preflight, quote, confirm, result, total) and check for server drops.
-- [ ] Add price history plots, targeted Sniper watchlists and then
+- [ ] Owner confirmed three immediate-confirm purchases in 0.5.5,
+  with zero rounded milliseconds of preflight/confirm and about
+  1.2–1.4 seconds total. Retain timing diagnostics during sniper tests.
+- [ ] Validate integrated single-commodity sniper: price parsing,
+  unknown/ambiguous key, Stop while in flight, request reserve,
+  eligible hold, capped partial purchase, decrement only on success,
+  target completion, changed offers, tab/AH close and uncertain outcome.
+- [ ] Add price history plots, multi-item Sniper watchlists and then
   Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,
   vendor prices, crafting costs and Waylaid Crate fill-cost alternatives

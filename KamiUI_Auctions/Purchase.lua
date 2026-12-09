@@ -68,16 +68,29 @@ function Module:PurchasePlan(quantity, selected)
         commodity = request.commodity, name = request.row.name,
     }
     if request.commodity then
+        local sniper = self.sniper
+        if sniper then
+            local _, signature = self:CopyItemKey(request.key)
+            if snapshot.scope ~= sniper.scope
+                or signature ~= sniper.signature
+                or quantity ~= sniper.remaining then return nil end
+            plan.sniper, plan.maximum = sniper, sniper.maximum
+        end
         local remaining, total, available = quantity, 0, 0
         -- Scanner rows are sorted by price, independent of UI sorting.
         for _, row in ipairs(snapshot.rows) do
-            local qty = row.buyable or 0
-            available = available + qty
-            local take = math.min(qty, remaining)
-            total = total + take * row.price
-            remaining = remaining - take
+            if not plan.maximum or row.price <= plan.maximum then
+                local qty = row.buyable or 0
+                available = available + qty
+                local take = math.min(qty, remaining)
+                total = total + take * row.price
+                remaining = remaining - take
+            end
         end
-        if remaining > 0 or total <= 0 then return nil, available end
+        if total <= 0 or (remaining > 0 and not sniper) then
+            return nil, available
+        end
+        plan.quantity = quantity - remaining
         plan.total, plan.available = total, available
     else
         if quantity ~= 1 or not selected or not selected.auctionID
@@ -112,7 +125,8 @@ local function CheckLive(plan)
                 or not PositiveInteger(result.quantity)
                 or not PositiveInteger(result.unitPrice) then return false end
             if External(result) and Module:IsNumber(result.numOwnerItems)
-                and result.numOwnerItems == 0 then
+                and result.numOwnerItems == 0
+                and (not plan.maximum or result.unitPrice <= plan.maximum) then
                 tiers[#tiers + 1] = {
                     price = result.unitPrice, quantity = result.quantity,
                 }
@@ -180,6 +194,9 @@ function Module:FinishPurchase(plan, message, uncertain, refresh)
         -- Generic AH errors can occur after a successful purchase.
         -- Never permit a duplicate retry until the player has checked.
         self.purchaseBlocked = true
+        if self.sniper then
+            self:StopSniping("Sniping stopped: Purchase outcome unknown.", true)
+        end
         self.purchaseNotice = "Purchase outcome unknown. Check mail and gold."
         self.purchaseSnapshot = nil
         self.results = {}
@@ -187,6 +204,9 @@ function Module:FinishPurchase(plan, message, uncertain, refresh)
         self:SetStatus(message .. " Check mail/gold; reload before buying again.")
         if self.Refresh then self:Refresh() end
     elseif refresh then
+        if self.OnSnipePurchaseSucceeded then
+            self:OnSnipePurchaseSucceeded(plan)
+        end
         self:RefreshPurchaseResults(plan, message, true)
     else
         self:SetStatus(message)
@@ -315,7 +335,7 @@ UI:RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total)
         Module:CancelPurchase("Invalid quote.")
         return
     end
-    if total > plan.total then
+    if total > plan.total or (plan.maximum and unit > plan.maximum) then
         Module:CancelPurchase("Price increased.")
         return
     end

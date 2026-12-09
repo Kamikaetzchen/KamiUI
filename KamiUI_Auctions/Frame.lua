@@ -5,10 +5,10 @@ local Styles = UI.Styles
 local Palette = UI.Palette
 local GOLD_TINT = Palette.metallicTint.auctions
 
-local WIDTH, HEIGHT = 760, 574
+local WIDTH, HEIGHT = 760, 590
 local INSET = Styles.Metrics.windowContentInset
 local ROWS, ROW_HEIGHT = 15, 23
-local TABS = { "Browse", "Sell", "Auctions", "History", "Sniper" }
+local TABS = { "Browse", "Sell", "Auctions", "History" }
 local COLUMNS = {
     { key = "name", title = "Item", x = 28, width = 270 },
     { key = "quantity", title = "Qty", x = 302, width = 66 },
@@ -319,7 +319,11 @@ function Module:Refresh()
     if self.page == "Browse" and self.detailItem
         and self.purchaseSnapshot then
         for _, row in ipairs(self.results) do
-            if (row.buyable or 0) > 0 then self.selected = row; break end
+            if (row.buyable or 0) > 0
+                and (not self.sniper or row.price <= self.sniper.maximum) then
+                self.selected = row
+                break
+            end
         end
     end
     self.offset = 0
@@ -355,15 +359,25 @@ end
 
 function Module:UpdatePurchaseControls()
     local frame = self.frame
-    if not frame or not frame.buyBar then return end
+    if not frame or not frame.buyBar or not frame.snipeButton then return end
     local plan = self.purchase
-    local visible = self.page == "Browse" and self.detailItem ~= nil
+    local sniper = self.sniper
+    local visible = self.page == "Browse"
     frame.buyBar:SetShown(visible)
     if not visible then return end
+    Components:SetButtonText(frame.snipeButton, sniper and "Stop" or "Start")
+    frame.snipeButton:SetEnabled(sniper ~= nil or (self.ahOpen
+        and not self.job and not plan and not self.purchaseBlocked
+        and not self.queryUncertain))
+    frame.snipePrice:SetEnabled(not sniper and not plan)
+    frame.snipeNotice:SetText(self.sniperNotice or "")
+    Styles:SetTextColor(frame.snipeNotice,
+        self.sniperError and { 1, 0.28, 0.28, 1 } or Palette.muted)
+    frame.snipeNotice:SetShown(self.sniperNotice ~= nil)
     local quantity = tonumber(frame.buyQuantity:GetText())
     local preview, available = self:PurchasePlan(quantity, self.selected)
-    local commodity = self.detailItem.isCommodity == true
-    frame.buyQuantity:SetEnabled(commodity and not plan
+    local commodity = not self.detailItem or self.detailItem.isCommodity == true
+    frame.buyQuantity:SetEnabled(commodity and not plan and not sniper
         and not self.purchaseBlocked and not self.job)
     frame.buyCancel:SetShown(plan ~= nil and plan.phase ~= "submitted")
     frame.buyNotice:SetText(self.purchaseNotice or "")
@@ -371,15 +385,16 @@ function Module:UpdatePurchaseControls()
     local amount = plan and (plan.quoteTotal or plan.total)
         or preview and preview.total
     available = plan and plan.available or available
-    frame.buyTotal:SetText("Available: " .. (available or "-")
-        .. "  |  Total: " .. self:Money(amount))
+    frame.buyTotal:SetText((sniper and "Eligible: " or "Available: ")
+        .. (available or "-") .. "  |  Total: " .. self:Money(amount))
     local funds = UI:SafeCall(GetMoney)
     local affordable = amount and self:IsNumber(funds) and funds >= amount
     local enabled = not self.purchaseBlocked and not self.job
         and self.ahOpen and affordable and self:CanRequest()
         and not plan and preview
     frame.buyButton:SetEnabled(enabled and true or false)
-    Components:SetButtonText(frame.buyButton, plan and "Waiting..." or "Buy")
+    Components:SetButtonText(frame.buyButton, plan and "Waiting..."
+        or sniper and preview and ("Buy " .. preview.quantity) or "Buy")
     if self.purchaseBlocked then
         frame.buyTotal:SetText("Purchase locked: check mail/gold and reload.")
     end
@@ -390,12 +405,13 @@ local PLACEHOLDERS = {
         .. "Use the native auction house for now.",
     Auctions = "Auctions\n\nOwned auctions and cancellation are planned.\n"
         .. "Use the native auction house for now.",
-    Sniper = "Sniper\n\nWatchlists, live validation, deal selection and "
-        .. "player-initiated buying are planned.",
 }
 
 function Module:SetPage(page)
     if self.purchase and self.purchase.phase == "submitted" then return end
+    if self.sniper and page ~= "Browse" then
+        self:StopSniping("Sniping stopped.")
+    end
     if self.purchase then self:CancelPurchase() end
     local frame = self.frame
     frame.CancelCompletion()
@@ -522,6 +538,9 @@ function Module:CreateFrame()
             Module.historyFilter = self:GetText()
             Module:Refresh()
         elseif user and Module.page == "Browse" then
+            if Module.sniper then
+                Module:StopSniping("Sniping stopped: Search changed.")
+            end
             pending = nil
             Module.searchText = self:GetText()
         end
@@ -649,18 +668,59 @@ function Module:CreateFrame()
     frame.buyCancel = Button(buyBar, "Cancel", 70, function()
         Module:CancelPurchase()
     end)
-    -- Cancel stays out of the way of the fixed right-aligned controls.
-    frame.buyCancel:SetPoint("LEFT", buyBar, "LEFT", 0, 0)
+    -- Cancel is separate from the left-hand sniper controls.
+    frame.buyCancel:SetPoint("RIGHT", quantity, "LEFT", -8, 24)
     frame.buyTotal = Label(buyBar, 10)
-    frame.buyTotal:SetPoint("LEFT", buyBar, "LEFT", 78, 0)
+    frame.buyTotal:SetPoint("LEFT", buyBar, "LEFT", 256, 0)
     frame.buyTotal:SetPoint("RIGHT", quantity, "LEFT", -8, 0)
     frame.buyTotal:SetJustifyH("RIGHT")
     frame.buyNotice = Label(buyBar, 10, { 1, 0.28, 0.28, 1 })
-    frame.buyNotice:SetPoint("BOTTOMRIGHT", buyBar, "TOPRIGHT", 0, 3)
-    frame.buyNotice:SetPoint("BOTTOMLEFT", buyBar, "TOPLEFT", 0, 3)
+    frame.buyNotice:SetPoint("BOTTOMRIGHT", buyBar, "TOPRIGHT", 0, 20)
+    frame.buyNotice:SetPoint("BOTTOMLEFT", buyBar, "TOPLEFT", 0, 20)
     frame.buyNotice:SetJustifyH("RIGHT")
     frame.buyNotice:SetWordWrap(false)
     frame.buyNotice:Hide()
+
+    local snipePrice = CreateFrame("EditBox", nil, buyBar, "InputBoxTemplate")
+    snipePrice:SetSize(108, 24)
+    snipePrice:SetAutoFocus(false)
+    snipePrice:SetMaxLetters(32)
+    snipePrice:SetTextInsets(5, 5, 0, 0)
+    Components:StyleInput(snipePrice, {
+        metallic = true, frameColor = GOLD_TINT,
+    })
+    snipePrice:SetText("0g 00s 00c")
+    frame.snipePrice = snipePrice
+    local function NormalizePrice(box)
+        local amount = Module:ParseSnipePrice(box:GetText())
+        if amount then box:SetText(Module:FormatSnipePrice(amount)) end
+    end
+    snipePrice:SetScript("OnEditFocusLost", NormalizePrice)
+    snipePrice:SetScript("OnEnterPressed", function(box) box:ClearFocus() end)
+    snipePrice:SetScript("OnEscapePressed", function(box) box:ClearFocus() end)
+    frame.snipeButton = Button(buyBar, "Start", 60, function()
+        if Module.sniper then
+            Module:StopSniping("Sniping stopped.")
+        else
+            AcceptCompletion()
+            search:ClearFocus()
+            snipePrice:ClearFocus()
+            Module:StartSniping(search:GetText(), snipePrice:GetText(),
+                tonumber(quantity:GetText()))
+            quantity:ClearFocus()
+        end
+    end)
+    frame.snipeButton:SetPoint("LEFT", buyBar, "LEFT", 0, 0)
+    local maxLabel = Label(buyBar, 10)
+    maxLabel:SetText("Max / unit")
+    maxLabel:SetPoint("LEFT", frame.snipeButton, "RIGHT", 6, 0)
+    snipePrice:SetPoint("LEFT", maxLabel, "RIGHT", 6, 0)
+    frame.snipeNotice = Label(buyBar, 10, Palette.muted)
+    frame.snipeNotice:SetPoint("BOTTOMLEFT", buyBar, "TOPLEFT", 0, 3)
+    frame.snipeNotice:SetPoint("BOTTOMRIGHT", buyBar, "TOPRIGHT", -245, 3)
+    frame.snipeNotice:SetJustifyH("LEFT")
+    frame.snipeNotice:SetWordWrap(false)
+    frame.snipeNotice:Hide()
     buyBar:Hide()
 
     frame.placeholder = Label(frame, 12, Palette.muted)
@@ -674,6 +734,7 @@ function Module:CreateFrame()
         if elapsed >= 1 then elapsed = 0; Module:UpdateControls() end
     end)
     frame:SetScript("OnHide", function()
+        if Module.sniper then Module:StopSniping("Sniping stopped.") end
         if Module.purchase and Module.purchase.phase ~= "submitted" then
             Module:CancelPurchase()
         end
