@@ -490,6 +490,15 @@ function Module:ReadBrowse(job)
         if ap == bp then return (a.name or "") < (b.name or "") end
         return ap < bp
     end)
+    -- Sorting changes the row indices used for deduplication between
+    -- successive query groups. Rebuild the index before the next job.
+    if job.multi then
+        job.multi.byKey = {}
+        for index, row in ipairs(rows) do
+            local _, signature = self:CopyItemKey(row.itemKey)
+            if signature then job.multi.byKey[signature] = index end
+        end
+    end
     self.results = rows
     self.resultScope = job.scope
     local message = string.format("%d item keys found.", #rows)

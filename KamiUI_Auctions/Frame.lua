@@ -460,7 +460,9 @@ function Module:CreateFrame()
         end
     end
     search:SetScript("OnEnterPressed", Search)
-    search:SetScript("OnTabPressed", AcceptCompletion)
+    search:SetScript("OnTabPressed", function()
+        if Module.page == "Browse" then AcceptCompletion() end
+    end)
     search:SetScript("OnEscapePressed", function(self)
         CancelCompletion()
         self:ClearFocus()
