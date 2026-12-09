@@ -2,10 +2,11 @@ local UI = KamiUI
 local Module = UI:GetModule("Auctions")
 
 local COOLDOWN = 900
-local PACE = 1
-local MAX_REQUESTS = 60
+-- Local conservative ceiling across all AH request attempts. The
+-- documented 100/minute limit concerns detailed search calls; native
+-- readiness still controls actual throughput and any burst limits.
+local MAX_REQUESTS = 100
 local requests = {}
-local lastRequest = -math.huge
 
 local function API(name, ...)
     local fn = C_AuctionHouse and C_AuctionHouse[name]
@@ -27,7 +28,7 @@ function Module:CanRequest()
     while requests[1] and now - requests[1] >= 60 do
         table.remove(requests, 1)
     end
-    if #requests >= MAX_REQUESTS or now - lastRequest < PACE then
+    if #requests >= MAX_REQUESTS then
         return false
     end
     local ready = API("IsThrottledMessageSystemReady")
@@ -37,8 +38,7 @@ end
 local function Send(name, ...)
     local fn = C_AuctionHouse and C_AuctionHouse[name]
     if type(fn) ~= "function" then return false end
-    lastRequest = GetTime()
-    requests[#requests + 1] = lastRequest
+    requests[#requests + 1] = GetTime()
     return pcall(fn, ...)
 end
 
@@ -520,7 +520,7 @@ function Module:Pump(job)
     end
 
     if job.phase == "ready" or job.phase == "page" then
-        if not self:CanRequest() then self:Wake(job, 0.2); return end
+        if not self:CanRequest() then self:Wake(job, 0.05); return end
         local page = job.phase == "page"
         job.phase = "reply"
         job.sent = true
@@ -576,10 +576,11 @@ function Module:Pump(job)
                 or "Searching for matching items...")
         end
     elseif job.phase == "reply" and job.dirty then
-        -- A native send may clear the result buffer before the actual
-        -- server reply arrives. Coalesce ordinary and receive events.
-        if job.kind ~= "full" and (now - job.changedAt < 0.4
-            or now - job.sentAt < 0.6) then
+        -- Keep the cache-clear guard for generic update events. A
+        -- matching explicit NEW_RESULTS_RECEIVED signal already proves
+        -- receipt; read it on the deferred pump without a fixed delay.
+        if job.kind ~= "full" and not job.received
+            and (now - job.changedAt < 0.4 or now - job.sentAt < 0.6) then
             self:Wake(job, 0.2)
             return
         end

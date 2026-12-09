@@ -44,7 +44,9 @@ A planned test is not a confirmed bug.
   browse after detail, and the shared vertical scrollbar. Owner observed
   the two-stage search status; distinguish item search from price
   loading. Validate clickable numeric/name sorting (missing values last)
-  and colored currency suffixes.
+  and colored currency suffixes. Retest response latency after removing
+  fixed pacing and allowing confirmed replies to skip the generic
+  settling guard; verify native throttling and consecutive queries.
 - [ ] Add price history plots, targeted Sniper watchlists and safe
   purchase state machine, then Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

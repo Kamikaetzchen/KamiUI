@@ -119,8 +119,9 @@ hide realm names and restrict API values.
 ## Auctions
 
 The independent Auctions module owns one asynchronous native AH query
-at a time. Gate submissions on server readiness, local pacing and a
-rolling request cap. A full scan uses the native 15-minute account-wide
+at a time. Gate submissions on native readiness and a local rolling
+request cap of 100 attempts per minute, without a fixed inter-request
+interval. A full scan uses the native 15-minute account-wide
 cooldown, reads the 0-based replicate buffer in chunks, and records
 local observations separately from complete-depth daily references.
 Never treat a browse summary or a historical price as a live auction

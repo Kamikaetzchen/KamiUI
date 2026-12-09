@@ -36,13 +36,17 @@ bid, sale or cancellation API is invoked by this version.
   The conservative local account-wide 900-second cooldown
   starts at request submission. Other addons may have used the server
   cooldown; local readiness alone cannot prove a full scan is permitted.
-- One active query at a time; require native readiness plus one second
-  pacing and at most 60 local attempts per rolling minute. The Forever
+- One active query at a time; require native readiness and at most
+  100 local attempts (including browse, pagination and replicate) per
+  rolling minute. No fixed minimum request interval. The Forever
   generated API documentation states 100 calls/minute for detailed
-  SendSearchQuery/SendSellSearchQuery. This is not a measured limit for
-  all browse calls. Request more browse pages before recording results.
-  Use explicit native new-results events and coalesce updates before
-  reading. Ignore synchronous generic cache-clear notifications; an
+  SendSearchQuery/SendSellSearchQuery; the native burst and refill
+  policy is not established. The local ceiling is intentionally shared
+  across request types, not a claim about their server limits.
+  Request more browse pages before recording results. Process matching
+  explicit new-results events on the deferred pump without the generic
+  400/600 ms settling guard. Retain the guard for ordinary updates.
+  Ignore synchronous generic cache-clear notifications; an
   unconfirmed nonempty browse fallback must match the requested name.
   Do not accept an empty cache as a result without a receive signal or
   server acknowledgement and an update.
