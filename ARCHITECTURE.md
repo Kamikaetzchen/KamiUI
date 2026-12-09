@@ -174,7 +174,9 @@ Allow one delayed read-only retry for the initial refresh if a native
 drop occurs before any send/ack/result evidence; never retry generic
 or ambiguous query errors. Preserve the active sniper's two reserved
 request slots on refresh. Temporarily print query-error event names
-and readable arguments/phase/timing outside debug. Never retry a
+and readable arguments/phase/timing outside debug, except the known
+late DatabaseError after a price-increase cancellation before sending
+the refresh; that line is debug-only. Never retry a
 purchase without a new hardware click. Never claim refreshed results
 until complete detail data has arrived. Ambiguous submissions block further buys
 until manual reconciliation followed by explicit two-click Unlock or

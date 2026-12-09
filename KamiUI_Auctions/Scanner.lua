@@ -1333,7 +1333,19 @@ local function QueryError(event, ...)
     -- A late purchase error during the quiet period is not evidence
     -- that the new search failed: its request has not been made.
     if job.phase == "ready" and not job.sent and job.purchaseRefresh then
-        ReportQueryError(job, event, "before refresh send; ignored", ...)
+        local code = ...
+        local errors = Enum and Enum.AuctionHouseError
+        -- Owner observed this late DatabaseError after every sampled
+        -- price increase cancellation. It is not a rejection of the
+        -- unsent refresh. Keep it visible only with debug enabled.
+        local knownCancelError = job.purchaseRefresh == "Price increased."
+            and event == "AUCTION_HOUSE_SHOW_ERROR"
+            and Module:IsNumber(code) and errors
+            and errors.DatabaseError ~= nil
+            and code == errors.DatabaseError
+        if not knownCancelError or Module.purchaseDebug then
+            ReportQueryError(job, event, "before refresh send; ignored", ...)
+        end
         return
     end
     if job.phase ~= "reply" then return end

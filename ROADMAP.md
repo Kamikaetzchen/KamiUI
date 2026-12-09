@@ -126,8 +126,14 @@ A planned test is not a confirmed bug.
   log late/rejected query events and readable codes in normal chat.
   One retry only for a native drop without send/response evidence;
   other uncertain queries still require reopening AH. Keep remaining
-  quantity and all buy safeguards. Move temporary query diagnostics
-  behind debug after investigation.
+  quantity and all buy safeguards. Owner confirmed continued sniping
+  after several explicit failures and repeated price-increase
+  cancellations; four sampled cancellations showed DatabaseError (10)
+  99-206ms into the refresh job, before the search was sent. In 0.6.7
+  move only this specific ignored event to debug; keep diagnostics for
+  actual query rejection and other errors. Confirm normal chat stays
+  clean and the debug toggle still exposes the ignored event. Exact
+  server-side cause remains unknown.
 - [ ] Add price history plots, multi-item Sniper watchlists and then
   Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

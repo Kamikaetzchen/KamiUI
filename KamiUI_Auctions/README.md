@@ -89,6 +89,9 @@ remain unimplemented.
   rejection, pagination request or ambiguous in-flight query.
   Temporarily log query-error event names, readable arguments/enum
   names and phase/timing in normal chat; return to debug after diagnosis.
+  The observed DatabaseError after a price-increase cancellation is
+  debug-only if the refresh has not yet been sent. Other errors and
+  errors after sending a query retain their diagnostics and handling.
 - Browse detail buy bar: right-aligned Available, Total, quantity,
   Buy. Cancel appears at the left while awaiting a commodity quote.
   Show a small red outcome notice above the controls. Preserve quantity
