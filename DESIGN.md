@@ -28,7 +28,11 @@ unknown or ambiguous exact names filter Browse by full name. Duplicate
 display names expose the native key signature for explicit selection.
 Back can explicitly discover other matching items. Keep the header
 free of market identity;
-unimplemented tabs explicitly say so. Later, auto-select a validated
+unimplemented tabs explicitly say so. Anchor item tooltips at the cursor
+right with a downward offset. Detail view has a bottom buy bar (quantity,
+Buy/Confirm, Cancel and total). Commodities buy cheapest eligible units;
+individual gear uses the selected listing. Auto-select the first eligible
+detail row without initiating a transaction. Later, auto-select a validated
 Sniper deal without auto-buying and keep the buy target stable during
 a player-initiated transaction. Remove unavailable deals and block
 unresolved purchase retries. Keep price and derived economic tooltip

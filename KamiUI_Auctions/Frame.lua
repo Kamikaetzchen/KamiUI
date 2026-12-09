@@ -5,7 +5,7 @@ local Styles = UI.Styles
 local Palette = UI.Palette
 local GOLD_TINT = Palette.metallicTint.auctions
 
-local WIDTH, HEIGHT = 760, 526
+local WIDTH, HEIGHT = 760, 558
 local INSET = Styles.Metrics.windowContentInset
 local ROWS, ROW_HEIGHT = 15, 23
 local TABS = { "Browse", "Sell", "Auctions", "History", "Sniper" }
@@ -60,6 +60,7 @@ local function MakeRow(parent, index)
         row.cells[column.key] = text
     end
     row:SetScript("OnClick", function(self)
+        if Module.purchase then return end
         if Module.page == "Browse" and not Module.detailItem
             and self.data and self.data.itemKey then
             Module:OpenDetails(self.data)
@@ -72,7 +73,7 @@ local function MakeRow(parent, index)
         local data = self.data
         if not data then return end
         self.highlight:Show()
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT", 12, -20)
         if Module:IsString(data.link) then
             GameTooltip:SetHyperlink(data.link)
         else
@@ -266,6 +267,7 @@ function Module:RenderRows()
         thumb:SetHeight(math.max(18, scrollbar:GetHeight() * fraction))
     end
     self.syncingScroll = false
+    self:UpdatePurchaseControls()
 
     local selected = self.selected
     local item = self:GetHistoryItem(selected, self:ViewScope())
@@ -314,6 +316,15 @@ function Module:Refresh()
         self.viewRows = {}
     end
     self.selected = nil
+    if self.page == "Browse" and self.detailItem
+        and self.purchaseSnapshot then
+        if frame.buyQuantity and not self.purchase then
+            frame.buyQuantity:SetText("1")
+        end
+        for _, row in ipairs(self.results) do
+            if (row.buyable or 0) > 0 then self.selected = row; break end
+        end
+    end
     self.offset = 0
     self:SortRows()
     self:RenderRows()
@@ -324,7 +335,8 @@ function Module:UpdateControls()
     local frame = self.frame
     if not frame then return end
     frame.status:SetText(self.status)
-    local ready = self.ahOpen and not self.job and not self.queryUncertain
+    local ready = self.ahOpen and not self.job and not self.purchase
+        and not self.queryUncertain
     frame.searchButton:SetEnabled(ready == true)
     local remaining = self:FullScanRemaining()
     Components:SetButtonText(frame.scanButton, remaining > 0
@@ -333,8 +345,43 @@ function Module:UpdateControls()
     frame.scanButton:SetEnabled(ready == true and remaining == 0
         and self:GetMarketKey() ~= nil)
     frame.back:SetShown(self.page == "Browse" and self.detailItem ~= nil)
-    frame.back:SetEnabled(not self.job)
+    frame.back:SetEnabled(not self.job and not self.purchase)
     self:UpdateColumnLabels()
+    self:UpdatePurchaseControls()
+end
+
+function Module:UpdatePurchaseControls()
+    local frame = self.frame
+    if not frame or not frame.buyBar then return end
+    local plan = self.purchase
+    local visible = self.page == "Browse" and self.detailItem ~= nil
+    frame.buyBar:SetShown(visible)
+    if not visible then return end
+    local quantity = tonumber(frame.buyQuantity:GetText())
+    local preview, available = self:PurchasePlan(quantity, self.selected)
+    local commodity = self.detailItem.isCommodity == true
+    frame.buyQuantity:SetEnabled(commodity and not plan
+        and not self.purchaseBlocked and not self.job)
+    frame.buyCancel:SetShown(plan ~= nil and plan.phase ~= "submitted")
+    local amount = plan and (plan.quoteTotal or plan.total)
+        or preview and preview.total
+    frame.buyTotal:SetText("Total: " .. self:Money(amount)
+        .. (not plan and available and "  |  Available: " .. available or ""))
+    local funds = UI:SafeCall(GetMoney)
+    local affordable = amount and self:IsNumber(funds) and funds >= amount
+    local enabled = not self.purchaseBlocked and not self.job
+        and self.ahOpen and affordable and self:CanRequest()
+        and (plan and plan.phase == "quoted" or not plan and preview)
+    frame.buyButton:SetEnabled(enabled and true or false)
+    Components:SetButtonText(frame.buyButton,
+        plan and (plan.phase == "quoted" and "Confirm" or "Waiting...")
+        or "Buy")
+    if self.purchaseBlocked then
+        frame.buyTotal:SetText("Purchase locked: check mail/gold and reload.")
+    elseif not plan and not preview then
+        frame.buyTotal:SetText(available and ("Available: " .. available)
+            or "Select an available auction.")
+    end
 end
 
 local PLACEHOLDERS = {
@@ -347,6 +394,8 @@ local PLACEHOLDERS = {
 }
 
 function Module:SetPage(page)
+    if self.purchase and self.purchase.phase == "submitted" then return end
+    if self.purchase then self:CancelPurchase() end
     local frame = self.frame
     frame.CancelCompletion()
     self.page = page
@@ -566,6 +615,50 @@ function Module:CreateFrame()
     frame.details:SetJustifyH("LEFT")
     frame.details:SetJustifyV("TOP")
 
+    local buyBar = CreateFrame("Frame", nil, frame)
+    buyBar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", INSET, 8)
+    buyBar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -INSET, 8)
+    buyBar:SetHeight(26)
+    frame.buyBar = buyBar
+    local quantityLabel = Label(buyBar, 10)
+    quantityLabel:SetPoint("LEFT", buyBar, "LEFT", 0, 0)
+    quantityLabel:SetText("Qty")
+    local quantity = CreateFrame("EditBox", nil, buyBar, "InputBoxTemplate")
+    quantity:SetSize(64, 24)
+    quantity:SetPoint("LEFT", quantityLabel, "RIGHT", 6, 0)
+    quantity:SetAutoFocus(false)
+    quantity:SetNumeric(true)
+    quantity:SetMaxLetters(6)
+    quantity:SetTextInsets(5, 5, 0, 0)
+    Components:StyleInput(quantity, {
+        metallic = true, frameColor = GOLD_TINT,
+    })
+    quantity:SetText("1")
+    frame.buyQuantity = quantity
+    quantity:SetScript("OnTextChanged", function()
+        Module:UpdatePurchaseControls()
+    end)
+    quantity:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    quantity:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    frame.buyButton = Button(buyBar, "Buy", 92, function()
+        quantity:ClearFocus()
+        if Module.purchase then
+            Module:ConfirmPurchase()
+        else
+            Module:BeginPurchase(tonumber(quantity:GetText()), Module.selected)
+        end
+    end)
+    frame.buyButton:SetPoint("LEFT", quantity, "RIGHT", 6, 0)
+    frame.buyCancel = Button(buyBar, "Cancel", 70, function()
+        Module:CancelPurchase()
+    end)
+    frame.buyCancel:SetPoint("LEFT", frame.buyButton, "RIGHT", 5, 0)
+    frame.buyTotal = Label(buyBar, 10)
+    frame.buyTotal:SetPoint("LEFT", frame.buyCancel, "RIGHT", 8, 0)
+    frame.buyTotal:SetPoint("RIGHT", buyBar, "RIGHT", 0, 0)
+    frame.buyTotal:SetJustifyH("LEFT")
+    buyBar:Hide()
+
     frame.placeholder = Label(frame, 12, Palette.muted)
     frame.placeholder:SetPoint("CENTER")
     frame.placeholder:SetWidth(WIDTH - 2 * INSET)
@@ -577,6 +670,10 @@ function Module:CreateFrame()
         if elapsed >= 1 then elapsed = 0; Module:UpdateControls() end
     end)
     frame:SetScript("OnHide", function()
+        if Module.purchase and Module.purchase.phase ~= "submitted" then
+            Module:CancelPurchase()
+        end
+        frame.buyQuantity:ClearFocus()
         frame.search:ClearFocus()
         CancelCompletion()
         GameTooltip:Hide()

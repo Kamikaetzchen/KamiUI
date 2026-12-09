@@ -1,10 +1,10 @@
 # KamiUI Auctions
 
-Initial, read-only foundation for an integrated Aux-style auction house
-and targeted sniper. No external service, Aux dependency, purchase,
-bid, sale or cancellation API is invoked by this version.
+Integrated Aux-style auction browser and player-initiated buyouts.
+No external service or Aux dependency. Selling, cancellation of posted
+auctions and sniper remain unimplemented.
 
-## Current iteration (0.4.x)
+## Current iteration (0.5.x)
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
@@ -39,8 +39,9 @@ bid, sale or cancellation API is invoked by this version.
 - Browse summaries show one row per item key. A single resolved Exact
   match automatically opens details; click a summary for other searches. Complete commodity pages are grouped by identical unit
   prices, sorted ascending. Equipment remains in native buyout buckets
-  (no bid-only rows yet). Quantities include own listings; no buy
-  authorization is derived from these rows. Back returns to summaries.
+  (no bid-only rows yet). Displayed quantities include own listings.
+  Only complete live detail results can authorize purchases; Back
+  returns to summaries.
   Result icons use the shared item-slot quality decoration, and the
   list has thin gold top/bottom dividers. Use the mouse wheel or the
   shared styled vertical scrollbar, with a
@@ -82,9 +83,22 @@ bid, sale or cancellation API is invoked by this version.
   replicate events are ignored when no full scan owns them.
   Uncertain browse/detail replies still require reopening the AH;
   no automatic request retries.
-- The native AH is deliberately left intact and accessible for purchases
-  and selling while this module is read-only. Move/close our window to
-  use it. Do not run competing scanners or native searches during an
+- Browse detail buy bar: quantity, Buy, total and Confirm/Cancel.
+  Commodities use the cheapest eligible available units across tiers,
+  excluding rows with own/account items or unreadable ownership.
+  Gear requires a selected individual auction (quantity 1), exact
+  native auction ID and link. No bulk equipment buys or bids.
+  Recheck the native result buffer and available gold on Buy.
+  A commodity quote must not exceed the displayed total; Confirm
+  checks quote duration and funds. A second explicit click submits
+  ConfirmCommoditiesPurchase or the exact PlaceBid buyout.
+  No automatic purchase or retry. Confirmed outcomes refresh detail
+  rows; ambiguous errors/timeouts lock purchases for this session
+  and clear offers. Check mail and gold before reloading. Closing the
+  AH during submission is also ambiguous. Purchase/quote events have
+  no unique request token: do not use other AH addons/native purchase
+  controls concurrently. The native AH remains available for selling
+  and unsupported purchases. Move/close our window to use it. Do not run competing scanners or native searches during an
   Auctions query: native result events have no unique request token.
   Disable Aux/Sniper while testing. No frame suppression is attempted
   until the replacement supports the native purchase/sell lifecycle.
@@ -139,8 +153,9 @@ changed yet.
 
 ## Next phases
 
-- Validate native detail search, pagination, complete depth and local
-  column sorting; add filters, richer charts and safe buy state machine.
+- Validate native detail search, pagination, complete depth, local
+  column sorting and the new purchase state machine; add filters and
+  richer charts.
 - Targeted watchlist with absolute and relative ceilings, quantities and
   budget. Automatically focus a validated deal, never automatically
   buy; retire vanished offers; uncertain purchase outcomes must lock

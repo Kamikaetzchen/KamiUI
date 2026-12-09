@@ -66,9 +66,14 @@ A planned test is not a confirmed bug.
 - [ ] Validate always-on inline completion and /exact acceptance,
   mixed semicolon queries, native batch response membership/pagination,
   deduplicated combined summaries and detail/Back navigation. Retest
-  shared rarity decoration and thin gold result separators.
-- [ ] Add price history plots, targeted Sniper watchlists and safe
-  purchase state machine, then Sell/owned auctions.
+  shared rarity decoration and thin gold result separators. Owner
+  confirmed fast search and generally working presentation.
+- [ ] Validate cursor tooltip and the buy bar with small commodity
+  quantities across tiers, quote expiration/change, exact individual
+  gear buyout, own offers, insufficient gold, cancellation, success
+  refresh and ambiguous error/close handling. No automatic retries.
+- [ ] Add price history plots, targeted Sniper watchlists and then
+  Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,
   vendor prices, crafting costs and Waylaid Crate fill-cost alternatives
   to configurable item tooltips; integrate the core price API with

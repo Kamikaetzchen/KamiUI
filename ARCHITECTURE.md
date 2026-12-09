@@ -151,8 +151,12 @@ completed rows on failure. Inferred keys and free text use Browse.
 Back from a direct query enables discovery of unseen variants.
 Never treat a browse summary or a historical price as a live auction
 or confirmed sale. Market identity is region/ruleset/faction; unknown
-scope does not persist data. Retain the native AH until replacement
-purchase and sell lifecycle support is tested. See
+scope does not persist data. Player-initiated buys own the AH until quote cancellation or outcome.
+Complete live detail data, ownership, price and funds gate the purchase;
+a separate explicit confirmation submits the server quote or exact
+individual auction buyout. Ambiguous submissions block further buys
+until reload after manual reconciliation. Never retry automatically.
+Retain the native AH until purchase and sell lifecycle support is tested. See
 [KamiUI_Auctions/README.md](KamiUI_Auctions/README.md) for the schema,
 known limitations and implementation phases.
 

@@ -42,6 +42,12 @@ local function Send(name, ...)
     return pcall(fn, ...)
 end
 
+-- Purchases share the same local request accounting and native gate.
+function Module:SendPurchaseRequest(name, ...)
+    if not self:CanRequest() then return false end
+    return Send(name, ...)
+end
+
 function Module:FinishJob(job, message, uncertain, completed)
     if self.job ~= job then return end
     self.job = nil
@@ -87,6 +93,10 @@ function Module:Wake(job, delay)
 end
 
 function Module:StartJob(kind, query)
+    if self.purchase then
+        self:SetStatus("Finish or cancel the current purchase first.")
+        return
+    end
     if not self.ahOpen then
         self:SetStatus("Visit an auctioneer first.")
         return
@@ -119,6 +129,7 @@ function Module:StartJob(kind, query)
         phase = "ready", deadline = GetTime() + 15,
     }
     self.job = job
+    self.purchaseSnapshot = nil
     if kind == "browse" then
         self.results = self.multiSearch and self.multiSearch.rows or {}
         self.summaryResults = nil
@@ -189,7 +200,8 @@ function Module:SearchSingle(query, exact)
 end
 
 function Module:StartMultiSearch(terms)
-    if not self.ahOpen or self.job or self.queryUncertain then
+    if not self.ahOpen or self.job or self.purchase
+        or self.queryUncertain then
         self:SetStatus("Auction house is not ready for a new search.")
         return
     end
@@ -528,7 +540,7 @@ local function SameKey(a, b)
 end
 
 function Module:OpenDetails(row, directQuery)
-    if self.job or (self.detailItem and not directQuery)
+    if self.job or self.purchase or (self.detailItem and not directQuery)
         or not row or not row.itemKey then
         return
     end
@@ -554,7 +566,7 @@ function Module:OpenDetails(row, directQuery)
 end
 
 function Module:BackToBrowse()
-    if self.job or not self.detailItem then return end
+    if self.job or self.purchase or not self.detailItem then return end
     if self.directQuery then
         -- Allow discovery of other variants even after a direct lookup.
         -- For a known random suffix use the prefix before the final
@@ -639,17 +651,35 @@ function Module:ReadDetails(job)
                     link = self:IsString(link) and link or source.link,
                     price = price, quantity = qty, seenAt = now,
                     source = "detail", isDetail = true,
+                    isCommodity = request.commodity,
                 }
+                local account = result.containsAccountItem
+                local own = result.containsOwnerItem
+                local external = UI:CanAccessValue(account)
+                    and account == false and UI:CanAccessValue(own)
+                    and own == false
                 if request.commodity then
+                    local ownerCount = result.numOwnerItems
+                    row.buyable = external and self:IsNumber(ownerCount)
+                        and ownerCount == 0 and qty or 0
                     local group = groups[price]
                     if group then
                         group.quantity = group.quantity + qty
+                        group.buyable = group.buyable + row.buyable
                     else
                         groups[price] = row
                         rows[#rows + 1] = row
                     end
                 else
-                    -- Keep different equipment auction buckets separate.
+                    -- Only an individual, non-owned auction with an
+                    -- exact ID and link is eligible for a buyout.
+                    local auctionID = result.auctionID
+                    if external and qty == 1
+                        and self:IsNumber(auctionID) and auctionID > 0
+                        and auctionID % 1 == 0 and self:IsString(link) then
+                        row.auctionID = auctionID
+                        row.buyable = 1
+                    end
                     rows[#rows + 1] = row
                 end
                 tiers[price] = (tiers[price] or 0) + qty
@@ -678,6 +708,10 @@ function Module:ReadDetails(job)
     end
     self.results = rows
     self.resultScope = job.scope
+    if invalid == 0 and job.scope and job.scope == self:GetMarketKey() then
+        self.purchaseSnapshot = { request = request, rows = rows,
+            scope = job.scope }
+    end
     local message = string.format("%s: %d %s, %d buyout units.",
         source.name or ("Item " .. source.itemID), #rows,
         request.commodity and "price tiers" or "auction buckets",
@@ -1182,6 +1216,7 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", QueryError)
 UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.ahOpen = true
     Module.multiSearch = nil
+    Module.purchaseSnapshot = nil
     Module.queryUncertain = false
     Module.results = {}
     Module.summaryResults = nil
@@ -1194,6 +1229,8 @@ end)
 
 UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     Module.ahOpen = false
+    if Module.OnPurchaseAHClosed then Module:OnPurchaseAHClosed() end
+    Module.purchaseSnapshot = nil
     Module.multiSearch = nil
     Module.job = nil
     Module.results = {}
