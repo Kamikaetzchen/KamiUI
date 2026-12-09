@@ -153,13 +153,18 @@ Never treat a browse summary or a historical price as a live auction
 or confirmed sale. Market identity is region/ruleset/faction; unknown
 scope does not persist data. Player-initiated buys own the AH until quote cancellation or outcome.
 Complete live detail data, ownership, price and funds gate the purchase;
-a separate explicit confirmation submits the server quote or exact
-individual auction buyout. Reserve the local request budget separately
-and invoke purchase APIs directly in the hardware click stack, never
-via a generic pcall wrapper or deferred task. Record pending purchase
-state before submission but defer button/focus changes until after the
-native call, or until a synchronous outcome event. Native ready events
-refresh the UI immediately. Ambiguous submissions block further buys
+freeze the clicked quantity and total. Complete a commodity quote
+automatically only within that cap, with valid duration and funds,
+and submit an exact individual auction buyout on the click. Reserve
+the local request budget separately. Restricted StartCommoditiesPurchase
+and PlaceBid must remain in the hardware click stack without pcall;
+unrestricted ConfirmCommoditiesPurchase may complete the clicked
+plan on the quote/ready event. Record pending state before submission
+but defer button/focus changes until after restricted native calls or
+synchronous outcome events. Native ready events refresh the UI.
+Safe rejections refresh the detail query and retain quantity; changed
+search or ItemKey resets it. Never claim refreshed results until
+complete detail data has arrived. Ambiguous submissions block further buys
 until reload after manual reconciliation. Never retry automatically.
 Retain the native AH until purchase and sell lifecycle support is tested. See
 [KamiUI_Auctions/README.md](KamiUI_Auctions/README.md) for the schema,

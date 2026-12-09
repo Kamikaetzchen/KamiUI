@@ -53,6 +53,12 @@ end
 function Module:FinishJob(job, message, uncertain, completed)
     if self.job ~= job then return end
     self.job = nil
+    if job.purchaseRefresh then
+        local refreshed = not uncertain and self.purchaseSnapshot
+            and self.purchaseSnapshot.request == job.query
+        self.purchaseNotice = job.purchaseRefresh .. " Nothing bought. "
+            .. (refreshed and "Prices refreshed." or "Price refresh incomplete.")
+    end
     -- Result events have no request token. After an uncertain in-flight
     -- request, require reopening the AH before accepting another one.
     -- Replicate replies have their own buffer and event channel.
@@ -175,6 +181,21 @@ function Module:Search(expression)
     if #terms > 50 then
         self:SetStatus("Use at most 50 different search terms.")
         return
+    end
+    if #terms > 0 and self.ahOpen and not self.job
+        and not self.purchase and not self.queryUncertain then
+        local parts = {}
+        for _, term in ipairs(terms) do
+            parts[#parts + 1] = term.name:lower()
+                .. (term.exact and "/exact" or "")
+        end
+        local signature = table.concat(parts, ";")
+        if signature ~= self.purchaseSearchSignature then
+            self.purchaseSearchSignature = signature
+            self.purchaseItemSignature = nil
+            self.purchaseNotice = nil
+            if self.ResetPurchaseQuantity then self:ResetPurchaseQuantity() end
+        end
     end
     if #terms > 1 then
         self:StartMultiSearch(terms)
@@ -556,6 +577,12 @@ function Module:OpenDetails(row, directQuery)
         commodity = row.isCommodity, id = row.itemID,
     }
     if self:StartJob("detail", request) then
+        local _, signature = self:CopyItemKey(row.itemKey)
+        if signature ~= self.purchaseItemSignature then
+            self.purchaseItemSignature = signature
+            self.purchaseNotice = nil
+            if self.ResetPurchaseQuantity then self:ResetPurchaseQuantity() end
+        end
         self.summaryResults = not directQuery and self.results or nil
         self.directQuery = directQuery
         self.detailItem = row
@@ -1218,6 +1245,10 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", QueryError)
 
 UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.ahOpen = true
+    Module.purchaseSearchSignature = nil
+    Module.purchaseItemSignature = nil
+    Module.purchaseNotice = nil
+    if Module.ResetPurchaseQuantity then Module:ResetPurchaseQuantity() end
     Module.multiSearch = nil
     Module.purchaseSnapshot = nil
     Module.queryUncertain = false

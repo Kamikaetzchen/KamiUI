@@ -84,7 +84,9 @@ auctions and sniper remain unimplemented.
   Uncertain browse/detail replies still require reopening the AH;
   no automatic request retries.
 - Browse detail buy bar: right-aligned Available, Total, quantity,
-  Buy/Confirm. Cancel appears at the left during a pending purchase.
+  Buy. Cancel appears at the left while awaiting a commodity quote.
+  Show a small red outcome notice above the controls. Preserve quantity
+  on same-item refreshes; reset to one for a new search or ItemKey.
   Update button readiness on AUCTION_HOUSE_THROTTLED_SYSTEM_READY;
   keep the periodic update as a fallback for the local rolling cap.
   Commodities use the cheapest eligible available units across tiers,
@@ -92,20 +94,23 @@ auctions and sniper remain unimplemented.
   Gear requires a selected individual auction (quantity 1), exact
   native auction ID and link. No bulk equipment buys or bids.
   Recheck the native result buffer and available gold on Buy.
-  A commodity quote must not exceed the displayed total; Confirm
-  checks quote duration and funds. A second explicit click submits
-  ConfirmCommoditiesPurchase or the exact PlaceBid buyout.
-  Call native purchase APIs directly in the click stack, without the
-  query pcall wrapper; StartCommoditiesPurchase takes item ID and
-  quantity. Reserve request accounting separately and arm timeouts
-  before the call. Owner also observed ADDON_ACTION_BLOCKED with
-  direct calls. Do not disable the clicked button or clear input focus
-  before the native call; explicitly register LeftButtonUp. This
-  isolates a possible click-context issue, not a confirmed fix.
-  Validate in-game; if still blocked, compare native/Aux buys with
-  other addons disabled and use taint diagnostics before further changes.
-  No automatic purchase or retry. Confirmed outcomes refresh detail
-  rows; ambiguous errors/timeouts lock purchases for this session
+  Freeze quantity and displayed total at Buy. Automatically complete
+  a commodity quote at or below that total, only while the quote
+  remains valid, funds suffice and request readiness permits. Wait
+  for readiness without repeating a sent buy. Gear uses the selected
+  exact PlaceBid buyout directly on the click. StartCommoditiesPurchase
+  and PlaceBid stay in the hardware click stack, without the query
+  pcall wrapper. ConfirmCommoditiesPurchase is unrestricted in the
+  generated Forever API and can complete the clicked plan from its
+  quote event. Reserve request accounting and arm timeouts before
+  submission. Do not disable the clicked button or clear input focus
+  before restricted calls; register LeftButtonUp. Owner confirmed a
+  successful commodity buy after that change in 0.5.3.
+  No automatic initiation or retry. Safe pre-payment rejection and
+  explicit gear ItemNotFound refresh detail rows, retain quantity and
+  select the cheapest eligible row. Only report refreshed prices after
+  complete results. Confirmed success also refreshes. Ambiguous
+  errors/timeouts lock purchases for this session
   and clear offers. Check mail and gold before reloading. Closing the
   AH during submission is also ambiguous. Purchase/quote events have
   no unique request token: do not use other AH addons/native purchase

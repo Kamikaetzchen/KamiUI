@@ -124,16 +124,25 @@ local function CheckLive(plan)
     return false
 end
 
-function Module:RefreshPurchaseResults(plan, message)
+function Module:RefreshPurchaseResults(plan, message, bought)
     self.purchaseSnapshot = nil
     self.results = {}
     self.selected = nil
+    self.purchaseNotice = not bought
+        and (message .. " Nothing bought. Refreshing prices...") or nil
     self:SetStatus(message)
     if self.Refresh then self:Refresh() end
     if self.ahOpen and not self.job
         and self:GetMarketKey() == plan.scope and self.detailItem then
-        -- Keep the original Back navigation and refresh only the detail.
-        self:StartJob("detail", plan.request)
+        -- Keep the original Back navigation and quantity.
+        if self:StartJob("detail", plan.request) then
+            if not bought then self.job.purchaseRefresh = message end
+            return
+        end
+    end
+    if not bought then
+        self.purchaseNotice = message .. " Nothing bought. Refresh unavailable."
+        if self.UpdateControls then self:UpdateControls() end
     end
 end
 
@@ -144,25 +153,26 @@ function Module:FinishPurchase(plan, message, uncertain, refresh)
         -- Generic AH errors can occur after a successful purchase.
         -- Never permit a duplicate retry until the player has checked.
         self.purchaseBlocked = true
+        self.purchaseNotice = "Purchase outcome unknown. Check mail and gold."
         self.purchaseSnapshot = nil
         self.results = {}
         self.selected = nil
         self:SetStatus(message .. " Check mail/gold; reload before buying again.")
         if self.Refresh then self:Refresh() end
     elseif refresh then
-        self:RefreshPurchaseResults(plan, message)
+        self:RefreshPurchaseResults(plan, message, true)
     else
         self:SetStatus(message)
     end
 end
 
-function Module:CancelPurchase()
+function Module:CancelPurchase(reason)
     local plan = self.purchase
     if not plan or plan.phase == "submitted" then return end
     local wasCommodity = plan.commodity
     self.purchase = nil
     if wasCommodity then API("CancelCommoditiesPurchase") end
-    self:RefreshPurchaseResults(plan, "Purchase canceled.")
+    self:RefreshPurchaseResults(plan, reason or "Purchase canceled.")
 end
 
 local function Watch(plan, seconds, submitted)
@@ -172,7 +182,7 @@ local function Watch(plan, seconds, submitted)
         if submitted then
             Module:FinishPurchase(plan, "Purchase outcome unknown.", true)
         else
-            Module:CancelPurchase()
+            Module:CancelPurchase("Quote timed out.")
         end
     end)
 end
@@ -181,8 +191,9 @@ function Module:BeginPurchase(quantity, selected)
     if self.purchase or not self:CanRequest() then return end
     local plan = self:PurchasePlan(quantity, selected)
     if not plan or not Affordable(plan.total) then return end
+    self.purchaseNotice = nil
     if not CheckLive(plan) then
-        self:RefreshPurchaseResults(plan, "Offer changed; refreshing.")
+        self:RefreshPurchaseResults(plan, "Offer changed.")
         return
     end
     if plan.commodity then
@@ -199,48 +210,59 @@ function Module:BeginPurchase(quantity, selected)
             plan.request.id, plan.quantity)
         if self.UpdateControls then self:UpdateControls() end
     else
+        -- A gear buyout already has an exact auction ID and price.
+        -- It must stay on the original hardware click stack.
+        if type(C_AuctionHouse.PlaceBid) ~= "function"
+            or not self:ReservePurchaseRequest() then return end
         self.purchase = plan
-        plan.phase = "quoted"
-        plan.quoteTotal = plan.total
-        self:SetStatus("Confirm the selected auction buyout.")
-        Watch(plan, 15, false)
+        plan.phase = "submitted"
+        self.status = "Waiting for purchase result..."
+        Watch(plan, 15, true)
+        C_AuctionHouse.PlaceBid(plan.auctionID, plan.total)
+        if self.UpdateControls then self:UpdateControls() end
     end
 end
 
-function Module:ConfirmPurchase()
-    local plan = self.purchase
-    if not plan or plan.phase ~= "quoted" or not self.ahOpen
-        or self.page ~= "Browse" or not self:CanRequest()
+-- ConfirmCommoditiesPurchase is not a hardware-restricted API in the
+-- Forever documentation. It only completes an explicitly clicked,
+-- immutable purchase plan after a server quote within the price cap.
+function Module:TryConfirmCommodity(plan)
+    if self.purchase ~= plan or not plan.commodity
+        or plan.phase ~= "quoted" then return end
+    if not self.ahOpen or self.page ~= "Browse"
         or self:GetMarketKey() ~= plan.scope
-        or not Affordable(plan.quoteTotal) then return end
-    if plan.commodity then
-        local remaining = API("GetQuoteDurationRemaining")
-        if not Module:IsNumber(remaining) or remaining <= 0 then
-            self:CancelPurchase()
-            return
-        end
-    elseif not CheckLive(plan) then
-        self:FinishPurchase(plan, "Auction changed.", false, true)
+        or not PositiveInteger(plan.quoteTotal)
+        or plan.quoteTotal > plan.total
+        or not Affordable(plan.quoteTotal) then
+        self:CancelPurchase("Quote no longer valid.")
         return
     end
-    if plan.commodity then
-        if type(C_AuctionHouse.ConfirmCommoditiesPurchase) ~= "function" then
-            return
-        end
-    elseif type(C_AuctionHouse.PlaceBid) ~= "function" then
+    local remaining = API("GetQuoteDurationRemaining")
+    if not Module:IsNumber(remaining) or remaining <= 0 then
+        self:CancelPurchase("Quote expired.")
         return
     end
-    if not self:ReservePurchaseRequest() then return end
+    if type(C_AuctionHouse.ConfirmCommoditiesPurchase) ~= "function" then
+        self:CancelPurchase("Confirmation API unavailable.")
+        return
+    end
+    if not self:ReservePurchaseRequest() then
+        -- Wait for native readiness/local budget, never retry a sent buy.
+        -- The original quote watchdog still bounds this wait.
+        if not plan.confirmWake then
+            plan.confirmWake = true
+            C_Timer.After(0.05, function()
+                plan.confirmWake = false
+                Module:TryConfirmCommodity(plan)
+            end)
+        end
+        return
+    end
     plan.phase = "submitted"
     self.status = "Waiting for purchase result..."
     Watch(plan, 15, true)
-    -- Only explicit button clicks can reach these direct API calls.
-    if plan.commodity then
-        C_AuctionHouse.ConfirmCommoditiesPurchase(
-            plan.request.id, plan.quantity)
-    else
-        C_AuctionHouse.PlaceBid(plan.auctionID, plan.total)
-    end
+    C_AuctionHouse.ConfirmCommoditiesPurchase(
+        plan.request.id, plan.quantity)
     if self.UpdateControls then self:UpdateControls() end
 end
 
@@ -260,21 +282,34 @@ UI:RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total)
     if not plan or not plan.commodity or plan.phase == "submitted" then
         return
     end
-    if not PositiveInteger(unit) or not PositiveInteger(total)
-        or total > plan.total or not Affordable(total) then
-        Module:CancelPurchase()
+    if not PositiveInteger(unit) or not PositiveInteger(total) then
+        Module:CancelPurchase("Invalid quote.")
+        return
+    end
+    if total > plan.total then
+        Module:CancelPurchase("Price increased.")
+        return
+    end
+    if not Affordable(total) then
+        Module:CancelPurchase("Not enough gold.")
         return
     end
     plan.quoteTotal = total
     plan.phase = "quoted"
-    Module:SetStatus("Confirm quoted purchase price.")
+    Module:SetStatus("Price confirmed; completing purchase...")
+    Module:TryConfirmCommodity(plan)
 end)
 
 UI:RegisterEvent("COMMODITY_PRICE_UNAVAILABLE", function()
     local plan = Module.purchase
     if plan and plan.commodity and plan.phase ~= "submitted" then
-        Module:CancelPurchase()
+        Module:CancelPurchase("Price no longer available.")
     end
+end)
+
+UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
+    local plan = Module.purchase
+    if plan then Module:TryConfirmCommodity(plan) end
 end)
 
 UI:RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED", function()
@@ -299,13 +334,25 @@ UI:RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function(_, auctionID)
     end
 end)
 
-local function PurchaseError()
+local function PurchaseError(event, errorCode)
     local plan = Module.purchase
     if not plan then return end
     if plan.phase == "submitted" then
-        Module:FinishPurchase(plan, "Purchase returned an AH error.", true)
+        local errors = Enum and Enum.AuctionHouseError
+        -- An explicit item-not-found rejection of the selected gear
+        -- buyout means that listing is unavailable. Generic/internal
+        -- errors do not establish whether payment happened.
+        if not plan.commodity and event == "AUCTION_HOUSE_SHOW_ERROR"
+            and errors and errors.ItemNotFound ~= nil
+            and Module:IsNumber(errorCode)
+            and errorCode == errors.ItemNotFound then
+            Module.purchase = nil
+            Module:RefreshPurchaseResults(plan, "Auction no longer available.")
+        else
+            Module:FinishPurchase(plan, "Purchase returned an AH error.", true)
+        end
     else
-        Module:CancelPurchase()
+        Module:CancelPurchase("Auction house refused the quote.")
     end
 end
 UI:RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", PurchaseError)

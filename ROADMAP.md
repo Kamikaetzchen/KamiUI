@@ -74,11 +74,13 @@ A planned test is not a confirmed bug.
   refresh and ambiguous error/close handling. No automatic retries.
   Owner reported ADDON_ACTION_BLOCKED at the quote request both
   inside pcall and after switching to direct two-argument calls.
-  Retest with pre-call UI mutations removed and explicit LeftButtonUp;
-  the cause remains unconfirmed. Owner also reported delayed Buy
-  enablement. Retest direct two-argument quote calls,
-  direct confirmation/buyout calls, native ready event responsiveness
-  and the right-aligned buy bar.
+  Owner confirmed successful commodity purchase in 0.5.3 after
+  pre-call UI mutations were removed and LeftButtonUp registered.
+  Retest one-click quote confirmation within the frozen total, quote
+  expiration, changed prices, explicit unavailable gear, ambiguous
+  errors, native readiness, red refresh notices, quantity retention
+  across refreshes/reset on new search and cheapest-row selection
+  independently of sorting.
 - [ ] Add price history plots, targeted Sniper watchlists and then
   Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

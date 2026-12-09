@@ -30,10 +30,14 @@ Back can explicitly discover other matching items. Keep the header
 free of market identity;
 unimplemented tabs explicitly say so. Anchor item tooltips at the cursor
 right with a downward offset. Detail view has a right-aligned bottom buy
-bar (Available, Total, quantity, Buy/Confirm); a temporary Cancel button
-sits at its left edge. Commodities buy cheapest eligible units;
-individual gear uses the selected listing. Auto-select the first eligible
-detail row without initiating a transaction. Later, auto-select a validated
+bar (Available, Total, quantity, Buy); a temporary Cancel button sits
+at its left edge during quote acquisition. A small red notice above
+the bar reports safe rejection and refresh completion. Commodities
+complete a clicked quote within the frozen price ceiling automatically;
+individual gear uses the selected listing on the click. Retain the
+quantity across same-item refreshes, reset for a different search or
+ItemKey, and auto-select the cheapest eligible detail row independently
+of visible sorting without initiating a transaction. Later, auto-select a validated
 Sniper deal without auto-buying and keep the buy target stable during
 a player-initiated transaction. Remove unavailable deals and block
 unresolved purchase retries. Keep price and derived economic tooltip
