@@ -190,13 +190,14 @@ function Module:BeginPurchase(quantity, selected)
             or not self:ReservePurchaseRequest() then return end
         self.purchase = plan
         plan.phase = "waiting"
-        self:SetStatus("Requesting purchase quote...")
-        -- Arm the timeout before calling the native API: it can fail
-        -- or dispatch events synchronously. Keep the actual call on
-        -- the hardware click stack, without pcall or a timer.
+        -- Do not disable the clicked button or change focus before
+        -- the restricted call. Record the state first so synchronous
+        -- events can identify the pending quote.
+        self.status = "Requesting purchase quote..."
         Watch(plan, 15, false)
         C_AuctionHouse.StartCommoditiesPurchase(
             plan.request.id, plan.quantity)
+        if self.UpdateControls then self:UpdateControls() end
     else
         self.purchase = plan
         plan.phase = "quoted"
@@ -231,7 +232,7 @@ function Module:ConfirmPurchase()
     end
     if not self:ReservePurchaseRequest() then return end
     plan.phase = "submitted"
-    self:SetStatus("Waiting for purchase result...")
+    self.status = "Waiting for purchase result..."
     Watch(plan, 15, true)
     -- Only explicit button clicks can reach these direct API calls.
     if plan.commodity then
@@ -240,6 +241,7 @@ function Module:ConfirmPurchase()
     else
         C_AuctionHouse.PlaceBid(plan.auctionID, plan.total)
     end
+    if self.UpdateControls then self:UpdateControls() end
 end
 
 function Module:OnPurchaseAHClosed()

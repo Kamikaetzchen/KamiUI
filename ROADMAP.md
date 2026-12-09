@@ -72,8 +72,11 @@ A planned test is not a confirmed bug.
   quantities across tiers, quote expiration/change, exact individual
   gear buyout, own offers, insufficient gold, cancellation, success
   refresh and ambiguous error/close handling. No automatic retries.
-  Owner reported ADDON_ACTION_BLOCKED at the quote request in pcall,
-  and delayed Buy enablement. Retest direct two-argument quote calls,
+  Owner reported ADDON_ACTION_BLOCKED at the quote request both
+  inside pcall and after switching to direct two-argument calls.
+  Retest with pre-call UI mutations removed and explicit LeftButtonUp;
+  the cause remains unconfirmed. Owner also reported delayed Buy
+  enablement. Retest direct two-argument quote calls,
   direct confirmation/buyout calls, native ready event responsiveness
   and the right-aligned buy bar.
 - [ ] Add price history plots, targeted Sniper watchlists and then

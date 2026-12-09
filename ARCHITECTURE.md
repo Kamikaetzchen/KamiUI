@@ -156,7 +156,9 @@ Complete live detail data, ownership, price and funds gate the purchase;
 a separate explicit confirmation submits the server quote or exact
 individual auction buyout. Reserve the local request budget separately
 and invoke purchase APIs directly in the hardware click stack, never
-via a generic pcall wrapper or deferred task. Native ready events
+via a generic pcall wrapper or deferred task. Record pending purchase
+state before submission but defer button/focus changes until after the
+native call, or until a synchronous outcome event. Native ready events
 refresh the UI immediately. Ambiguous submissions block further buys
 until reload after manual reconciliation. Never retry automatically.
 Retain the native AH until purchase and sell lifecycle support is tested. See

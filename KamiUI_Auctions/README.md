@@ -98,8 +98,12 @@ auctions and sniper remain unimplemented.
   Call native purchase APIs directly in the click stack, without the
   query pcall wrapper; StartCommoditiesPurchase takes item ID and
   quantity. Reserve request accounting separately and arm timeouts
-  before the call. Owner saw ADDON_ACTION_BLOCKED in the previous
-  wrapper; direct click calls require in-game verification.
+  before the call. Owner also observed ADDON_ACTION_BLOCKED with
+  direct calls. Do not disable the clicked button or clear input focus
+  before the native call; explicitly register LeftButtonUp. This
+  isolates a possible click-context issue, not a confirmed fix.
+  Validate in-game; if still blocked, compare native/Aux buys with
+  other addons disabled and use taint diagnostics before further changes.
   No automatic purchase or retry. Confirmed outcomes refresh detail
   rows; ambiguous errors/timeouts lock purchases for this session
   and clear offers. Check mail and gold before reloading. Closing the
