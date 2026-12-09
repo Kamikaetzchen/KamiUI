@@ -85,6 +85,7 @@ Palette.metallicTint = {
     neutral = HexColor(0xFFFFFF),
     inventory = HexColor(0xB56DCE),
     bank = HexColor(0x65B76D),
+    auctions = HexColor(0xFFD700),
     chat = HexColor(0xFFFFFF),
 }
 

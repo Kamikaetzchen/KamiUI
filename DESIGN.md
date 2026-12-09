@@ -2,8 +2,13 @@
 
 ## Auctions
 
-Use the shared neutral dark-metallic window, bottom tabs, input and
-text-button components. Browse, Sell, Auctions, History and Sniper
+Use the shared dark-metallic window, bottom tabs, input and
+text-button components. Tint the Auctions window rim, button frames,
+tabs, input frame, completion border and scrollbar thumb with the
+gold currency color (#FFD700), independent of class. Keep the dark
+window fill, text and red close glyph unchanged; button faces retain
+the shared gentler tint. This appearance is awaiting owner review.
+Browse, Sell, Auctions, History and Sniper
 share one window and one scanner. The first read-only iteration shows
 lowest unit price, quantity, usual and percent in Browse/History.
 Browse automatically opens a single resolved match, groups commodity

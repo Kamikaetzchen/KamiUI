@@ -3,6 +3,7 @@ local Module = UI:GetModule("Auctions")
 local Components = UI.Components
 local Styles = UI.Styles
 local Palette = UI.Palette
+local GOLD_TINT = Palette.metallicTint.auctions
 
 local WIDTH, HEIGHT = 760, 526
 local INSET = Styles.Metrics.windowContentInset
@@ -25,7 +26,9 @@ end
 local function Button(parent, text, width, callback)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(width, 24)
-    Components:StyleButton(button, { metallic = true, text = text })
+    Components:StyleButton(button, {
+        metallic = true, text = text, frameColor = GOLD_TINT,
+    })
     button:SetScript("OnClick", callback)
     return button
 end
@@ -356,7 +359,7 @@ function Module:CreateFrame()
     local frame, header = Components:CreateWindow("KamiUIAuctionsFrame", {
         metallic = true, width = WIDTH, height = HEIGHT,
         backgroundColor = Palette.window.neutral,
-        borderColor = Palette.metallicTint.neutral,
+        borderColor = GOLD_TINT,
         header = { title = "Auctions", height = 32 },
         onDragStop = function(target)
             UI:SaveFramePosition(target, Module:GetDatabase())
@@ -364,13 +367,15 @@ function Module:CreateFrame()
     })
     self.frame = frame
     Components:CreateHeaderCloseButton(header, {
-        metallic = true, clicks = { "LeftButtonUp" },
+        metallic = true, frameColor = GOLD_TINT,
+        clicks = { "LeftButtonUp" },
         onClick = function() frame:Hide() end,
     })
     frame.tabs = {}
     for index, page in ipairs(TABS) do
         local tab = Components:CreateTab(frame, {
             metallic = true, width = 100, height = 22,
+            frameColor = GOLD_TINT,
             text = page, orientation = "bottom", joinLeft = index > 1,
         })
         tab:SetPoint("TOPLEFT", frame, "BOTTOMLEFT",
@@ -386,14 +391,16 @@ function Module:CreateFrame()
     search:SetAutoFocus(false)
     search:SetMaxLetters(64)
     search:SetTextInsets(7, 7, 0, 0)
-    Components:StyleInput(search, { metallic = true })
+    Components:StyleInput(search, {
+        metallic = true, frameColor = GOLD_TINT,
+    })
     frame.search = search
     local suggestions = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     suggestions:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -2)
     suggestions:SetWidth(330)
     suggestions:SetFrameLevel(frame:GetFrameLevel() + 30)
     suggestions:EnableMouse(true)
-    Styles:ApplyBackdrop(suggestions, Palette.panelStrong, Palette.border)
+    Styles:ApplyBackdrop(suggestions, Palette.panelStrong, GOLD_TINT)
     suggestions:Hide()
     frame.suggestions = suggestions
     local entries, matches = {}, {}
@@ -534,7 +541,10 @@ function Module:CreateFrame()
     if scrollbar.SetObeyStepOnDrag then
         scrollbar:SetObeyStepOnDrag(true)
     end
-    Components:StyleScrollBar(scrollbar, { width = 8 })
+    Components:StyleScrollBar(scrollbar, {
+        width = 8,
+        thumbColor = { GOLD_TINT[1], GOLD_TINT[2], GOLD_TINT[3], 0.65 },
+    })
     scrollbar:SetScript("OnValueChanged", function(_, value)
         if Module.syncingScroll then return end
         Module.offset = math.floor(value + 0.5)

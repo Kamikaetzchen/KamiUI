@@ -9,6 +9,9 @@ bid, sale or cancellation API is invoked by this version.
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
   History and Sniper. Only Browse and History are operational.
+  The shared dark-metallic frame, buttons, tabs, search input,
+  completion border and scrollbar thumb use a class-independent
+  gold tint (#FFD700), matching the gold currency suffix.
 - Enter an English item name and press Enter or Search. Local
   autocomplete suggests up to six observed names; click or Tab to
   complete. No extra AH requests or exhaustive item catalogue.
