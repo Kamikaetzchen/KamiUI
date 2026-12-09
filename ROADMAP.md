@@ -47,9 +47,12 @@ A planned test is not a confirmed bug.
   and colored currency suffixes. Retest response latency after removing
   fixed pacing and allowing confirmed replies to skip the generic
   settling guard; verify native throttling and consecutive queries.
-- [ ] Verify persistent native ItemKeys, direct known commodity lookup
-  after reload, existing price record recovery, variant ambiguity,
-  unknown/partial names and Back from direct search.
+- [ ] Verify persistent native ItemKeys, direct known lookup after
+  reload, existing price record recovery, variant ambiguity,
+  unknown/partial names and Back from direct search. Owner confirmed
+  direct Sungrass lookup; extend to a single known equipment key and
+  retest with Fiery War Axe and random-suffix gear.
+- [ ] Review gold-tinted Auctions window and controls in game.
 - [ ] Add price history plots, targeted Sniper watchlists and safe
   purchase state machine, then Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

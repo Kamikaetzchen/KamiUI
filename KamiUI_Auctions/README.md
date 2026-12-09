@@ -15,10 +15,11 @@ bid, sale or cancellation API is invoked by this version.
 - Enter an English item name and press Enter or Search. Local
   autocomplete suggests up to six observed names; click or Tab to
   complete. No extra AH requests or exhaustive item catalogue.
-  An exact, unambiguous known commodity name (typed or completed)
-  uses a single direct detail query. Unknown names, partial names
-  and equipment use Browse, so new gear variants remain discoverable.
-  Back from a direct search runs Browse without automatic drilldown.
+  An exact name (typed or completed) with one known, validated native
+  ItemKey uses a direct detail query for commodities and equipment.
+  Unknown names, partial names and multiple known keys use Browse.
+  Back from a direct search runs Browse without automatic drilldown
+  to discover other matching items or previously unseen variants.
 - Browse summaries show one row per item key. A single resolved match
   automatically opens its detail search; click a summary for multiple
   matches. Complete commodity pages are grouped by identical unit
@@ -87,8 +88,8 @@ legacy price entries can learn commodity keys only when MakeItemKey and
 GetItemKeyInfo confirm the item ID, name and commodity type. Equipment
 keys are never synthesized from replicate prices. Existing databases
 gain this optional field lazily without discarding history (schema 1).
-Exact known commodities are revalidated locally before direct search;
-equipment and ambiguous names use Browse. Historical price keys remain
+Exact known identities, including equipment, are revalidated locally
+before direct search; ambiguous names use Browse. Historical price keys remain
 item ID and English display name (including random suffix), so same-name
 gear variants may share an estimate. Never use that estimate as a listing
 identity or buying authorization.

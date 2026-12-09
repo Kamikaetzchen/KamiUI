@@ -202,10 +202,10 @@ function Module:ResolveKnownSearch(query)
         row = self:LearnCommodityKey(scope, legacy)
     end
     if not row then return nil end
-    -- Revalidate cached identity locally before submitting a request.
-    -- Equipment can have undiscovered same-name variants, so keep
-    -- name searches for non-commodities on the regular browse path.
-    if not ResolveRow(row) or row.isCommodity ~= true
+    -- Revalidate the exact cached identity locally. A single known
+    -- equipment key is also sufficient; Back can discover new variants.
+    -- Ambiguous names already fell back to Browse above.
+    if not ResolveRow(row) or type(row.isCommodity) ~= "boolean"
         or row.name:lower() ~= name then return nil end
     return row
 end

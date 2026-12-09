@@ -17,7 +17,8 @@ vertical scrollbar and mouse wheel, without page arrows. Click column
 headers to sort locally with visible direction; use independent Browse
 and History sort choices. Color only g/s/c money suffixes.
 Suggest previously
-observed names locally. Exact known commodity names bypass Browse;
+observed names locally. Exact names with one validated known ItemKey
+bypass Browse for commodities and equipment;
 Back can explicitly discover other matching items. Keep the header
 free of market identity;
 unimplemented tabs explicitly say so. Later, auto-select a validated
