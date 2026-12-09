@@ -42,12 +42,18 @@ local function Send(name, ...)
     return pcall(fn, ...)
 end
 
--- Reserve a request slot without invoking the protected purchase API.
--- Purchase.lua makes those calls directly in the player's click stack.
+-- Reserve a request slot before initiating a player-clicked purchase.
 function Module:ReservePurchaseRequest()
     if not self:CanRequest() then return false end
     requests[#requests + 1] = GetTime()
     return true
+end
+
+-- A valid quote is the second half of an already authorized purchase.
+-- Account for confirmation without delaying it behind new searches.
+-- Native server restrictions still apply; never resend confirmation.
+function Module:AccountPurchaseConfirmation()
+    requests[#requests + 1] = GetTime()
 end
 
 function Module:FinishJob(job, message, uncertain, completed)

@@ -81,6 +81,10 @@ A planned test is not a confirmed bug.
   errors, native readiness, red refresh notices, quantity retention
   across refreshes/reset on new search and cheapest-row selection
   independently of sorting.
+  Owner confirmed one-click buying but observed about two seconds
+  to completion. Retest immediate quote confirmation without the
+  additional local readiness gate; compare temporary chat timings
+  (preflight, quote, confirm, result, total) and check for server drops.
 - [ ] Add price history plots, targeted Sniper watchlists and then
   Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

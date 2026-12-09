@@ -96,8 +96,14 @@ auctions and sniper remain unimplemented.
   Recheck the native result buffer and available gold on Buy.
   Freeze quantity and displayed total at Buy. Automatically complete
   a commodity quote at or below that total, only while the quote
-  remains valid, funds suffice and request readiness permits. Wait
-  for readiness without repeating a sent buy. Gear uses the selected
+  remains valid and funds suffice. Confirm immediately from the
+  quote event, without a second native readiness/local-cap gate or
+  UI redraw. Count the attempt toward subsequent request accounting;
+  server throttling remains in force and no sent buy is retried.
+  Temporary chat diagnostics report Preflight, Quote, Confirm, Result
+  and Total in milliseconds (unreached stages show "-"). These are
+  client-observed intervals ending at the purchase outcome event,
+  not pure network latency or refresh duration. Gear uses the selected
   exact PlaceBid buyout directly on the click. StartCommoditiesPurchase
   and PlaceBid stay in the hardware click stack, without the query
   pcall wrapper. ConfirmCommoditiesPurchase is unrestricted in the

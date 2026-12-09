@@ -158,8 +158,10 @@ automatically only within that cap, with valid duration and funds,
 and submit an exact individual auction buyout on the click. Reserve
 the local request budget separately. Restricted StartCommoditiesPurchase
 and PlaceBid must remain in the hardware click stack without pcall;
-unrestricted ConfirmCommoditiesPurchase may complete the clicked
-plan on the quote/ready event. Record pending state before submission
+unrestricted ConfirmCommoditiesPurchase completes the clicked plan
+immediately on a validated quote event, accounting for the attempt
+without a second readiness gate. Native throttling still applies.
+Record pending state before submission
 but defer button/focus changes until after restricted native calls or
 synchronous outcome events. Native ready events refresh the UI.
 Safe rejections refresh the detail query and retain quantity; changed

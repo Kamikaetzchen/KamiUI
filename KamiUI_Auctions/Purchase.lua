@@ -1,6 +1,32 @@
 local UI = KamiUI
 local Module = UI:GetModule("Auctions")
 
+local Clock = GetTimePreciseSec or GetTime
+
+local function Milliseconds(first, last)
+    if not first or not last then return "-" end
+    return tostring(math.floor(math.max(0, last - first) * 1000 + 0.5))
+        .. "ms"
+end
+
+-- Temporary timing diagnostics: one line per terminal purchase outcome.
+-- Timestamp boundaries measure client-observed elapsed time, not pure
+-- network latency. Do not print or update the UI before restricted calls.
+local function ReportTiming(plan, outcome)
+    if plan.timingReported or not plan.clickedAt then return end
+    plan.timingReported = true
+    local finished = Clock()
+    print(string.format(
+        "|cffffd700KamiUI Auctions|r %s x%d [%s] | Preflight: %s"
+        .. " | Quote: %s | Confirm: %s | Result: %s | Total: %s",
+        plan.name or "Item", plan.quantity, outcome,
+        Milliseconds(plan.clickedAt, plan.requestAt),
+        Milliseconds(plan.commodity and plan.requestAt, plan.quoteAt),
+        Milliseconds(plan.quoteAt, plan.submittedAt),
+        Milliseconds(plan.submittedAt, finished),
+        Milliseconds(plan.clickedAt, finished)))
+end
+
 local function API(name, ...)
     local fn = C_AuctionHouse and C_AuctionHouse[name]
     if type(fn) ~= "function" then return nil end
@@ -149,6 +175,7 @@ end
 function Module:FinishPurchase(plan, message, uncertain, refresh)
     if self.purchase ~= plan then return end
     self.purchase = nil
+    ReportTiming(plan, message)
     if uncertain then
         -- Generic AH errors can occur after a successful purchase.
         -- Never permit a duplicate retry until the player has checked.
@@ -171,6 +198,7 @@ function Module:CancelPurchase(reason)
     if not plan or plan.phase == "submitted" then return end
     local wasCommodity = plan.commodity
     self.purchase = nil
+    ReportTiming(plan, reason or "Purchase canceled.")
     if wasCommodity then API("CancelCommoditiesPurchase") end
     self:RefreshPurchaseResults(plan, reason or "Purchase canceled.")
 end
@@ -188,11 +216,14 @@ local function Watch(plan, seconds, submitted)
 end
 
 function Module:BeginPurchase(quantity, selected)
+    local clickedAt = Clock()
     if self.purchase or not self:CanRequest() then return end
     local plan = self:PurchasePlan(quantity, selected)
     if not plan or not Affordable(plan.total) then return end
+    plan.clickedAt = clickedAt
     self.purchaseNotice = nil
     if not CheckLive(plan) then
+        ReportTiming(plan, "Offer changed.")
         self:RefreshPurchaseResults(plan, "Offer changed.")
         return
     end
@@ -206,6 +237,7 @@ function Module:BeginPurchase(quantity, selected)
         -- events can identify the pending quote.
         self.status = "Requesting purchase quote..."
         Watch(plan, 15, false)
+        plan.requestAt = Clock()
         C_AuctionHouse.StartCommoditiesPurchase(
             plan.request.id, plan.quantity)
         if self.UpdateControls then self:UpdateControls() end
@@ -218,6 +250,8 @@ function Module:BeginPurchase(quantity, selected)
         plan.phase = "submitted"
         self.status = "Waiting for purchase result..."
         Watch(plan, 15, true)
+        plan.requestAt = Clock()
+        plan.submittedAt = plan.requestAt
         C_AuctionHouse.PlaceBid(plan.auctionID, plan.total)
         if self.UpdateControls then self:UpdateControls() end
     end
@@ -246,21 +280,14 @@ function Module:TryConfirmCommodity(plan)
         self:CancelPurchase("Confirmation API unavailable.")
         return
     end
-    if not self:ReservePurchaseRequest() then
-        -- Wait for native readiness/local budget, never retry a sent buy.
-        -- The original quote watchdog still bounds this wait.
-        if not plan.confirmWake then
-            plan.confirmWake = true
-            C_Timer.After(0.05, function()
-                plan.confirmWake = false
-                Module:TryConfirmCommodity(plan)
-            end)
-        end
-        return
-    end
+    -- The validated quote can be confirmed immediately, as in Aux.
+    -- Do not wait for the query readiness gate or rolling local cap.
+    -- Record the attempt so subsequent new requests remain throttled.
+    self:AccountPurchaseConfirmation()
     plan.phase = "submitted"
     self.status = "Waiting for purchase result..."
     Watch(plan, 15, true)
+    plan.submittedAt = Clock()
     C_AuctionHouse.ConfirmCommoditiesPurchase(
         plan.request.id, plan.quantity)
     if self.UpdateControls then self:UpdateControls() end
@@ -273,15 +300,17 @@ function Module:OnPurchaseAHClosed()
         self:FinishPurchase(plan, "AH closed during purchase.", true)
     else
         self.purchase = nil
+        ReportTiming(plan, "AH closed before submission.")
         if plan.commodity then API("CancelCommoditiesPurchase") end
     end
 end
 
 UI:RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total)
     local plan = Module.purchase
-    if not plan or not plan.commodity or plan.phase == "submitted" then
+    if not plan or not plan.commodity or plan.phase ~= "waiting" then
         return
     end
+    plan.quoteAt = Clock()
     if not PositiveInteger(unit) or not PositiveInteger(total) then
         Module:CancelPurchase("Invalid quote.")
         return
@@ -296,20 +325,16 @@ UI:RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total)
     end
     plan.quoteTotal = total
     plan.phase = "quoted"
-    Module:SetStatus("Price confirmed; completing purchase...")
+    -- No UI redraw between receiving the quote and confirming it.
     Module:TryConfirmCommodity(plan)
 end)
 
 UI:RegisterEvent("COMMODITY_PRICE_UNAVAILABLE", function()
     local plan = Module.purchase
     if plan and plan.commodity and plan.phase ~= "submitted" then
+        plan.quoteAt = Clock()
         Module:CancelPurchase("Price no longer available.")
     end
-end)
-
-UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
-    local plan = Module.purchase
-    if plan then Module:TryConfirmCommodity(plan) end
 end)
 
 UI:RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED", function()
@@ -347,6 +372,7 @@ local function PurchaseError(event, errorCode)
             and Module:IsNumber(errorCode)
             and errorCode == errors.ItemNotFound then
             Module.purchase = nil
+            ReportTiming(plan, "Auction no longer available.")
             Module:RefreshPurchaseResults(plan, "Auction no longer available.")
         else
             Module:FinishPurchase(plan, "Purchase returned an AH error.", true)
@@ -370,6 +396,7 @@ UI:RegisterEvent("ADDON_ACTION_BLOCKED", function(_, addon)
         -- No payment submitted. Release the quote, but do not
         -- automatically reattempt a protected action.
         Module.purchase = nil
+        ReportTiming(plan, "Purchase quote blocked.")
         if plan.commodity then API("CancelCommoditiesPurchase") end
         Module:RefreshPurchaseResults(plan, "Purchase quote blocked.")
     end
