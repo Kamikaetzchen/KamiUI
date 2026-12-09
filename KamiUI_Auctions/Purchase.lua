@@ -73,9 +73,8 @@ end
 local function CheckLive(plan)
     local request = plan.request
     if request.commodity then
-        if API("HasFullCommoditySearchResults", request.id) ~= true then
-            return false
-        end
+        local full = API("HasFullCommoditySearchResults", request.id)
+        if not UI:CanAccessValue(full) or full ~= true then return false end
         local n = API("GetNumCommoditySearchResults", request.id)
         if not PositiveInteger(n) then return false end
         local tiers = {}
@@ -166,10 +165,11 @@ function Module:CancelPurchase()
     self:RefreshPurchaseResults(plan, "Purchase canceled.")
 end
 
-local function Watch(plan, seconds)
+local function Watch(plan, seconds, submitted)
     C_Timer.After(seconds, function()
-        if Module.purchase ~= plan then return end
-        if plan.phase == "submitted" then
+        if Module.purchase ~= plan
+            or (plan.phase == "submitted") ~= submitted then return end
+        if submitted then
             Module:FinishPurchase(plan, "Purchase outcome unknown.", true)
         else
             Module:CancelPurchase()
@@ -191,12 +191,19 @@ function Module:BeginPurchase(quantity, selected)
         self:SetStatus("Requesting purchase quote...")
         -- Forever's native UI passes the preview unit price as well.
         local unit = math.ceil(plan.total / plan.quantity)
-        if API("SupportsCopperValues") == false then
-            unit = math.ceil(unit / 100) * 100
+        local copper = API("SupportsCopperValues")
+        if not UI:CanAccessValue(copper) or type(copper) ~= "boolean" then
+            self:FinishPurchase(plan, "Auction price format unavailable.")
+            return
         end
+        if not copper then unit = math.ceil(unit / 100) * 100 end
         if not self:SendPurchaseRequest("StartCommoditiesPurchase",
             plan.request.id, plan.quantity, unit) then
-            self:FinishPurchase(plan, "Quote request failed.", false, true)
+            -- A throwing native request may already have reserved a
+            -- quote. Release it before allowing new searches.
+            if self.purchase == plan then
+                self:CancelPurchase()
+            end
             return
         end
     else
@@ -204,7 +211,7 @@ function Module:BeginPurchase(quantity, selected)
         plan.quoteTotal = plan.total
         self:SetStatus("Confirm the selected auction buyout.")
     end
-    Watch(plan, 15)
+    Watch(plan, 15, false)
 end
 
 function Module:ConfirmPurchase()
@@ -237,7 +244,7 @@ function Module:ConfirmPurchase()
         self:FinishPurchase(plan, "Purchase submission uncertain.", true)
         return
     end
-    Watch(plan, 15)
+    Watch(plan, 15, true)
 end
 
 function Module:OnPurchaseAHClosed()
