@@ -137,8 +137,14 @@ remain unimplemented.
   Start/Stop in Browse replaces the placeholder Sniper tab.
   Search one key through the existing query manager, never start a
   purchase from a timer. Leave two request slots for buying; refresh
-  immediately when ready without a deal, hold a cheap result for two
-  seconds before refreshing. An in-flight query is drained on Stop.
+  immediately when ready without a deal, hold a cheap result for
+  500ms from the completed snapshot, not button readiness. Poll buy
+  controls every 50ms while an idle sniper snapshot is available, in
+  addition to native readiness events. An in-flight query is drained
+  on Stop. Temporary sniper diagnostics report snapshot-to-first-ready,
+  first-ready-to-click, snapshot-to-click and snapshot-to-quote, plus
+  expected/quoted totals and quoted/max unit prices in copper. These
+  are client timestamps, not the age of an auction on the server.
   Buy purchases at most remaining quantity and eligible supply,
   rechecking the native tiers and freezing the displayed total.
   Confirm only within the total and quoted unit cap; the native quote

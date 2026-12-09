@@ -92,6 +92,10 @@ A planned test is not a confirmed bug.
   unknown/ambiguous key, Stop while in flight, request reserve,
   eligible hold, capped partial purchase, decrement only on success,
   target completion, changed offers, tab/AH close and uncertain outcome.
+  Owner reported repeated Runecloth price-increase rejections and a
+  delay between Buy quantity display and enablement. Retest the 500ms
+  result hold, 50ms readiness fallback and expanded snapshot-to-click
+  and quote-price diagnostics. Keep the original strict price guard.
 - [ ] Add price history plots, multi-item Sniper watchlists and then
   Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

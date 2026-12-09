@@ -1,5 +1,7 @@
 local UI = KamiUI
 local Module = UI:GetModule("Auctions")
+local Clock = GetTimePreciseSec or GetTime
+local DEAL_HOLD = 0.5
 
 -- One compact money input; reject duplicates, reversed units, junk,
 -- fractions and overflow. Missing denominations are zero.
@@ -146,9 +148,11 @@ function Module:OnSnipeQueryFinished(job, message, uncertain)
             eligible = eligible + (row.buyable or 0)
         end
     end
-    -- Leave the confirmed buffer usable for a click. No artificial
-    -- pause without a deal; next search waits on native readiness.
-    session.nextAt = GetTime() + (eligible > 0 and 2 or 0)
+    -- Count the short hold from the completed result, not button
+    -- readiness. Time already spent rendering the result counts too.
+    local age = Clock() - self.purchaseSnapshot.foundAt
+    local hold = eligible > 0 and math.max(0, DEAL_HOLD - age) or 0
+    session.nextAt = GetTime() + hold
     self.sniperNotice = string.format("Sniping: %d/%d acquired",
         session.target - session.remaining, session.target)
     self:ScheduleSnipe(session)

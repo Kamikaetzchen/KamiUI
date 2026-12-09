@@ -25,6 +25,22 @@ local function ReportTiming(plan, outcome)
         Milliseconds(plan.quoteAt, plan.submittedAt),
         Milliseconds(plan.submittedAt, finished),
         Milliseconds(plan.clickedAt, finished)))
+    if plan.sniper then
+        local function Copper(value)
+            return Module:IsNumber(value) and tostring(value) .. "c" or "-"
+        end
+        print(string.format(
+            "|cffffd700KamiUI Sniper|r Found->Ready: %s"
+            .. " | Ready->Click: %s | Found->Click: %s"
+            .. " | Found->Quote: %s | Expected total: %s"
+            .. " | Quoted total: %s | Quoted unit: %s | Max/unit: %s",
+            Milliseconds(plan.foundAt, plan.readyAt),
+            Milliseconds(plan.readyAt, plan.clickedAt),
+            Milliseconds(plan.foundAt, plan.clickedAt),
+            Milliseconds(plan.foundAt, plan.quoteAt),
+            Copper(plan.total), Copper(plan.quoteTotal),
+            Copper(plan.quoteUnit), Copper(plan.maximum)))
+    end
 end
 
 local function API(name, ...)
@@ -241,6 +257,8 @@ function Module:BeginPurchase(quantity, selected)
     local plan = self:PurchasePlan(quantity, selected)
     if not plan or not Affordable(plan.total) then return end
     plan.clickedAt = clickedAt
+    plan.foundAt = self.purchaseSnapshot.foundAt
+    plan.readyAt = self.purchaseSnapshot.readyAt
     self.purchaseNotice = nil
     if not CheckLive(plan) then
         ReportTiming(plan, "Offer changed.")
@@ -335,6 +353,8 @@ UI:RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total)
         Module:CancelPurchase("Invalid quote.")
         return
     end
+    -- Save the actual quote before any rejection for diagnostics.
+    plan.quoteUnit, plan.quoteTotal = unit, total
     if total > plan.total or (plan.maximum and unit > plan.maximum) then
         Module:CancelPurchase("Price increased.")
         return
@@ -343,7 +363,6 @@ UI:RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total)
         Module:CancelPurchase("Not enough gold.")
         return
     end
-    plan.quoteTotal = total
     plan.phase = "quoted"
     -- No UI redraw between receiving the quote and confirming it.
     Module:TryConfirmCommodity(plan)

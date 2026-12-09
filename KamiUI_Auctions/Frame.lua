@@ -4,6 +4,7 @@ local Components = UI.Components
 local Styles = UI.Styles
 local Palette = UI.Palette
 local GOLD_TINT = Palette.metallicTint.auctions
+local Clock = GetTimePreciseSec or GetTime
 
 local WIDTH, HEIGHT = 760, 590
 local INSET = Styles.Metrics.windowContentInset
@@ -393,6 +394,10 @@ function Module:UpdatePurchaseControls()
         and self.ahOpen and affordable and self:CanRequest()
         and not plan and preview
     frame.buyButton:SetEnabled(enabled and true or false)
+    if enabled and frame:IsShown() and self.purchaseSnapshot
+        and not self.purchaseSnapshot.readyAt then
+        self.purchaseSnapshot.readyAt = Clock()
+    end
     Components:SetButtonText(frame.buyButton, plan and "Waiting..."
         or sniper and preview and ("Buy " .. preview.quantity) or "Buy")
     if self.purchaseBlocked then
@@ -728,10 +733,22 @@ function Module:CreateFrame()
     frame.placeholder:SetWidth(WIDTH - 2 * INSET)
     frame.placeholder:SetJustifyH("CENTER")
 
-    local elapsed = 0
+    local elapsed, buyElapsed = 0, 0
     frame:SetScript("OnUpdate", function(_, delta)
         elapsed = elapsed + delta
-        if elapsed >= 1 then elapsed = 0; Module:UpdateControls() end
+        buyElapsed = buyElapsed + delta
+        if elapsed >= 1 then
+            elapsed, buyElapsed = 0, 0
+            Module:UpdateControls()
+        elseif buyElapsed >= 0.05 then
+            buyElapsed = 0
+            -- Ready events remain the fast path. Poll only while a
+            -- sniper result can become buyable without a new query.
+            if Module.sniper and Module.purchaseSnapshot
+                and not Module.job and not Module.purchase then
+                Module:UpdatePurchaseControls()
+            end
+        end
     end)
     frame:SetScript("OnHide", function()
         if Module.sniper then Module:StopSniping("Sniping stopped.") end

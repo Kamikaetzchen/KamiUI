@@ -1,5 +1,6 @@
 local UI = KamiUI
 local Module = UI:GetModule("Auctions")
+local Clock = GetTimePreciseSec or GetTime
 
 local COOLDOWN = 900
 -- Local conservative ceiling across all AH request attempts. The
@@ -750,8 +751,10 @@ function Module:ReadDetails(job)
     self.results = rows
     self.resultScope = job.scope
     if invalid == 0 and job.scope and job.scope == self:GetMarketKey() then
-        self.purchaseSnapshot = { request = request, rows = rows,
-            scope = job.scope }
+        self.purchaseSnapshot = {
+            request = request, rows = rows, scope = job.scope,
+            foundAt = Clock(),
+        }
     end
     local message = string.format("%s: %d %s, %d buyout units.",
         source.name or ("Item " .. source.itemID), #rows,
