@@ -381,6 +381,13 @@ function Module:UpdatePurchaseControls()
     frame.buyQuantity:SetEnabled(commodity and not plan and not sniper
         and not self.purchaseBlocked and not self.job)
     frame.buyCancel:SetShown(plan ~= nil and plan.phase ~= "submitted")
+    if frame.buyUnlock then
+        frame.buyUnlock:SetShown(self.purchaseBlocked == true)
+        frame.buyUnlock:SetEnabled(self.ahOpen and not self.job
+            and not plan and not self.queryUncertain)
+        Components:SetButtonText(frame.buyUnlock, self.purchaseUnlockArmed
+            and "Confirm unlock" or "Unlock")
+    end
     frame.buyNotice:SetText(self.purchaseNotice or "")
     frame.buyNotice:SetShown(self.purchaseNotice ~= nil)
     local amount = plan and (plan.quoteTotal or plan.total)
@@ -390,9 +397,15 @@ function Module:UpdatePurchaseControls()
         .. (available or "-") .. "  |  Total: " .. self:Money(amount))
     local funds = UI:SafeCall(GetMoney)
     local affordable = amount and self:IsNumber(funds) and funds >= amount
+    local snapshot = self.purchaseSnapshot
+    if snapshot and not snapshot.nativeReadyAt
+        and self:GetNativeRequestReady() == true then
+        snapshot.nativeReadyAt = Clock()
+    end
+    local allowQueue = sniper ~= nil and preview and preview.commodity == true
     local enabled = not self.purchaseBlocked and not self.job
-        and self.ahOpen and affordable and self:CanRequest()
-        and not plan and preview
+        and self.ahOpen and affordable and not plan and preview
+        and self:CanPurchaseRequest(allowQueue == true)
     frame.buyButton:SetEnabled(enabled and true or false)
     if enabled and frame:IsShown() and self.purchaseSnapshot
         and not self.purchaseSnapshot.readyAt then
@@ -401,7 +414,7 @@ function Module:UpdatePurchaseControls()
     Components:SetButtonText(frame.buyButton, plan and "Waiting..."
         or sniper and preview and ("Buy " .. preview.quantity) or "Buy")
     if self.purchaseBlocked then
-        frame.buyTotal:SetText("Purchase locked: check mail/gold and reload.")
+        frame.buyTotal:SetText("Purchase locked: check mail/gold, then unlock.")
     end
 end
 
@@ -675,6 +688,11 @@ function Module:CreateFrame()
     end)
     -- Cancel is separate from the left-hand sniper controls.
     frame.buyCancel:SetPoint("RIGHT", quantity, "LEFT", -8, 24)
+    frame.buyUnlock = Button(buyBar, "Unlock", 120, function()
+        Module:UnlockPurchase()
+    end)
+    frame.buyUnlock:SetPoint("BOTTOMLEFT", buyBar, "TOPLEFT", 0, 20)
+    frame.buyUnlock:Hide()
     frame.buyTotal = Label(buyBar, 10)
     frame.buyTotal:SetPoint("LEFT", buyBar, "LEFT", 256, 0)
     frame.buyTotal:SetPoint("RIGHT", quantity, "LEFT", -8, 0)

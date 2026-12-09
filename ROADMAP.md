@@ -93,12 +93,18 @@ A planned test is not a confirmed bug.
   eligible hold, capped partial purchase, decrement only on success,
   target completion, changed offers, tab/AH close and uncertain outcome.
   Owner reported repeated Runecloth price-increase rejections and a
-  delay between Buy quantity display and enablement. Retest the 500ms
+  delay between Buy quantity display and enablement. Retest the 750ms
   result hold, 50ms readiness fallback and expanded snapshot-to-click
   and quote-price diagnostics. Keep the original strict price guard.
   Owner measured 337ms to button readiness and 149ms to click;
   increase snapshot hold to 750ms for a usable click window, without
   changing request readiness or price guards.
+  Owner then observed a matching Runecloth quote (218 copper, cap
+  250 copper), 330ms to ready, 135ms to click, 317ms to quote and
+  COMMODITY_PURCHASE_FAILED 844ms after confirmation. Retest 0.6.3
+  two-click unlock, early sniper Buy with native queue diagnostics,
+  unchanged price caps, dropped requests and no automatic retry.
+  Native queue support for the quote API remains unverified.
 - [ ] Add price history plots, multi-item Sniper watchlists and then
   Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

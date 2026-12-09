@@ -9,6 +9,27 @@ local function Milliseconds(first, last)
         .. "ms"
 end
 
+-- Native AH events are shared, not uniquely correlated with our quote.
+local function TraceEvent(plan, event, ...)
+    if not plan or not plan.clickedAt then return end
+    plan.trace = plan.trace or {}
+    if #plan.trace >= 32 then return end
+    local args = {}
+    for i = 1, math.min(select("#", ...), 4) do
+        local value = select(i, ...)
+        local kind = type(value)
+        if UI:CanAccessValue(value) and (kind == "number"
+            or kind == "string" or kind == "boolean") then
+            args[#args + 1] = tostring(value)
+        else
+            args[#args + 1] = "-"
+        end
+    end
+    plan.trace[#plan.trace + 1] = Milliseconds(plan.foundAt, Clock())
+        .. " " .. (plan.phase or "preflight") .. " " .. event
+        .. (#args > 0 and ("(" .. table.concat(args, ",") .. ")") or "")
+end
+
 -- Temporary timing diagnostics: one line per terminal purchase outcome.
 -- Timestamp boundaries measure client-observed elapsed time, not pure
 -- network latency. Do not print or update the UI before restricted calls.
@@ -30,8 +51,8 @@ local function ReportTiming(plan, outcome)
             return Module:IsNumber(value) and tostring(value) .. "c" or "-"
         end
         print(string.format(
-            "|cffffd700KamiUI Sniper|r Found->Ready: %s"
-            .. " | Ready->Click: %s | Found->Click: %s"
+            "|cffffd700KamiUI Sniper|r Found->Button: %s"
+            .. " | Button->Click: %s | Found->Click: %s"
             .. " | Found->Quote: %s | Expected total: %s"
             .. " | Quoted total: %s | Quoted unit: %s | Max/unit: %s",
             Milliseconds(plan.foundAt, plan.readyAt),
@@ -40,6 +61,16 @@ local function ReportTiming(plan, outcome)
             Milliseconds(plan.foundAt, plan.quoteAt),
             Copper(plan.total), Copper(plan.quoteTotal),
             Copper(plan.quoteUnit), Copper(plan.maximum)))
+        print("|cffffd700KamiUI Queue|r Native ready at click: "
+            .. tostring(plan.nativeReadyAtClick)
+            .. " | At quote call: " .. tostring(plan.nativeReadyAtRequest)
+            .. " | Found->NativeReady: "
+            .. Milliseconds(plan.foundAt, plan.nativeReadyAt))
+    end
+    if plan.trace then
+        for _, entry in ipairs(plan.trace) do
+            print("|cffffd700KamiUI AH|r " .. entry)
+        end
     end
 end
 
@@ -210,6 +241,8 @@ function Module:FinishPurchase(plan, message, uncertain, refresh)
         -- Generic AH errors can occur after a successful purchase.
         -- Never permit a duplicate retry until the player has checked.
         self.purchaseBlocked = true
+        self.blockedPurchase = plan
+        self.purchaseUnlockArmed = nil
         if self.sniper then
             self:StopSniping("Sniping stopped: Purchase outcome unknown.", true)
         end
@@ -217,7 +250,7 @@ function Module:FinishPurchase(plan, message, uncertain, refresh)
         self.purchaseSnapshot = nil
         self.results = {}
         self.selected = nil
-        self:SetStatus(message .. " Check mail/gold; reload before buying again.")
+        self:SetStatus(message .. " Check mail/gold before unlocking.")
         if self.Refresh then self:Refresh() end
     elseif refresh then
         if self.OnSnipePurchaseSucceeded then
@@ -226,6 +259,47 @@ function Module:FinishPurchase(plan, message, uncertain, refresh)
         self:RefreshPurchaseResults(plan, message, true)
     else
         self:SetStatus(message)
+    end
+end
+
+-- Require manual reconciliation; never replay the old purchase.
+function Module:UnlockPurchase()
+    if not self.purchaseBlocked or not self.ahOpen or self.job
+        or self.purchase or self.queryUncertain or self.page ~= "Browse" then
+        return
+    end
+    if not self.purchaseUnlockArmed then
+        self.purchaseUnlockArmed = true
+        self.purchaseNotice = "Check mail and gold, then confirm unlock."
+        if self.UpdateControls then self:UpdateControls() end
+        return
+    end
+    local previous = self.blockedPurchase
+    local snapshot = self.purchaseSnapshot
+    local request = snapshot and snapshot.request
+    if not request and previous and self.detailItem then
+        local _, current = self:CopyItemKey(self.detailItem.itemKey)
+        local _, blocked = self:CopyItemKey(previous.request.key)
+        if current and current == blocked
+            and self:GetMarketKey() == previous.scope then
+            request = previous.request
+        end
+    end
+    self.purchaseBlocked = nil
+    self.blockedPurchase = nil
+    self.purchaseUnlockArmed = nil
+    self.purchaseSnapshot = nil
+    self.purchaseNotice = nil
+    self.sniperNotice = nil
+    self.sniperError = false
+    if self.detailItem then
+        self.results = {}
+        self.selected = nil
+    end
+    self:SetStatus("Purchases unlocked. Refresh or search before buying.")
+    if self.Refresh then self:Refresh() end
+    if request and self.detailItem then
+        self:StartJob("detail", request)
     end
 end
 
@@ -253,12 +327,17 @@ end
 
 function Module:BeginPurchase(quantity, selected)
     local clickedAt = Clock()
-    if self.purchase or not self:CanRequest() then return end
+    if self.purchase then return end
     local plan = self:PurchasePlan(quantity, selected)
     if not plan or not Affordable(plan.total) then return end
+    local allowQueue = plan.sniper ~= nil and plan.commodity == true
+    local allowed, ready = self:CanPurchaseRequest(allowQueue)
+    if not allowed then return end
     plan.clickedAt = clickedAt
     plan.foundAt = self.purchaseSnapshot.foundAt
     plan.readyAt = self.purchaseSnapshot.readyAt
+    plan.nativeReadyAt = self.purchaseSnapshot.nativeReadyAt
+    plan.nativeReadyAtClick = ready
     self.purchaseNotice = nil
     if not CheckLive(plan) then
         ReportTiming(plan, "Offer changed.")
@@ -266,8 +345,12 @@ function Module:BeginPurchase(quantity, selected)
         return
     end
     if plan.commodity then
-        if type(C_AuctionHouse.StartCommoditiesPurchase) ~= "function"
-            or not self:ReservePurchaseRequest() then return end
+        if type(C_AuctionHouse.StartCommoditiesPurchase) ~= "function" then
+            return
+        end
+        local reserved, nativeReady = self:ReservePurchaseRequest(allowQueue)
+        if not reserved then return end
+        plan.nativeReadyAtRequest = nativeReady
         self.purchase = plan
         plan.phase = "waiting"
         -- Do not disable the clicked button or change focus before
@@ -276,6 +359,8 @@ function Module:BeginPurchase(quantity, selected)
         self.status = "Requesting purchase quote..."
         Watch(plan, 15, false)
         plan.requestAt = Clock()
+        -- Still execute directly on LeftButtonUp; only the native
+        -- client decides whether to queue or drop this quote.
         C_AuctionHouse.StartCommoditiesPurchase(
             plan.request.id, plan.quantity)
         if self.UpdateControls then self:UpdateControls() end
@@ -343,12 +428,32 @@ function Module:OnPurchaseAHClosed()
     end
 end
 
+for _, name in ipairs({
+    "AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED",
+    "AUCTION_HOUSE_THROTTLED_MESSAGE_SENT",
+    "AUCTION_HOUSE_THROTTLED_SYSTEM_READY",
+}) do
+    local ok = pcall(UI.RegisterEvent, UI, name, function(event, ...)
+        local plan = Module.purchase
+        if not plan then return end
+        if event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY"
+            and not plan.nativeReadyAt then
+            plan.nativeReadyAt = Clock()
+        end
+        TraceEvent(plan, event, ...)
+    end)
+    if not ok then
+        print("|cffffd700KamiUI AH|r Diagnostic event unavailable: " .. name)
+    end
+end
+
 UI:RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total)
     local plan = Module.purchase
     if not plan or not plan.commodity or plan.phase ~= "waiting" then
         return
     end
     plan.quoteAt = Clock()
+    TraceEvent(plan, "COMMODITY_PRICE_UPDATED", unit, total)
     if not PositiveInteger(unit) or not PositiveInteger(total) then
         Module:CancelPurchase("Invalid quote.")
         return
@@ -371,22 +476,28 @@ end)
 UI:RegisterEvent("COMMODITY_PRICE_UNAVAILABLE", function()
     local plan = Module.purchase
     if plan and plan.commodity and plan.phase ~= "submitted" then
+        TraceEvent(plan, "COMMODITY_PRICE_UNAVAILABLE")
         plan.quoteAt = Clock()
         Module:CancelPurchase("Price no longer available.")
     end
 end)
 
-UI:RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED", function()
+UI:RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED", function(event, ...)
     local plan = Module.purchase
     if plan and plan.commodity and plan.phase == "submitted" then
+        TraceEvent(plan, event, ...)
         Module:FinishPurchase(plan, "Purchase successful.", false, true)
     end
 end)
 
-UI:RegisterEvent("COMMODITY_PURCHASE_FAILED", function()
+UI:RegisterEvent("COMMODITY_PURCHASE_FAILED", function(event, ...)
     local plan = Module.purchase
-    if plan and plan.commodity and plan.phase == "submitted" then
+    if not plan or not plan.commodity then return end
+    TraceEvent(plan, event, ...)
+    if plan.phase == "submitted" then
         Module:FinishPurchase(plan, "Purchase failed or unconfirmed.", true)
+    else
+        Module:CancelPurchase("Purchase quote failed.")
     end
 end)
 
@@ -398,9 +509,10 @@ UI:RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function(_, auctionID)
     end
 end)
 
-local function PurchaseError(event, errorCode)
+local function PurchaseError(event, errorCode, ...)
     local plan = Module.purchase
     if not plan then return end
+    TraceEvent(plan, event, errorCode, ...)
     if plan.phase == "submitted" then
         local errors = Enum and Enum.AuctionHouseError
         -- An explicit item-not-found rejection of the selected gear

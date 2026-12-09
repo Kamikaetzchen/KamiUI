@@ -167,15 +167,22 @@ synchronous outcome events. Native ready events refresh the UI.
 Safe rejections refresh the detail query and retain quantity; changed
 search or ItemKey resets it. Never claim refreshed results until
 complete detail data has arrived. Ambiguous submissions block further buys
-until reload after manual reconciliation. Never retry automatically.
+until manual reconciliation followed by explicit two-click Unlock or
+reload. Unlock discards the snapshot, refreshes the identifiable current
+detail, and never retries or restarts sniping.
 The single-commodity Sniper controller owns a session token and
 schedules only direct detail queries through the same query manager.
 Reserve two request slots during background scans, hold eligible
 results for 750ms from the completed snapshot, and drain in-flight
 jobs on Stop. Poll buy controls at 50ms only while an idle sniper
 snapshot is available, with native ready events still taking priority.
-Measure the first enabled button timestamp per snapshot and capture
-it on click. Preserve the frozen displayed total and unit ceiling;
+Measure button enablement and native readiness separately. Experimental
+sniper commodity Buy may enable when readiness is explicitly false
+and local quote/confirm budget permits. The hardware click submits
+directly; only the native client may queue it, never a Lua timer or
+ready event. Other purchases and searches retain readiness gates.
+Trace shared throttle and outcome events with timestamps and readable
+arguments. Preserve the frozen displayed total and unit ceiling;
 diagnostics record rejected quotes without relaxing either guard.
 Purchase plans cap eligible units and freeze the target and total.
 Only a successful purchase event decrements the session remainder.

@@ -118,7 +118,10 @@ remain unimplemented.
   select the cheapest eligible row. Only report refreshed prices after
   complete results. Confirmed success also refreshes. Ambiguous
   errors/timeouts lock purchases for this session
-  and clear offers. Check mail and gold before reloading. Closing the
+  and clear offers. Check mail and gold, then use the separate Unlock
+  and Confirm unlock control (or reload). Unlock discards the old
+  snapshot and refreshes the current detail when identifiable; never
+  retries or restarts sniping. Closing the
   AH during submission is also ambiguous. Purchase/quote events have
   no unique request token: do not use other AH addons/native purchase
   controls concurrently. The native AH remains available for selling
@@ -140,11 +143,21 @@ remain unimplemented.
   immediately when ready without a deal, hold a cheap result for
   750ms from the completed snapshot, not button readiness. Poll buy
   controls every 50ms while an idle sniper snapshot is available, in
-  addition to native readiness events. An in-flight query is drained
+  addition to native readiness events. Experimental: enable Buy before
+  native readiness for valid sniper commodity deals with local budget
+  for quote and confirm. The click calls the restricted API directly;
+  only the native client may queue it. Unknown readiness fails closed.
+  Ordinary purchases retain their readiness gate.
+  An in-flight query is drained
   on Stop. Temporary sniper diagnostics report snapshot-to-first-ready,
   first-ready-to-click, snapshot-to-click and snapshot-to-quote, plus
   expected/quoted totals and quoted/max unit prices in copper. These
   are client timestamps, not the age of an auction on the server.
+  Found->Button and Button->Click distinguish button availability
+  from native readiness. The Queue line reports readiness at click
+  and quote call, plus first observed readiness. AH trace lines record
+  relative times, phase and readable event arguments for queue/sent/
+  ready/drop and outcomes. Events are shared, not uniquely correlated.
   Buy purchases at most remaining quantity and eligible supply,
   rechecking the native tiers and freezing the displayed total.
   Confirm only within the total and quoted unit cap; the native quote

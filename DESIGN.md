@@ -43,7 +43,9 @@ input, display validation errors above, and lock the target during
 single-commodity sniping. Hold a matching offer briefly for a click;
 show eligible supply, remaining target and actual Buy quantity.
 Keep the buy target stable during a player-initiated transaction. Remove unavailable deals and block
-unresolved purchase retries. Keep price and derived economic tooltip
+unresolved purchase retries. Provide a separate two-click Unlock above
+the left buy bar after manual mail/gold reconciliation; never reuse
+Buy or Start for unlocking. Keep price and derived economic tooltip
 values separate from exact live listing/quote data.
 
 ## Goals

@@ -24,16 +24,34 @@ function Module:FullScanRemaining()
     return math.max(0, COOLDOWN - (self:Now() - last))
 end
 
-function Module:CanRequest(reserved)
+function Module:HasRequestBudget(reserved)
     local now = GetTime()
     while requests[1] and now - requests[1] >= 60 do
         table.remove(requests, 1)
     end
-    if #requests + (reserved or 0) >= MAX_REQUESTS then
+    return #requests + (reserved or 0) < MAX_REQUESTS
+end
+
+function Module:GetNativeRequestReady()
+    local ready = API("IsThrottledMessageSystemReady")
+    if UI:CanAccessValue(ready) and type(ready) == "boolean" then
+        return ready
+    end
+end
+
+function Module:CanRequest(reserved)
+    return self:HasRequestBudget(reserved)
+        and self:GetNativeRequestReady() == true
+end
+
+-- Experimental: only a manually clicked sniper commodity quote may
+-- test the native queue when readiness is explicitly false.
+function Module:CanPurchaseRequest(allowQueue)
+    if not self:HasRequestBudget(allowQueue and 1 or 0) then
         return false
     end
-    local ready = API("IsThrottledMessageSystemReady")
-    return UI:CanAccessValue(ready) and ready == true
+    local ready = self:GetNativeRequestReady()
+    return ready == true or (allowQueue and ready == false), ready
 end
 
 local function Send(name, ...)
@@ -44,10 +62,11 @@ local function Send(name, ...)
 end
 
 -- Reserve a request slot before initiating a player-clicked purchase.
-function Module:ReservePurchaseRequest()
-    if not self:CanRequest() then return false end
+function Module:ReservePurchaseRequest(allowQueue)
+    local allowed, ready = self:CanPurchaseRequest(allowQueue)
+    if not allowed then return false end
     requests[#requests + 1] = GetTime()
-    return true
+    return true, ready
 end
 
 -- A valid quote is the second half of an already authorized purchase.
@@ -1267,7 +1286,9 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.sniperNotice = nil
     Module.purchaseSearchSignature = nil
     Module.purchaseItemSignature = nil
-    Module.purchaseNotice = nil
+    Module.purchaseNotice = Module.purchaseBlocked
+        and "Purchase outcome unknown. Check mail and gold." or nil
+    Module.purchaseUnlockArmed = nil
     if Module.ResetPurchaseQuantity then Module:ResetPurchaseQuantity() end
     Module.multiSearch = nil
     Module.purchaseSnapshot = nil
