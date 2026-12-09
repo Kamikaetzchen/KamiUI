@@ -63,6 +63,10 @@ A planned test is not a confirmed bug.
 - [ ] Validate full-scan catalogue reconstruction (including bid-only
   listings and random-suffix gear), name/level validation, native
   confirmation of inferred keys and empty-result Browse fallback.
+- [ ] Validate always-on inline completion and /exact acceptance,
+  mixed semicolon queries, native batch response membership/pagination,
+  deduplicated combined summaries and detail/Back navigation. Retest
+  shared rarity decoration and thin gold result separators.
 - [ ] Add price history plots, targeted Sniper watchlists and safe
   purchase state machine, then Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

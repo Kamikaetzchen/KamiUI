@@ -4,7 +4,7 @@ Initial, read-only foundation for an integrated Aux-style auction house
 and targeted sniper. No external service, Aux dependency, purchase,
 bid, sale or cancellation API is invoked by this version.
 
-## Current iteration (0.3.x)
+## Current iteration (0.4.x)
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
@@ -13,13 +13,21 @@ bid, sale or cancellation API is invoked by this version.
   use a class-independent gold tint (#FFD700),
   matching the gold currency suffix. The shared four-unit scrollbar
   inherits that tint with reduced brightness.
-- Enter an English item name and press Enter or Search. Exact is
-  enabled by default. In Exact mode, complete observed full names
-  inline from two typed characters; the untyped suffix is selected,
-  further typing replaces it, Tab/Enter accept, Escape cancels.
-  Disabling Exact cancels a pending completion and enables free text
-  Browse, without automatic detail drilldown. No dropdown, extra
-  typing requests or exhaustive item catalogue.
+- Enter English item names, separated by semicolons. Inline completion
+  is always active for the final term from two typed characters.
+  Tab/Enter/Search accept the selected suffix and append /exact;
+  further typing replaces it, Escape cancels. A bare term is free-text
+  Browse; /exact explicitly requests a full name. No checkbox, dropdown
+  or additional server requests while typing. The catalogue is learned,
+  not exhaustive. Up to 50 distinct terms per expression.
+- Combined searches group confirmed known exact keys into one
+  SearchForItemKeys request; unresolved exact and free-text terms use
+  serialized Browse jobs. Batch replies must contain only requested
+  distinct keys. Return one combined summary row per native ItemKey;
+  selecting a row opens its details. Stop on query errors, retaining
+  completed results. No automatic detail drilldown for combined queries.
+  The native batch behavior and omission of unavailable keys require
+  live verification.
 - Exact name with one locally validated native ItemKey uses direct
   detail search, including known random-suffix equipment. Unknown or
   ambiguous exact names use Browse and match the full displayed name
@@ -33,7 +41,9 @@ bid, sale or cancellation API is invoked by this version.
   prices, sorted ascending. Equipment remains in native buyout buckets
   (no bid-only rows yet). Quantities include own listings; no buy
   authorization is derived from these rows. Back returns to summaries.
-  Use the mouse wheel or the shared styled vertical scrollbar, with a
+  Result icons use the shared item-slot quality decoration, and the
+  list has thin gold top/bottom dividers. Use the mouse wheel or the
+  shared styled vertical scrollbar, with a
   proportional thumb and no page buttons. Select a detail or History row
   to inspect recent daily history. Uncached names may appear as IDs.
   Click any column header to sort locally; click again to reverse.

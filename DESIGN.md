@@ -17,10 +17,12 @@ price tiers and keeps equipment buckets distinct. Use a shared styled
 vertical scrollbar and mouse wheel, without page arrows. Click column
 headers to sort locally with visible direction; use independent Browse
 and History sort choices. Color only g/s/c money suffixes.
-Inline completion in Exact mode selects the untyped part of known full
-names, including random suffixes, and uses no extra AH requests. Exact
-is checked by default. Unchecking it cancels pending completion and
-uses free-text Browse with selectable summary rows. Exact names with
+Use shared item-slot quality decoration in result rows and one-unit
+subdued gold top/bottom list dividers, without side borders.
+Inline completion always selects the untyped part of known full names
+in the final semicolon term. Acceptance appends /exact, Escape cancels;
+bare terms use free-text Browse. No Exact checkbox. Combined searches
+show deduplicated selectable summary rows. Exact names with
 one validated known ItemKey bypass Browse for commodities and gear;
 unknown or ambiguous exact names filter Browse by full name. Duplicate
 display names expose the native key signature for explicit selection.

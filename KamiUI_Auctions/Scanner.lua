@@ -42,7 +42,7 @@ local function Send(name, ...)
     return pcall(fn, ...)
 end
 
-function Module:FinishJob(job, message, uncertain)
+function Module:FinishJob(job, message, uncertain, completed)
     if self.job ~= job then return end
     self.job = nil
     -- Result events have no request token. After an uncertain in-flight
@@ -51,6 +51,27 @@ function Module:FinishJob(job, message, uncertain)
     if uncertain and job.kind ~= "full" then
         self.queryUncertain = true
         message = message .. " Reopen the AH to search again."
+    end
+    local multi = self.multiSearch
+    if multi and job.multi == multi then
+        self.results = multi.rows
+        self.resultScope = multi.scope
+        if completed and not uncertain then
+            multi.index = multi.index + 1
+            if multi.index <= #multi.tasks then
+                self:NextMultiSearch()
+                return
+            end
+            message = string.format("%d item keys found (%d search groups).",
+                #multi.rows, #multi.tasks)
+            if multi.warnings then
+                message = message .. " Some results were unreadable."
+            end
+        else
+            message = "Combined search stopped: " .. message
+                .. " Previous results retained."
+        end
+        self.multiSearch = nil
     end
     self:SetStatus(message)
     if self.Refresh then self:Refresh() end
@@ -99,7 +120,7 @@ function Module:StartJob(kind, query)
     }
     self.job = job
     if kind == "browse" then
-        self.results = {}
+        self.results = self.multiSearch and self.multiSearch.rows or {}
         self.summaryResults = nil
         self.detailItem = nil
         self.directQuery = nil
@@ -118,7 +139,40 @@ function Module:StartJob(kind, query)
     return true
 end
 
-function Module:Search(query, exact)
+local function ParseSearch(expression)
+    local terms, seen = {}, {}
+    for part in (expression .. ";"):gmatch("(.-);") do
+        part = part:match("^%s*(.-)%s*$")
+        local name = part:match("^(.-)%s*/[eE][xX][aA][cC][tT]%s*$")
+        local exact = name ~= nil
+        name = (name or part):match("^%s*(.-)%s*$")
+        if name ~= "" then
+            local signature = name:lower() .. (exact and "/exact" or "")
+            if not seen[signature] then
+                seen[signature] = true
+                terms[#terms + 1] = { name = name, exact = exact }
+            end
+        end
+    end
+    return terms
+end
+
+function Module:Search(expression)
+    local terms = ParseSearch(expression or "")
+    if #terms > 50 then
+        self:SetStatus("Use at most 50 different search terms.")
+        return
+    end
+    if #terms > 1 then
+        self:StartMultiSearch(terms)
+    elseif terms[1] then
+        self:SearchSingle(terms[1].name, terms[1].exact)
+    else
+        self:SetStatus("Enter an item name.")
+    end
+end
+
+function Module:SearchSingle(query, exact)
     query = (query or ""):match("^%s*(.-)%s*$")
     if query == "" then
         self:SetStatus("Enter an item name.")
@@ -132,6 +186,62 @@ function Module:Search(query, exact)
         self.job.exactName = exact and query or nil
         self.job.noAutoDetail = not exact
     end
+end
+
+function Module:StartMultiSearch(terms)
+    if not self.ahOpen or self.job or self.queryUncertain then
+        self:SetStatus("Auction house is not ready for a new search.")
+        return
+    end
+    local tasks, keys, signatures = {}, {}, {}
+    for _, term in ipairs(terms) do
+        local row = term.exact and self:ResolveKnownSearch(term.name)
+        -- Provisional snapshot keys need native confirmation, not a
+        -- batch lookup that might silently omit them.
+        local key, signature
+        if row and not row.inferred then
+            key, signature = self:CopyItemKey(row.itemKey)
+        end
+        if key then
+            if not signatures[signature] then
+                signatures[signature] = true
+                keys[#keys + 1] = key
+            end
+        else
+            tasks[#tasks + 1] = term
+        end
+    end
+    if #keys > 0 then
+        table.insert(tasks, 1, {
+            name = "Known items", keys = keys, signatures = signatures,
+        })
+    end
+    self.multiSearch = {
+        tasks = tasks, index = 1, rows = {}, byKey = {},
+        scope = self:GetMarketKey(),
+    }
+    self:NextMultiSearch()
+end
+
+function Module:NextMultiSearch()
+    local multi = self.multiSearch
+    if not multi then return end
+    local task = multi.tasks[multi.index]
+    if multi.scope ~= self:GetMarketKey()
+        or not self:StartJob("browse", task.name) then
+        self.multiSearch = nil
+        self.results = multi.rows
+        self.resultScope = multi.scope
+        self:SetStatus("Combined search stopped. Previous results retained.")
+        if self.Refresh then self:Refresh() end
+        return
+    end
+    local job = self.job
+    job.multi = multi
+    job.noAutoDetail = true
+    job.exactName = task.exact and task.name or nil
+    job.batchKeys = task.keys
+    job.batchSignatures = task.signatures
 end
 
 function Module:FullScan()
@@ -216,7 +326,22 @@ end
 -- Browse updates may also describe a cleared cache or a previous
 -- detail query. Only accept an unconfirmed nonempty fallback if its
 -- readable names actually match the requested search.
+local function BatchMatches(job, rows)
+    local seen = {}
+    for _, row in ipairs(rows) do
+        if not ReadableTable(row) then return false end
+        local _, signature = Module:CopyItemKey(row.itemKey)
+        if not signature or not job.batchSignatures[signature]
+            or seen[signature] then return false end
+        seen[signature] = true
+    end
+    return true
+end
+
 local function BrowseMatches(job, rows)
+    if job.batchKeys then
+        return #rows > 0 and BatchMatches(job, rows)
+    end
     local query = job.query:lower()
     for _, row in ipairs(rows) do
         if not ReadableTable(row) or not ReadableTable(row.itemKey) then
@@ -235,6 +360,10 @@ function Module:ReadBrowse(job)
     local results = API("GetBrowseResults")
     if not ReadableTable(results) then
         self:FinishJob(job, "Could not read auction results.", true)
+        return
+    end
+    if job.batchKeys and not BatchMatches(job, results) then
+        self:FinishJob(job, "Unexpected batch result keys.", true)
         return
     end
     local rows = {}
@@ -309,16 +438,35 @@ function Module:ReadBrowse(job)
             and not job.suffixFallback then
             local baseName = job.exactName:match("^(.*) [oO][fF] .+$")
             if baseName and baseName ~= "" then
-                self:FinishJob(job, "Looking up the base item...")
-                if self:StartJob("browse", baseName) then
-                    self.job.exactName = job.exactName
-                    self.job.suffixFallback = true
-                end
+                -- Reuse the same job, preserving combined-search ownership.
+                job.query = baseName
+                job.suffixFallback = true
+                job.phase, job.sent, job.dirty = "ready", false, false
+                job.deadline = GetTime() + 15
+                self:SetStatus("Looking up the base item...")
+                self:Wake(job)
                 return
             end
         end
     end
 
+    if job.multi then
+        local multi = job.multi
+        for _, row in ipairs(rows) do
+            local _, signature = self:CopyItemKey(row.itemKey)
+            if signature then
+                local index = multi.byKey[signature]
+                if index then
+                    multi.rows[index] = row
+                else
+                    multi.rows[#multi.rows + 1] = row
+                    multi.byKey[signature] = #multi.rows
+                end
+            end
+        end
+        multi.warnings = multi.warnings or invalid > 0 or unresolved > 0
+        rows = multi.rows
+    end
     -- Several different native keys may share the same visible name.
     -- Distinguish those rows without changing their price-history keys.
     local nameCounts = {}
@@ -349,8 +497,8 @@ function Module:ReadBrowse(job)
         message = message .. " Unreadable rows skipped."
     end
     if not job.scope then message = message .. " Market unknown; not saved." end
-    self:FinishJob(job, message)
-    if not job.noAutoDetail and #rows == 1 and invalid == 0
+    self:FinishJob(job, message, false, true)
+    if not job.multi and not job.noAutoDetail and #rows == 1 and invalid == 0
         and unresolved == 0 and self.page == "Browse"
         and rows[1].isCommodity ~= nil then
         self:OpenDetails(rows[1])
@@ -751,6 +899,8 @@ function Module:Pump(job)
             else
                 ok = Send("RequestMoreItemSearchResults", request.key)
             end
+        elseif job.kind == "browse" and job.batchKeys then
+            ok = Send("SearchForItemKeys", job.batchKeys, sorts)
         elseif job.kind == "browse" then
             ok = Send("SendBrowseQuery", {
                 searchString = job.query, sorts = sorts,
@@ -778,8 +928,11 @@ function Module:Pump(job)
                 or "Loading price details for ")
                 .. (job.query.row.name or ("Item " .. job.query.id)) .. "...")
         else
-            self:SetStatus(page and "Loading more matching items..."
-                or "Searching for matching items...")
+            local prefix = job.multi and string.format("[%d/%d] ",
+                job.multi.index, #job.multi.tasks) or ""
+            self:SetStatus(prefix .. (page and "Loading more matching items..."
+                or job.batchKeys and "Searching known item keys..."
+                or "Searching for " .. job.query .. "..."))
         end
     elseif job.phase == "reply" and job.dirty then
         -- Keep the cache-clear guard for generic update events. A
@@ -1019,6 +1172,7 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", QueryError)
 
 UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.ahOpen = true
+    Module.multiSearch = nil
     Module.queryUncertain = false
     Module.results = {}
     Module.summaryResults = nil
@@ -1031,6 +1185,7 @@ end)
 
 UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     Module.ahOpen = false
+    Module.multiSearch = nil
     Module.job = nil
     Module.results = {}
     Module.summaryResults = nil

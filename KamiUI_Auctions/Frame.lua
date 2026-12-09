@@ -44,9 +44,12 @@ local function MakeRow(parent, index)
     row.highlight:SetAllPoints()
     row.highlight:SetColorTexture(1, 1, 1, 0.10)
     row.highlight:Hide()
-    row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(20, 20)
-    row.icon:SetPoint("LEFT", 3, 0)
+    row.itemSlot = Components:CreateItemSlot(row, {
+        frameType = "Frame", size = 20, metallic = true,
+        highlight = false, count = false,
+    })
+    row.itemSlot:SetPoint("LEFT", 3, 0)
+    row.itemSlot:EnableMouse(false)
     row.cells = {}
     for _, column in ipairs(COLUMNS) do
         local text = Label(row, 10)
@@ -228,7 +231,10 @@ function Module:RenderRows()
         row:SetShown(data ~= nil)
         if data then
             row.highlight:SetShown(self.selected == data)
-            row.icon:SetTexture(data.icon or 134400)
+            Components:SetItemSlotData(row.itemSlot, {
+                itemID = data.itemID, link = data.link,
+                icon = data.icon or 134400, quality = data.quality,
+            })
             row.cells.name:SetText(data.displayName or data.name
                 or ("Item " .. data.itemID))
             row.cells.quantity:SetText(tostring(data.quantity or 0))
@@ -350,7 +356,6 @@ function Module:SetPage(page)
     frame.placeholder:SetText(PLACEHOLDERS[page] or "")
     frame.search:SetShown(list)
     frame.searchButton:SetShown(page == "Browse")
-    frame.exact:SetShown(page == "Browse")
     frame.scanButton:SetShown(page == "Browse")
     frame.counter:SetShown(list)
     frame.details:SetShown(list)
@@ -395,31 +400,22 @@ function Module:CreateFrame()
 
     local search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
     search:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET, -40)
-    search:SetSize(330, 24)
+    search:SetSize(390, 24)
     search:SetAutoFocus(false)
-    search:SetMaxLetters(64)
+    search:SetMaxLetters(1024)
     search:SetTextInsets(7, 7, 0, 0)
     Components:StyleInput(search, {
         metallic = true, frameColor = GOLD_TINT,
     })
     frame.search = search
-    local exact = Components:CreateCheckbox(frame, {
-        label = "Exact", width = 60, height = 24, size = 14,
-        textColor = Palette.text,
-    })
-    exact:SetPoint("LEFT", search, "RIGHT", 6, 0)
-    Components:SetToggleState(exact, true, true)
-    frame.exact = exact
-
-    -- Complete only on character input (not Backspace/Delete or a
-    -- programmatic SetText). The untyped suffix remains selected so
-    -- the next keystroke replaces it, as in the native edit box.
+    -- Complete only the active final semicolon-delimited term.
+    -- Accepting it adds /exact; rejecting it preserves free text.
     local pending
     local function CancelCompletion()
-        if pending and search:GetText() == pending.name then
-            search:SetText(pending.prefix)
-            search:SetCursorPosition(#pending.prefix)
-            Module.searchText = pending.prefix
+        if pending and search:GetText() == pending.text then
+            search:SetText(pending.typed)
+            search:SetCursorPosition(#pending.typed)
+            Module.searchText = pending.typed
         end
         pending = nil
         search:HighlightText(0, 0)
@@ -427,32 +423,40 @@ function Module:CreateFrame()
     frame.CancelCompletion = CancelCompletion
 
     local function AcceptCompletion()
+        local value = search:GetText()
+        if pending and value == pending.text then
+            value = value .. "/exact"
+        end
         pending = nil
-        local name = search:GetText()
+        search:SetText(value)
         search:HighlightText(0, 0)
-        search:SetCursorPosition(#name)
-        Module.searchText = name
+        search:SetCursorPosition(#value)
+        Module.searchText = value
     end
 
-    exact:HookScript("OnClick", function(self)
-        if not self:GetChecked() then CancelCompletion() end
-    end)
     search:SetScript("OnChar", function(self)
-        if Module.page ~= "Browse" or not exact:GetChecked() then return end
-        local prefix = self:GetText()
-        if #prefix < 2 or self:GetCursorPosition() ~= #prefix then return end
+        if Module.page ~= "Browse" then return end
+        local typed = self:GetText()
+        if self:GetCursorPosition() ~= #typed then return end
+        local before, prefix = typed:match("^(.*;[%s]*)([^;]*)$")
+        if not before then
+            before, prefix = typed:match("^(%s*)(.*)$")
+        end
+        if #prefix < 2 or prefix:find("/", 1, true) then return end
         local name = Module:GetSuggestions(prefix, 1)[1]
-        if not name or #name <= #prefix or #name > 64 then return end
-        pending = { prefix = prefix, name = name }
-        self:SetText(name)
-        self:SetCursorPosition(#name)
-        self:HighlightText(#prefix, #name)
+        if not name or #name < #prefix then return end
+        local value = before .. name
+        if #value + 6 > 1024 then return end
+        self:SetText(value)
+        self:SetCursorPosition(#value)
+        self:HighlightText(#typed, #value)
+        pending = { typed = typed, text = value }
     end)
     local function Search()
         if Module.page == "Browse" then
             AcceptCompletion()
             search:ClearFocus()
-            Module:Search(Module.searchText, exact:GetChecked() == true)
+            Module:Search(Module.searchText)
         end
     end
     search:SetScript("OnEnterPressed", Search)
@@ -472,7 +476,7 @@ function Module:CreateFrame()
     end)
 
     frame.searchButton = Button(frame, "Search", 95, Search)
-    frame.searchButton:SetPoint("LEFT", exact, "RIGHT", 5, 0)
+    frame.searchButton:SetPoint("LEFT", search, "RIGHT", 5, 0)
     frame.scanButton = Button(frame, "Full scan", 140,
         function() Module:FullScan() end)
     frame.scanButton:SetPoint("LEFT", frame.searchButton, "RIGHT", 5, 0)
@@ -492,6 +496,16 @@ function Module:CreateFrame()
     list:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -INSET, -91)
     list:SetHeight(20 + ROWS * ROW_HEIGHT)
     frame.list = list
+    -- Thin, subdued gold dividers bound the results vertically.
+    local red, green, blue = Styles:GetColorChannels(GOLD_TINT)
+    for _, edge in ipairs({ "TOP", "BOTTOM" }) do
+        local line = list:CreateTexture(nil, "OVERLAY")
+        local y = edge == "TOP" and 3 or -2
+        line:SetPoint(edge .. "LEFT", list, edge .. "LEFT", 0, y)
+        line:SetPoint(edge .. "RIGHT", list, edge .. "RIGHT", 0, y)
+        line:SetHeight(1)
+        line:SetColorTexture(red * 0.45, green * 0.45, blue * 0.45, 0.85)
+    end
     frame.columnLabels = {}
     for _, column in ipairs(COLUMNS) do
         local heading = CreateFrame("Button", nil, list)
