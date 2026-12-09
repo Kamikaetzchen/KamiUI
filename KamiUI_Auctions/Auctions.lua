@@ -77,7 +77,16 @@ function Module:Money(value)
     local g = math.floor(value / 10000)
     local s = math.floor(value / 100) % 100
     local c = value % 100
-    if g > 0 then return string.format("%dg %02ds %02dc", g, s, c) end
-    if s > 0 then return string.format("%ds %02dc", s, c) end
-    return c .. "c"
+    -- Keep amounts in the caller's text color; tint only the suffix.
+    local gold = "|cffffd700g|r"
+    local silver = "|cffc7c7cfs|r"
+    local copper = "|cffeda55fc|r"
+    if g > 0 then
+        return string.format("%d%s %02d%s %02d%s",
+            g, gold, s, silver, c, copper)
+    end
+    if s > 0 then
+        return string.format("%d%s %02d%s", s, silver, c, copper)
+    end
+    return c .. copper
 end

@@ -21,6 +21,12 @@ bid, sale or cancellation API is invoked by this version.
   Use the mouse wheel or the shared styled vertical scrollbar, with a
   proportional thumb and no page buttons. Select a detail or History row
   to inspect recent daily history. Uncached names may appear as IDs.
+  Click any column header to sort locally; click again to reverse.
+  Browse defaults to ascending price, History to ascending name.
+  Missing prices/values sort last in both directions. Gold, silver
+  and copper suffixes use their respective colors, not the amounts.
+  Distinct browse/detail status messages explain the two native
+  requests used for automatic single-match drilldown.
 - Full scan requests ReplicateItems manually, waits for the buffer to
   settle, reads it in 250-listing chunks and aggregates buyout tiers.
   Retry unreadable rows locally up to twice, requesting missing item
@@ -85,8 +91,8 @@ changed yet.
 
 ## Next phases
 
-- Validate native detail search, pagination and complete depth; add
-  filters, sorting, richer charts and safe buy state machine.
+- Validate native detail search, pagination, complete depth and local
+  column sorting; add filters, richer charts and safe buy state machine.
 - Targeted watchlist with absolute and relative ceilings, quantities and
   budget. Automatically focus a validated deal, never automatically
   buy; retire vanished offers; uncertain purchase outcomes must lock

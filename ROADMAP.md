@@ -41,7 +41,10 @@ A planned test is not a confirmed bug.
 - [ ] Owner observed subsequent searches returning zero keys after the
   initial search worked. Retest response-aware browse handling with
   consecutive different and identical queries, genuinely empty results,
-  browse after detail, and the shared vertical scrollbar.
+  browse after detail, and the shared vertical scrollbar. Owner observed
+  the two-stage search status; distinguish item search from price
+  loading. Validate clickable numeric/name sorting (missing values last)
+  and colored currency suffixes.
 - [ ] Add price history plots, targeted Sniper watchlists and safe
   purchase state machine, then Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

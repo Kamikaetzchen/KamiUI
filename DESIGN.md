@@ -8,7 +8,10 @@ share one window and one scanner. The first read-only iteration shows
 lowest unit price, quantity, usual and percent in Browse/History.
 Browse automatically opens a single resolved match, groups commodity
 price tiers and keeps equipment buckets distinct. Use a shared styled
-vertical scrollbar and mouse wheel, without page arrows. Suggest previously
+vertical scrollbar and mouse wheel, without page arrows. Click column
+headers to sort locally with visible direction; use independent Browse
+and History sort choices. Color only g/s/c money suffixes.
+Suggest previously
 observed names locally. Keep the header free of market identity;
 unimplemented tabs explicitly say so. Later, auto-select a validated
 Sniper deal without auto-buying and keep the buy target stable during

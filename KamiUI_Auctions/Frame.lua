@@ -100,6 +100,105 @@ function Module:ViewScope()
     return self:GetMarketKey()
 end
 
+-- Keep independent local sort choices for Browse and History.
+-- Sort copies of the displayed lists, not the scanner's result buffer.
+local function SortState(module)
+    module.sortStates = module.sortStates or {}
+    local state = module.sortStates[module.page]
+    if not state then
+        state = {
+            key = module.page == "History" and "name" or "price",
+            ascending = true,
+        }
+        module.sortStates[module.page] = state
+    end
+    return state
+end
+
+function Module:UpdateColumnLabels()
+    local frame = self.frame
+    if not frame then return end
+    local state = SortState(self)
+    for _, column in ipairs(COLUMNS) do
+        local title = column.title
+        if column.key == "price" and self.page == "Browse"
+            and self.detailItem then
+            title = "Price / unit"
+        end
+        if state.key == column.key then
+            title = title .. (state.ascending and " ^" or " v")
+        end
+        frame.columnLabels[column.key]:SetText(title)
+    end
+end
+
+function Module:SortRows()
+    local rows = self.viewRows or {}
+    local state = SortState(self)
+    local key, ascending = state.key, state.ascending
+    local scope = self:ViewScope()
+    local now = self:Now()
+    local decorated = {}
+    local usualCache = {}
+    for index, row in ipairs(rows) do
+        local value
+        if key == "name" then
+            value = row.name and row.name:lower() or nil
+        elseif key == "price" then
+            value = row.price and row.price > 0 and row.price or nil
+        elseif key == "quantity" then
+            value = row.quantity
+        else
+            local item = self:GetHistoryItem(row, scope)
+            local usual
+            if item then
+                if usualCache[item] == nil then
+                    usualCache[item] = self:GetUsual(item, now) or false
+                end
+                usual = usualCache[item]
+            end
+            if usual and usual > 0 then
+                if key == "usual" then
+                    value = usual
+                elseif row.price and row.price > 0 then
+                    -- Compare the numeric ratio, not the formatted text.
+                    value = row.price / usual
+                end
+            end
+        end
+        decorated[index] = { row = row, value = value, index = index }
+    end
+    table.sort(decorated, function(a, b)
+        -- Missing values always follow known values, in either direction.
+        if a.value == nil then
+            if b.value ~= nil then return false end
+        elseif b.value == nil then
+            return true
+        elseif a.value ~= b.value then
+            if ascending then return a.value < b.value end
+            return a.value > b.value
+        end
+        return a.index < b.index
+    end)
+    local sorted = {}
+    for index, entry in ipairs(decorated) do sorted[index] = entry.row end
+    self.viewRows = sorted
+    self:UpdateColumnLabels()
+end
+
+function Module:SelectSort(key)
+    local state = SortState(self)
+    if state.key == key then
+        state.ascending = not state.ascending
+    else
+        state.key = key
+        state.ascending = key ~= "quantity"
+    end
+    self.offset = 0
+    self:SortRows()
+    self:RenderRows()
+end
+
 local function Age(at)
     if not at then return "-" end
     local seconds = math.max(0, Module:Now() - at)
@@ -200,6 +299,7 @@ function Module:Refresh()
     end
     self.selected = nil
     self.offset = 0
+    self:SortRows()
     self:RenderRows()
     self:UpdateControls()
 end
@@ -218,8 +318,7 @@ function Module:UpdateControls()
         and self:GetMarketKey() ~= nil)
     frame.back:SetShown(self.page == "Browse" and self.detailItem ~= nil)
     frame.back:SetEnabled(not self.job)
-    frame.columnLabels.price:SetText(self.page == "Browse" and self.detailItem
-        and "Price / unit" or "Lowest / unit")
+    self:UpdateColumnLabels()
 end
 
 local PLACEHOLDERS = {
@@ -399,11 +498,20 @@ function Module:CreateFrame()
     frame.list = list
     frame.columnLabels = {}
     for _, column in ipairs(COLUMNS) do
-        local text = Label(list, 10, Palette.gold)
-        text:SetPoint("TOPLEFT", list, "TOPLEFT", column.x, 0)
-        text:SetWidth(column.width)
+        local heading = CreateFrame("Button", nil, list)
+        heading:SetPoint("TOPLEFT", list, "TOPLEFT", column.x, 0)
+        heading:SetSize(column.width, 18)
+        local text = Label(heading, 10, Palette.gold)
+        text:SetAllPoints(heading)
         text:SetJustifyH(column.key == "name" and "LEFT" or "RIGHT")
         text:SetText(column.title)
+        local highlight = heading:CreateTexture(nil, "HIGHLIGHT")
+        highlight:SetAllPoints()
+        highlight:SetColorTexture(1, 1, 1, 0.08)
+        heading.sortKey = column.key
+        heading:SetScript("OnClick", function(self)
+            Module:SelectSort(self.sortKey)
+        end)
         frame.columnLabels[column.key] = text
     end
     local rows = CreateFrame("Frame", nil, list)

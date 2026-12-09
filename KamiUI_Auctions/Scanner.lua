@@ -104,7 +104,14 @@ function Module:StartJob(kind, query)
         self.detailItem = nil
         self.resultScope = scope
     end
-    self:SetStatus("Waiting for auction house readiness...")
+    if kind == "detail" then
+        self:SetStatus("Waiting to load price details for "
+            .. (query.row.name or ("Item " .. query.id)) .. "...")
+    elseif kind == "full" then
+        self:SetStatus("Waiting to start full scan...")
+    else
+        self:SetStatus("Waiting to search for items...")
+    end
     if self.Refresh then self:Refresh() end
     self:Wake(job)
     return true
@@ -558,8 +565,16 @@ function Module:Pump(job)
             self:FinishJob(job, "Auction request failed.", true)
             return
         end
-        self:SetStatus(job.kind == "full" and "Waiting for full scan..."
-            or "Waiting for search results...")
+        if job.kind == "full" then
+            self:SetStatus("Waiting for full scan...")
+        elseif job.kind == "detail" then
+            self:SetStatus((page and "Loading more price details for "
+                or "Loading price details for ")
+                .. (job.query.row.name or ("Item " .. job.query.id)) .. "...")
+        else
+            self:SetStatus(page and "Loading more matching items..."
+                or "Searching for matching items...")
+        end
     elseif job.phase == "reply" and job.dirty then
         -- A native send may clear the result buffer before the actual
         -- server reply arrives. Coalesce ordinary and receive events.
