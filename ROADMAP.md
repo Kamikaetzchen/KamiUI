@@ -29,6 +29,19 @@ A planned test is not a confirmed bug.
   the existing GET_ITEM_INFO_RECEIVED detail refresh covers the affected
   item; exact affected recipe/item and root cause are not yet known.
 
+## Auctions
+
+- [ ] Validate initial read-only Browse/History, native AH fallback,
+  market identity, complete/partial full scans, pagination and throttling,
+  persistent price observations and prior-day usual calculation.
+- [ ] Add detailed searches, price history plots, targeted Sniper
+  watchlists and safe purchase state machine, then Sell/owned auctions.
+- [ ] Add verified Forever disenchant distribution and expected value,
+  vendor prices, crafting costs and Waylaid Crate fill-cost alternatives
+  to configurable item tooltips; integrate the core price API with
+  Account, Bags, Bank and Professions. Review Aux history migration.
+  See module README for acceptance tests and data constraints.
+
 ## Targeted in-game validation
 
 - [ ] UnitFrames: verify portrait PvP icons on player, target and party

@@ -1,5 +1,17 @@
 # KamiUI design direction
 
+## Auctions
+
+Use the shared neutral dark-metallic window, bottom tabs, input and
+text-button components. Browse, Sell, Auctions, History and Sniper
+share one window and one scanner. The first read-only iteration shows
+lowest unit price, quantity, usual and percent in Browse/History;
+unimplemented tabs explicitly say so. Later, auto-select a validated
+Sniper deal without auto-buying and keep the buy target stable during
+a player-initiated transaction. Remove unavailable deals and block
+unresolved purchase retries. Keep price and derived economic tooltip
+values separate from exact live listing/quote data.
+
 ## Goals
 
 A coherent dark-metallic fantasy MMORPG interface: polished dark gunmetal,

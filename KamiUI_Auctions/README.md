@@ -1,0 +1,94 @@
+# KamiUI Auctions
+
+Initial, read-only foundation for an integrated Aux-style auction house
+and targeted sniper. No external service, Aux dependency, purchase,
+bid, sale or cancellation API is invoked by this version.
+
+## First iteration (0.1.0)
+
+- Open at an auctioneer, or use /kami auctions show (History also works
+  outside the auction house). Bottom tabs: Browse, Sell, Auctions,
+  History and Sniper. Only Browse and History are operational.
+- Enter an English item name and press Enter or Search. The native
+  Browse response lists item keys, not individual auctions: lowest
+  observed unit price, listed quantity, historical reference and
+  percent of usual. Use the mouse wheel or page buttons. Select an
+  item to see recent daily history. Uncached names may appear as IDs.
+- Full scan requests ReplicateItems manually, waits for the buffer to
+  settle, reads it in 250-listing chunks and aggregates buyout tiers.
+  A partial/unreadable snapshot saves observations but no reference
+  prices. The conservative local account-wide 900-second cooldown
+  starts at request submission. Other addons may have used the server
+  cooldown; local readiness alone cannot prove a full scan is permitted.
+- One active query at a time; require native readiness plus one second
+  pacing and at most 60 local attempts per rolling minute. The Forever
+  generated API documentation states 100 calls/minute for detailed
+  SendSearchQuery/SendSellSearchQuery. This is not a measured limit for
+  all browse calls. Request more browse pages before recording results.
+  No automatic retries after uncertain in-flight errors/timeouts.
+  Reopen the AH to clear that local block.
+- The native AH is deliberately left intact and accessible for purchases
+  and selling while this module is read-only. Move/close our window to
+  use it. Do not run competing scanners or native searches during an
+  Auctions query: native result events have no unique request token.
+  Disable Aux/Sniper while testing. No frame suppression is attempted
+  until the replacement supports the native purchase/sell lifecycle.
+
+## Database
+
+Shared core SavedVariables: KamiUIDB.auctions (schemaVersion = 1).
+Persist after normal logout/reload. Market key is region, Forever
+ruleset, player faction; no unknown shared bucket. If identification
+fails, Browse works without saving prices. Neutral AH identification is
+not implemented; avoid scanning neutral AHs during this phase.
+
+Native ItemKeys stay in transient Browse rows. Historical price keys
+are item ID and English display name (including random suffix), so
+same-name gear variants may share an estimate. Never use that estimate
+as a listing identity or buying authorization.
+
+Each observed item stores latest unit low, listed buyout quantity,
+timestamp and source (browse/full/partial), plus daily observed low/high
+and, for a complete full scan, the quantity-weighted 25th percentile
+of unit prices. A new complete reference replaces the day's previous
+one. Browse lows do not modify that reference. Usual = median of at
+least three reference days in the preceding 14 UTC days, excluding
+today. No usual value until enough observations exist. Thirty days of
+points per updated item; inactive records expire after 90 days.
+Unobserved items are not overwritten with zero. These are asking
+prices, not confirmed sales or a guarantee of liquidity.
+
+Module:GetPrice(itemID, displayName, optionalScope) returns latest,
+usual, seenAt, quantity, referenceDayCount, source. The name is required
+for variant-aware estimates. No existing Account/Aux integration is
+changed yet.
+
+## Next phases
+
+- Detailed native item/commodity search, pagination, complete depth
+  validation, filters, sorting, richer charts and safe buy state machine.
+- Targeted watchlist with absolute and relative ceilings, quantities and
+  budget. Automatically focus a validated deal, never automatically
+  buy; retire vanished offers; uncertain purchase outcomes must lock
+  retries until reconciled with server events.
+- Sell/owned auction tabs, native interaction and lifecycle.
+- Optional tooltip lines: current/last seen, historical usual, percent,
+  today's observed low, vendor sell/buy, disenchant distribution and
+  expected value, crafting costs, Waylaid Crate fill bundle costs.
+  Disenchant probabilities, quantity ranges and eligibility must be
+  verified for Forever; do not assume Vanilla tables. Expected value
+  requires all material prices and an explicit AH fee assumption.
+  Crate bundles need verified Forever item/quantity/reward data, live
+  or clearly stale prices, cheapest complete alternative and optional
+  owned-stock deduction. Missing reagent prices must not count as zero.
+- Account/Bags/Bank/Professions/Tooltips integration via the shared price
+  API, and optional explicitly validated Aux history migration.
+
+## Validation
+
+Test on the Forever English client (16001). In-game behavior is not
+verified at initial commit. In particular check AH open/close/reopen,
+normal and paged search results, item cache, rate limit/cooldown and
+server timeouts, market key, full scan indexing and buyout units,
+partial scan handling, reload persistence, daily reference calculation
+and native AH availability. Avoid competing AH queries during tests.

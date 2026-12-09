@@ -116,6 +116,20 @@ hide realm names and restrict API values.
   Legacy class visibility is copied once per character; empty visibility
   tables must be retained. Do not persist visibility under fallback keys.
 
+## Auctions
+
+The independent Auctions module owns one asynchronous native AH query
+at a time. Gate submissions on server readiness, local pacing and a
+rolling request cap. A full scan uses the native 15-minute account-wide
+cooldown, reads the 0-based replicate buffer in chunks, and records
+local observations separately from complete-depth daily references.
+Never treat a browse summary or a historical price as a live auction
+or confirmed sale. Market identity is region/ruleset/faction; unknown
+scope does not persist data. Retain the native AH until replacement
+purchase and sell lifecycle support is tested. See
+[KamiUI_Auctions/README.md](KamiUI_Auctions/README.md) for the schema,
+known limitations and implementation phases.
+
 ## Validation
 
 Check changed Lua and TOC load order, dependencies, saved-data compatibility,
