@@ -185,33 +185,25 @@ function Module:BeginPurchase(quantity, selected)
         self:RefreshPurchaseResults(plan, "Offer changed; refreshing.")
         return
     end
-    self.purchase = plan
     if plan.commodity then
+        if type(C_AuctionHouse.StartCommoditiesPurchase) ~= "function"
+            or not self:ReservePurchaseRequest() then return end
+        self.purchase = plan
         plan.phase = "waiting"
         self:SetStatus("Requesting purchase quote...")
-        -- Forever's native UI passes the preview unit price as well.
-        local unit = math.ceil(plan.total / plan.quantity)
-        local copper = API("SupportsCopperValues")
-        if not UI:CanAccessValue(copper) or type(copper) ~= "boolean" then
-            self:FinishPurchase(plan, "Auction price format unavailable.")
-            return
-        end
-        if not copper then unit = math.ceil(unit / 100) * 100 end
-        if not self:SendPurchaseRequest("StartCommoditiesPurchase",
-            plan.request.id, plan.quantity, unit) then
-            -- A throwing native request may already have reserved a
-            -- quote. Release it before allowing new searches.
-            if self.purchase == plan then
-                self:CancelPurchase()
-            end
-            return
-        end
+        -- Arm the timeout before calling the native API: it can fail
+        -- or dispatch events synchronously. Keep the actual call on
+        -- the hardware click stack, without pcall or a timer.
+        Watch(plan, 15, false)
+        C_AuctionHouse.StartCommoditiesPurchase(
+            plan.request.id, plan.quantity)
     else
+        self.purchase = plan
         plan.phase = "quoted"
         plan.quoteTotal = plan.total
         self:SetStatus("Confirm the selected auction buyout.")
+        Watch(plan, 15, false)
     end
-    Watch(plan, 15, false)
 end
 
 function Module:ConfirmPurchase()
@@ -230,21 +222,24 @@ function Module:ConfirmPurchase()
         self:FinishPurchase(plan, "Auction changed.", false, true)
         return
     end
-    plan.phase = "submitted"
-    self:SetStatus("Waiting for purchase result...")
-    -- The only purchase submission path is an explicit button click.
-    local ok
     if plan.commodity then
-        ok = self:SendPurchaseRequest("ConfirmCommoditiesPurchase",
-            plan.request.id, plan.quantity)
-    else
-        ok = self:SendPurchaseRequest("PlaceBid", plan.auctionID, plan.total)
-    end
-    if not ok then
-        self:FinishPurchase(plan, "Purchase submission uncertain.", true)
+        if type(C_AuctionHouse.ConfirmCommoditiesPurchase) ~= "function" then
+            return
+        end
+    elseif type(C_AuctionHouse.PlaceBid) ~= "function" then
         return
     end
+    if not self:ReservePurchaseRequest() then return end
+    plan.phase = "submitted"
+    self:SetStatus("Waiting for purchase result...")
     Watch(plan, 15, true)
+    -- Only explicit button clicks can reach these direct API calls.
+    if plan.commodity then
+        C_AuctionHouse.ConfirmCommoditiesPurchase(
+            plan.request.id, plan.quantity)
+    else
+        C_AuctionHouse.PlaceBid(plan.auctionID, plan.total)
+    end
 end
 
 function Module:OnPurchaseAHClosed()
@@ -313,3 +308,20 @@ local function PurchaseError()
 end
 UI:RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", PurchaseError)
 UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", PurchaseError)
+
+UI:RegisterEvent("ADDON_ACTION_BLOCKED", function(_, addon)
+    if not Module:IsString(addon) or addon ~= "KamiUI_Auctions" then
+        return
+    end
+    local plan = Module.purchase
+    if not plan then return end
+    if plan.phase == "submitted" then
+        Module:FinishPurchase(plan, "Purchase action blocked.", true)
+    else
+        -- No payment submitted. Release the quote, but do not
+        -- automatically reattempt a protected action.
+        Module.purchase = nil
+        if plan.commodity then API("CancelCommoditiesPurchase") end
+        Module:RefreshPurchaseResults(plan, "Purchase quote blocked.")
+    end
+end)

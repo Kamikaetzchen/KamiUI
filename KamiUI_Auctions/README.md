@@ -83,7 +83,10 @@ auctions and sniper remain unimplemented.
   replicate events are ignored when no full scan owns them.
   Uncertain browse/detail replies still require reopening the AH;
   no automatic request retries.
-- Browse detail buy bar: quantity, Buy, total and Confirm/Cancel.
+- Browse detail buy bar: right-aligned Available, Total, quantity,
+  Buy/Confirm. Cancel appears at the left during a pending purchase.
+  Update button readiness on AUCTION_HOUSE_THROTTLED_SYSTEM_READY;
+  keep the periodic update as a fallback for the local rolling cap.
   Commodities use the cheapest eligible available units across tiers,
   excluding rows with own/account items or unreadable ownership.
   Gear requires a selected individual auction (quantity 1), exact
@@ -92,6 +95,11 @@ auctions and sniper remain unimplemented.
   A commodity quote must not exceed the displayed total; Confirm
   checks quote duration and funds. A second explicit click submits
   ConfirmCommoditiesPurchase or the exact PlaceBid buyout.
+  Call native purchase APIs directly in the click stack, without the
+  query pcall wrapper; StartCommoditiesPurchase takes item ID and
+  quantity. Reserve request accounting separately and arm timeouts
+  before the call. Owner saw ADDON_ACTION_BLOCKED in the previous
+  wrapper; direct click calls require in-game verification.
   No automatic purchase or retry. Confirmed outcomes refresh detail
   rows; ambiguous errors/timeouts lock purchases for this session
   and clear offers. Check mail and gold before reloading. Closing the

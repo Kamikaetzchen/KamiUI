@@ -42,10 +42,12 @@ local function Send(name, ...)
     return pcall(fn, ...)
 end
 
--- Purchases share the same local request accounting and native gate.
-function Module:SendPurchaseRequest(name, ...)
+-- Reserve a request slot without invoking the protected purchase API.
+-- Purchase.lua makes those calls directly in the player's click stack.
+function Module:ReservePurchaseRequest()
     if not self:CanRequest() then return false end
-    return Send(name, ...)
+    requests[#requests + 1] = GetTime()
+    return true
 end
 
 function Module:FinishJob(job, message, uncertain, completed)
@@ -1198,6 +1200,7 @@ end)
 
 UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
     if Module.job then Module:Wake(Module.job) end
+    if Module.UpdateControls then Module:UpdateControls() end
 end)
 
 local function QueryError()

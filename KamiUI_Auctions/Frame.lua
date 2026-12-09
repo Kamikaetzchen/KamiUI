@@ -365,8 +365,9 @@ function Module:UpdatePurchaseControls()
     frame.buyCancel:SetShown(plan ~= nil and plan.phase ~= "submitted")
     local amount = plan and (plan.quoteTotal or plan.total)
         or preview and preview.total
-    frame.buyTotal:SetText("Total: " .. self:Money(amount)
-        .. (not plan and available and "  |  Available: " .. available or ""))
+    available = plan and plan.available or available
+    frame.buyTotal:SetText("Available: " .. (available or "-")
+        .. "  |  Total: " .. self:Money(amount))
     local funds = UI:SafeCall(GetMoney)
     local affordable = amount and self:IsNumber(funds) and funds >= amount
     local enabled = not self.purchaseBlocked and not self.job
@@ -378,9 +379,6 @@ function Module:UpdatePurchaseControls()
         or "Buy")
     if self.purchaseBlocked then
         frame.buyTotal:SetText("Purchase locked: check mail/gold and reload.")
-    elseif not plan and not preview then
-        frame.buyTotal:SetText(available and ("Available: " .. available)
-            or "Select an available auction.")
     end
 end
 
@@ -620,12 +618,8 @@ function Module:CreateFrame()
     buyBar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -INSET, 8)
     buyBar:SetHeight(26)
     frame.buyBar = buyBar
-    local quantityLabel = Label(buyBar, 10)
-    quantityLabel:SetPoint("LEFT", buyBar, "LEFT", 0, 0)
-    quantityLabel:SetText("Qty")
     local quantity = CreateFrame("EditBox", nil, buyBar, "InputBoxTemplate")
     quantity:SetSize(64, 24)
-    quantity:SetPoint("LEFT", quantityLabel, "RIGHT", 6, 0)
     quantity:SetAutoFocus(false)
     quantity:SetNumeric(true)
     quantity:SetMaxLetters(6)
@@ -648,15 +642,17 @@ function Module:CreateFrame()
             Module:BeginPurchase(tonumber(quantity:GetText()), Module.selected)
         end
     end)
-    frame.buyButton:SetPoint("LEFT", quantity, "RIGHT", 6, 0)
+    frame.buyButton:SetPoint("RIGHT", buyBar, "RIGHT", 0, 0)
+    quantity:SetPoint("RIGHT", frame.buyButton, "LEFT", -6, 0)
     frame.buyCancel = Button(buyBar, "Cancel", 70, function()
         Module:CancelPurchase()
     end)
-    frame.buyCancel:SetPoint("LEFT", frame.buyButton, "RIGHT", 5, 0)
+    -- Cancel stays out of the way of the fixed right-aligned controls.
+    frame.buyCancel:SetPoint("LEFT", buyBar, "LEFT", 0, 0)
     frame.buyTotal = Label(buyBar, 10)
-    frame.buyTotal:SetPoint("LEFT", frame.buyCancel, "RIGHT", 8, 0)
-    frame.buyTotal:SetPoint("RIGHT", buyBar, "RIGHT", 0, 0)
-    frame.buyTotal:SetJustifyH("LEFT")
+    frame.buyTotal:SetPoint("LEFT", buyBar, "LEFT", 78, 0)
+    frame.buyTotal:SetPoint("RIGHT", quantity, "LEFT", -8, 0)
+    frame.buyTotal:SetJustifyH("RIGHT")
     buyBar:Hide()
 
     frame.placeholder = Label(frame, 12, Palette.muted)

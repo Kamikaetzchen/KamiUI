@@ -29,8 +29,9 @@ display names expose the native key signature for explicit selection.
 Back can explicitly discover other matching items. Keep the header
 free of market identity;
 unimplemented tabs explicitly say so. Anchor item tooltips at the cursor
-right with a downward offset. Detail view has a bottom buy bar (quantity,
-Buy/Confirm, Cancel and total). Commodities buy cheapest eligible units;
+right with a downward offset. Detail view has a right-aligned bottom buy
+bar (Available, Total, quantity, Buy/Confirm); a temporary Cancel button
+sits at its left edge. Commodities buy cheapest eligible units;
 individual gear uses the selected listing. Auto-select the first eligible
 detail row without initiating a transaction. Later, auto-select a validated
 Sniper deal without auto-buying and keep the buy target stable during
