@@ -138,8 +138,19 @@ function Module:RenderRows()
     frame.counter:SetText(#rows == 0 and "0 results" or string.format(
         "%d-%d / %d", self.offset + 1, math.min(#rows, self.offset + ROWS),
         #rows))
-    frame.prev:SetEnabled(self.offset > 0)
-    frame.next:SetEnabled(self.offset + ROWS < #rows)
+    local maxOffset = math.max(0, #rows - ROWS)
+    local scrollbar = frame.scrollbar
+    self.syncingScroll = true
+    scrollbar:SetMinMaxValues(0, math.max(1, maxOffset))
+    scrollbar:SetValue(self.offset)
+    scrollbar:EnableMouse(maxOffset > 0)
+    scrollbar:SetAlpha(maxOffset > 0 and 1 or 0.45)
+    local thumb = scrollbar:GetThumbTexture()
+    if thumb then
+        local fraction = math.min(1, ROWS / math.max(1, #rows))
+        thumb:SetHeight(math.max(18, scrollbar:GetHeight() * fraction))
+    end
+    self.syncingScroll = false
 
     local selected = self.selected
     local item = self:GetHistoryItem(selected, self:ViewScope())
@@ -230,8 +241,6 @@ function Module:SetPage(page)
     frame.search:SetShown(list)
     frame.searchButton:SetShown(page == "Browse")
     frame.scanButton:SetShown(page == "Browse")
-    frame.prev:SetShown(list)
-    frame.next:SetShown(list)
     frame.counter:SetShown(list)
     frame.details:SetShown(list)
     frame.search:ClearFocus()
@@ -399,7 +408,8 @@ function Module:CreateFrame()
     end
     local rows = CreateFrame("Frame", nil, list)
     rows:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -20)
-    rows:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT")
+    rows:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -12, 0)
+    rows:EnableMouse(true)
     rows:EnableMouseWheel(true)
     rows:SetScript("OnMouseWheel", function(_, delta)
         Module:Scroll(-delta * 3)
@@ -407,14 +417,31 @@ function Module:CreateFrame()
     frame.rows = {}
     for index = 1, ROWS do frame.rows[index] = MakeRow(rows, index) end
 
-    frame.prev = Button(frame, "<", 34, function() Module:Scroll(-ROWS) end)
-    frame.prev:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -3)
-    frame.next = Button(frame, ">", 34, function() Module:Scroll(ROWS) end)
-    frame.next:SetPoint("LEFT", frame.prev, "RIGHT", 3, 0)
+    local scrollbar = CreateFrame("Slider", nil, list)
+    scrollbar:SetOrientation("VERTICAL")
+    scrollbar:SetPoint("TOPRIGHT", rows, "TOPRIGHT", 12, 0)
+    scrollbar:SetPoint("BOTTOMRIGHT", rows, "BOTTOMRIGHT", 12, 0)
+    scrollbar:SetMinMaxValues(0, 1)
+    scrollbar:SetValueStep(1)
+    if scrollbar.SetObeyStepOnDrag then
+        scrollbar:SetObeyStepOnDrag(true)
+    end
+    Components:StyleScrollBar(scrollbar, { width = 8 })
+    scrollbar:SetScript("OnValueChanged", function(_, value)
+        if Module.syncingScroll then return end
+        Module.offset = math.floor(value + 0.5)
+        Module:RenderRows()
+    end)
+    scrollbar:EnableMouseWheel(true)
+    scrollbar:SetScript("OnMouseWheel", function(_, delta)
+        Module:Scroll(-delta * 3)
+    end)
+    frame.scrollbar = scrollbar
+
     frame.counter = Label(frame, 10, Palette.muted)
-    frame.counter:SetPoint("LEFT", frame.next, "RIGHT", 8, 0)
+    frame.counter:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", 0, -6)
     frame.details = Label(frame, 10)
-    frame.details:SetPoint("TOPLEFT", frame.prev, "BOTTOMLEFT", 0, -5)
+    frame.details:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -23)
     frame.details:SetWidth(WIDTH - 2 * INSET)
     frame.details:SetJustifyH("LEFT")
     frame.details:SetJustifyV("TOP")

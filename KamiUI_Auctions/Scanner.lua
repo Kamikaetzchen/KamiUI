@@ -150,6 +150,24 @@ local function ResolveRow(row)
     return true
 end
 
+-- Browse updates may also describe a cleared cache or a previous
+-- detail query. Only accept an unconfirmed nonempty fallback if its
+-- readable names actually match the requested search.
+local function BrowseMatches(job, rows)
+    local query = job.query:lower()
+    for _, row in ipairs(rows) do
+        if not ReadableTable(row) or not ReadableTable(row.itemKey) then
+            return false
+        end
+        local info = API("GetItemKeyInfo", row.itemKey)
+        if not ReadableTable(info) or not Module:IsString(info.itemName)
+            or not info.itemName:lower():find(query, 1, true) then
+            return false
+        end
+    end
+    return #rows > 0
+end
+
 function Module:ReadBrowse(job)
     local results = API("GetBrowseResults")
     if not ReadableTable(results) then
@@ -500,7 +518,16 @@ function Module:Pump(job)
         job.phase = "reply"
         job.sent = true
         job.dirty = false
+        job.received = false
+        job.acknowledged = false
+        job.sentAt = now
+        job.changedAt = now
+        job.sending = true
         job.deadline = now + (job.kind == "full" and 180 or 25)
+        local order = Enum and Enum.AuctionHouseSortOrder
+        local sorts = order and {
+            { sortOrder = order.Price, reverseSort = false },
+        } or {}
         local ok
         if page and job.kind == "browse" then
             ok = Send("RequestMoreBrowseResults")
@@ -513,16 +540,19 @@ function Module:Pump(job)
             end
         elseif job.kind == "browse" then
             ok = Send("SendBrowseQuery", {
-                searchString = job.query, sorts = {},
+                searchString = job.query, sorts = sorts,
+                minLevel = 0, maxLevel = 0,
+                filters = {}, itemClassFilters = {},
             })
         elseif job.kind == "detail" then
-            ok = Send("SendSearchQuery", job.query.key, {}, true)
+            ok = Send("SendSearchQuery", job.query.key, sorts, true)
         else
             -- Keep the local account-wide cooldown even when a call
             -- errors: a throwing call may already have reached the server.
             self:GetDatabase().lastFullRequest = self:Now()
             ok = Send("ReplicateItems")
         end
+        job.sending = false
         if self.job ~= job then return end
         if not ok then
             self:FinishJob(job, "Auction request failed.", true)
@@ -531,8 +561,33 @@ function Module:Pump(job)
         self:SetStatus(job.kind == "full" and "Waiting for full scan..."
             or "Waiting for search results...")
     elseif job.phase == "reply" and job.dirty then
-        job.dirty = false
+        -- A native send may clear the result buffer before the actual
+        -- server reply arrives. Coalesce ordinary and receive events.
+        if job.kind ~= "full" and (now - job.changedAt < 0.4
+            or now - job.sentAt < 0.6) then
+            self:Wake(job, 0.2)
+            return
+        end
         if job.kind == "browse" then
+            local rows = API("GetBrowseResults")
+            if not ReadableTable(rows) then
+                self:Wake(job, 0.2)
+                return
+            end
+            if not job.received then
+                if #rows == 0 then
+                    -- An empty cache alone is not a negative result.
+                    if not job.acknowledged then
+                        self:Wake(job, 0.2)
+                        return
+                    end
+                elseif now - job.sentAt < 1
+                    or not BrowseMatches(job, rows) then
+                    self:Wake(job, 0.2)
+                    return
+                end
+            end
+            job.dirty = false
             local full = API("HasFullBrowseResults")
             if not UI:CanAccessValue(full) or type(full) ~= "boolean" then
                 self:FinishJob(job, "Browse completeness unavailable.", true)
@@ -542,6 +597,7 @@ function Module:Pump(job)
             job.phase = "page"
             job.deadline = now + 15
         elseif job.kind == "detail" then
+            job.dirty = false
             local full = DetailAPI(job, "HasFullCommoditySearchResults",
                 "HasFullItemSearchResults")
             if not UI:CanAccessValue(full) or type(full) ~= "boolean" then
@@ -552,6 +608,7 @@ function Module:Pump(job)
             job.phase = "page"
             job.deadline = now + 15
         else
+            job.dirty = false
             job.phase = "settle"
             job.count = -1
             job.quietUntil = now + 2
@@ -640,12 +697,17 @@ function Module:Pump(job)
     self:Wake(job, immediate and 0 or 0.2)
 end
 
-local function Signal(kind)
+local function Signal(kind, received)
     local job = Module.job
-    if job and job.kind == kind and job.sent then
-        job.dirty = true
-        Module:Wake(job)
-    end
+    if not job or job.kind ~= kind or not job.sent then return end
+    -- Ignore synchronous generic clear notifications during submission.
+    -- The explicit new-results signal is allowed to be synchronous.
+    if job.sending and kind ~= "full" and not received then return end
+    if kind ~= "full" and job.phase ~= "reply" then return end
+    if received then job.received = true end
+    job.dirty = true
+    job.changedAt = GetTime()
+    Module:Wake(job)
 end
 
 UI:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
@@ -675,6 +737,35 @@ UI:RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED", CommodityResult)
 UI:RegisterEvent("COMMODITY_SEARCH_RESULTS_ADDED", CommodityResult)
 UI:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED", ItemResult)
 UI:RegisterEvent("ITEM_SEARCH_RESULTS_ADDED", ItemResult)
+
+-- This event is explicitly provided for addons. A nil key denotes a
+-- browse reply; detailed replies carry the corresponding native key.
+UI:RegisterEvent("AUCTION_HOUSE_NEW_RESULTS_RECEIVED", function(_, key)
+    local job = Module.job
+    if not job or job.phase ~= "reply" or not job.sent then return end
+    if job.kind == "browse" and UI:CanAccessValue(key) and key == nil then
+        Signal("browse", true)
+    elseif job.kind == "detail" and SameKey(key, job.query.key) then
+        Signal("detail", true)
+    end
+end)
+
+UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED",
+    function()
+        local job = Module.job
+        if job and job.phase == "reply" and job.sent then
+            job.acknowledged = true
+            Module:Wake(job)
+        end
+    end)
+
+UI:RegisterEvent("AUCTION_HOUSE_BROWSE_FAILURE", function()
+    local job = Module.job
+    if job and job.kind == "browse" and job.phase == "reply" then
+        Module:FinishJob(job, "Auction house rejected the browse query.")
+    end
+end)
+
 UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
     if Module.job then Module:Wake(Module.job) end
 end)

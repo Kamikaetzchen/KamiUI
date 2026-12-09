@@ -18,7 +18,8 @@ bid, sale or cancellation API is invoked by this version.
   prices, sorted ascending. Equipment remains in native buyout buckets
   (no bid-only rows yet). Quantities include own listings; no buy
   authorization is derived from these rows. Back returns to summaries.
-  Use the mouse wheel or page buttons. Select a detail or History row
+  Use the mouse wheel or the shared styled vertical scrollbar, with a
+  proportional thumb and no page buttons. Select a detail or History row
   to inspect recent daily history. Uncached names may appear as IDs.
 - Full scan requests ReplicateItems manually, waits for the buffer to
   settle, reads it in 250-listing chunks and aggregates buyout tiers.
@@ -34,6 +35,11 @@ bid, sale or cancellation API is invoked by this version.
   generated API documentation states 100 calls/minute for detailed
   SendSearchQuery/SendSellSearchQuery. This is not a measured limit for
   all browse calls. Request more browse pages before recording results.
+  Use explicit native new-results events and coalesce updates before
+  reading. Ignore synchronous generic cache-clear notifications; an
+  unconfirmed nonempty browse fallback must match the requested name.
+  Do not accept an empty cache as a result without a receive signal or
+  server acknowledgement and an update.
   A full scan may wait up to 180 seconds for its first reply. Its
   timeout or rejection preserves the cooldown but no longer locks
   Browse/detail queries, which use separate result channels. Late

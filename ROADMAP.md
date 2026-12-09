@@ -38,6 +38,10 @@ A planned test is not a confirmed bug.
   60 seconds and locked normal search. Retest extended timeout,
   independent full-scan failure handling, local autocomplete, automatic
   single-item drilldown, pagination, commodity tiers and Back navigation.
+- [ ] Owner observed subsequent searches returning zero keys after the
+  initial search worked. Retest response-aware browse handling with
+  consecutive different and identical queries, genuinely empty results,
+  browse after detail, and the shared vertical scrollbar.
 - [ ] Add price history plots, targeted Sniper watchlists and safe
   purchase state machine, then Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,
