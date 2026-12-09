@@ -102,6 +102,7 @@ function Module:StartJob(kind, query)
         self.results = {}
         self.summaryResults = nil
         self.detailItem = nil
+        self.directQuery = nil
         self.resultScope = scope
     end
     if kind == "detail" then
@@ -122,6 +123,10 @@ function Module:Search(query)
     if query == "" then
         self:SetStatus("Enter an item name.")
         return
+    end
+    if self.ahOpen and not self.job and not self.queryUncertain then
+        local row = self:ResolveKnownSearch(query)
+        if row and self:OpenDetails(row, query) then return end
     end
     self:StartJob("browse", query)
 end
@@ -157,6 +162,50 @@ local function ResolveRow(row)
     return true
 end
 
+-- A replicate snapshot has no native ItemKey. Only synthesize a
+-- zero-variant key when the client confirms the commodity and name.
+-- Never guess equipment item levels or random suffixes.
+function Module:LearnCommodityKey(scope, item)
+    if not scope or not self:IsNumber(item.itemID)
+        or not self:IsString(item.name) then return nil end
+    local key = self:CopyItemKey(API("MakeItemKey", item.itemID))
+    if not key or key.itemID ~= item.itemID then return nil end
+    local row = { itemID = item.itemID, itemKey = key }
+    if not ResolveRow(row) or row.isCommodity ~= true
+        or row.name:lower() ~= item.name:lower() then return nil end
+    self:RememberItemKey(scope, row)
+    return row
+end
+
+function Module:ResolveKnownSearch(query)
+    local scope = self:GetMarketKey()
+    if not scope then return nil end
+    local name = query:lower()
+    local row, ambiguous = self:FindKnownItemKey(scope, query)
+    if ambiguous then return nil end
+    local market = self:GetMarket(scope)
+    local legacy
+    for _, item in pairs(market and market.items or {}) do
+        if self:IsString(item.name) and item.name:lower() == name then
+            if (row and item.itemID ~= row.itemID)
+                or (legacy and item.itemID ~= legacy.itemID) then
+                return nil
+            end
+            legacy = item
+        end
+    end
+    if not row and legacy then
+        row = self:LearnCommodityKey(scope, legacy)
+    end
+    if not row then return nil end
+    -- Revalidate cached identity locally before submitting a request.
+    -- Equipment can have undiscovered same-name variants, so keep
+    -- name searches for non-commodities on the regular browse path.
+    if not ResolveRow(row) or row.isCommodity ~= true
+        or row.name:lower() ~= name then return nil end
+    return row
+end
+
 -- Browse updates may also describe a cleared cache or a previous
 -- detail query. Only accept an unconfirmed nonempty fallback if its
 -- readable names actually match the requested search.
@@ -190,23 +239,17 @@ function Module:ReadBrowse(job)
             and key.itemID > 0 and self:IsNumber(result.minPrice)
             and result.minPrice >= 0 and self:IsNumber(result.totalQuantity)
             and result.totalQuantity >= 0 then
-            -- Preserve the native variant key for the detail-query phase.
-            local validKey = true
-            local copy = { itemID = key.itemID }
-            for _, field in ipairs({
-                "itemLevel", "itemSuffix", "battlePetSpeciesID",
-            }) do
-                local value = key[field]
-                if not self:IsNumber(value) then validKey = false; break end
-                copy[field] = value
-            end
-            if validKey then
+            local copy = self:CopyItemKey(key)
+            if copy then
                 local row = {
                     itemID = copy.itemID, itemKey = copy,
                     price = result.minPrice, quantity = result.totalQuantity,
                     seenAt = now, source = "browse",
                 }
-                ResolveRow(row)
+                if ResolveRow(row)
+                    and job.scope and job.scope == self:GetMarketKey() then
+                    self:RememberItemKey(job.scope, row)
+                end
                 rows[#rows + 1] = row
             else
                 invalid = invalid + 1
@@ -250,8 +293,8 @@ function Module:ReadBrowse(job)
     if invalid > 0 then message = message .. " Unreadable rows skipped." end
     if not job.scope then message = message .. " Market unknown; not saved." end
     self:FinishJob(job, message)
-    if #rows == 1 and invalid == 0 and self.page == "Browse"
-        and rows[1].isCommodity ~= nil then
+    if not job.noAutoDetail and #rows == 1 and invalid == 0
+        and self.page == "Browse" and rows[1].isCommodity ~= nil then
         self:OpenDetails(rows[1])
     end
 end
@@ -269,8 +312,9 @@ local function SameKey(a, b)
     return true
 end
 
-function Module:OpenDetails(row)
-    if self.job or self.detailItem or not row or not row.itemKey then
+function Module:OpenDetails(row, directQuery)
+    if self.job or (self.detailItem and not directQuery)
+        or not row or not row.itemKey then
         return
     end
     if row.isCommodity == nil then ResolveRow(row) end
@@ -283,18 +327,31 @@ function Module:OpenDetails(row)
         commodity = row.isCommodity, id = row.itemID,
     }
     if self:StartJob("detail", request) then
-        self.summaryResults = self.results
+        self.summaryResults = not directQuery and self.results or nil
+        self.directQuery = directQuery
         self.detailItem = row
         self.results = {}
+        self.resultScope = self.job.scope
+        if self.job.scope then self:RememberItemKey(self.job.scope, row) end
         if self.Refresh then self:Refresh() end
+        return true
     end
 end
 
 function Module:BackToBrowse()
     if self.job or not self.detailItem then return end
+    if self.directQuery then
+        -- Allow discovery of other matches even after a direct lookup.
+        -- Do not immediately auto-open the same single result again.
+        if self:StartJob("browse", self.directQuery) then
+            self.job.noAutoDetail = true
+        end
+        return
+    end
     self.results = self.summaryResults or {}
     self.summaryResults = nil
     self.detailItem = nil
+    self.directQuery = nil
     self:SetStatus(string.format("%d item keys found.", #self.results))
     if self.Refresh then self:Refresh() end
 end
@@ -695,6 +752,7 @@ function Module:Pump(job)
                 or nil
             self:Record(job.scope, group, complete and "full" or "partial",
                 job.observedAt, reference)
+            self:LearnCommodityKey(job.scope, group)
             job.commitIndex = job.commitIndex + 1
         end
         if job.commitIndex > #job.keys then
@@ -805,6 +863,7 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.results = {}
     Module.summaryResults = nil
     Module.detailItem = nil
+    Module.directQuery = nil
     Module.resultScope = Module:GetMarketKey()
     Module:SetStatus("Ready to search.")
     if Module.Show then Module:Show("Browse") end
@@ -816,6 +875,7 @@ UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     Module.results = {}
     Module.summaryResults = nil
     Module.detailItem = nil
+    Module.directQuery = nil
     Module.resultScope = nil
     Module:SetStatus("Auction house closed.")
     if Module.frame then Module.frame:Hide() end

@@ -124,6 +124,10 @@ request cap of 100 attempts per minute, without a fixed inter-request
 interval. A full scan uses the native 15-minute account-wide
 cooldown, reads the 0-based replicate buffer in chunks, and records
 local observations separately from complete-depth daily references.
+Persist full native ItemKeys in a separate market-scoped catalogue;
+do not collapse variants into historical price identities. Exact
+unambiguous commodity names can skip Browse after local validation.
+Equipment and unknown or ambiguous names still use Browse.
 Never treat a browse summary or a historical price as a live auction
 or confirmed sale. Market identity is region/ruleset/faction; unknown
 scope does not persist data. Retain the native AH until replacement

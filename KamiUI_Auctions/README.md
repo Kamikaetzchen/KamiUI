@@ -12,6 +12,10 @@ bid, sale or cancellation API is invoked by this version.
 - Enter an English item name and press Enter or Search. Local
   autocomplete suggests up to six observed names; click or Tab to
   complete. No extra AH requests or exhaustive item catalogue.
+  An exact, unambiguous known commodity name (typed or completed)
+  uses a single direct detail query. Unknown names, partial names
+  and equipment use Browse, so new gear variants remain discoverable.
+  Back from a direct search runs Browse without automatic drilldown.
 - Browse summaries show one row per item key. A single resolved match
   automatically opens its detail search; click a summary for multiple
   matches. Complete commodity pages are grouped by identical unit
@@ -71,10 +75,20 @@ ruleset, player faction; no unknown shared bucket. If identification
 fails, Browse works without saving prices. Neutral AH identification is
 not implemented; avoid scanning neutral AHs during this phase.
 
-Native ItemKeys stay in transient Browse rows. Historical price keys
-are item ID and English display name (including random suffix), so
-same-name gear variants may share an estimate. Never use that estimate
-as a listing identity or buying authorization.
+Native ItemKeys are also saved in each market's itemKeys catalogue,
+indexed by lowercased display name and the four-field signature
+(itemID, itemLevel, itemSuffix, battlePetSpeciesID). Keep all observed
+variants, independent of price history; identical observations overwrite
+one catalogue entry. Browse learns resolved native keys. Full scans and
+legacy price entries can learn commodity keys only when MakeItemKey and
+GetItemKeyInfo confirm the item ID, name and commodity type. Equipment
+keys are never synthesized from replicate prices. Existing databases
+gain this optional field lazily without discarding history (schema 1).
+Exact known commodities are revalidated locally before direct search;
+equipment and ambiguous names use Browse. Historical price keys remain
+item ID and English display name (including random suffix), so same-name
+gear variants may share an estimate. Never use that estimate as a listing
+identity or buying authorization.
 
 Each observed item stores latest unit low, listed buyout quantity,
 timestamp and source (browse/full/partial), plus daily observed low/high

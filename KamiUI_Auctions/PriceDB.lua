@@ -25,6 +25,67 @@ function Module:GetMarket(scope, create)
     return markets[scope]
 end
 
+-- Native search identities are separate from approximate price keys.
+-- Copy only readable integer fields; suffixes may be negative.
+function Module:CopyItemKey(key)
+    if not UI:CanAccessValue(key) or type(key) ~= "table" then
+        return nil
+    end
+    local copy = {}
+    for _, field in ipairs({
+        "itemID", "itemLevel", "itemSuffix", "battlePetSpeciesID",
+    }) do
+        local value = key[field]
+        if not self:IsNumber(value) or value % 1 ~= 0 then return nil end
+        copy[field] = value
+    end
+    if copy.itemID <= 0 or copy.itemLevel < 0
+        or copy.battlePetSpeciesID < 0 then return nil end
+    local signature = string.format("%d:%d:%d:%d", copy.itemID,
+        copy.itemLevel, copy.itemSuffix, copy.battlePetSpeciesID)
+    return copy, signature
+end
+
+function Module:RememberItemKey(scope, row)
+    local key, signature = self:CopyItemKey(row.itemKey)
+    if not scope or not key or not self:IsString(row.name)
+        or key.itemID ~= row.itemID
+        or not UI:CanAccessValue(row.isCommodity)
+        or type(row.isCommodity) ~= "boolean" then return end
+    local market = self:GetMarket(scope, true)
+    market.itemKeys = market.itemKeys or {}
+    local name = row.name:lower()
+    market.itemKeys[name] = market.itemKeys[name] or {}
+    market.itemKeys[name][signature] = {
+        itemID = key.itemID, itemKey = key, name = row.name,
+        isCommodity = row.isCommodity,
+        icon = self:IsNumber(row.icon) and row.icon or nil,
+        quality = self:IsNumber(row.quality) and row.quality or nil,
+        link = self:IsString(row.link) and row.link or nil,
+    }
+end
+
+-- Return only a single unambiguous known identity. Existing price
+-- records without keys are considered separately by the scanner.
+function Module:FindKnownItemKey(scope, name)
+    local market = self:GetMarket(scope)
+    local bucket = market and market.itemKeys
+        and market.itemKeys[name:lower()]
+    local found
+    for _, entry in pairs(bucket or {}) do
+        local key = self:CopyItemKey(entry.itemKey)
+        if not key or key.itemID ~= entry.itemID or found then
+            return nil, true
+        end
+        found = {
+            itemID = key.itemID, itemKey = key, name = entry.name,
+            isCommodity = entry.isCommodity, link = entry.link,
+            icon = entry.icon, quality = entry.quality,
+        }
+    end
+    return found, false
+end
+
 -- Quantity-weighted lower quartile from a completed snapshot. A single
 -- tiny undercut in a deep market should not set the reference price.
 function Module:ReferencePrice(tiers, quantity)
@@ -126,6 +187,9 @@ function Module:GetSuggestions(query, limit)
     end
     local market = self:GetMarket(self:GetMarketKey())
     for _, item in pairs(market and market.items or {}) do Add(item.name) end
+    for _, bucket in pairs(market and market.itemKeys or {}) do
+        for _, entry in pairs(bucket) do Add(entry.name) end
+    end
     for _, row in ipairs(self.results or {}) do Add(row.name) end
     for _, row in ipairs(self.summaryResults or {}) do Add(row.name) end
     table.sort(names, function(a, b)
