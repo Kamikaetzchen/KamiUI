@@ -1881,7 +1881,7 @@ function Module:Layout()
         anchor:SetShown(#buttons > 0)
         if #buttons > 0 then
             local gap = gridHeight > 0 and Layout.SECTION_GAP or 0
-            if afterConsumables then
+            if afterConsumables or (key == "reagent" and gridHeight > 0) then
                 gap = Styles.Metrics.windowContentGap
                 afterConsumables = false
             end

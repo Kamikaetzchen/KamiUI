@@ -154,8 +154,10 @@ section in each row. Empty sections reserve no space. Existing categories retain
 over physical bag grouping; hidden bags remain hidden. Use 14-unit
 headers, 2-unit section gaps and 4-unit gaps before expanded item grids.
 Use the shared 6-unit window content gap after Consumables before the
-first nonempty uncategorized grid. Keep the shared font, slot sizes
-and other saved expansion states.
+first nonempty uncategorized grid, and before the nonempty reagent
+grid when preceded by other content. Keep the 2-unit keyring gap
+unless it is the first grid after Consumables. Empty grids reserve
+no space. Keep the shared font, slot sizes and saved expansion states.
 Do not reparent or rebind buttons. In combat only refresh readable
 contents; slots hidden before combat can still receive new loot.
 Quest Items uses the same shared slot status as the gold quest glow:
