@@ -1,7 +1,7 @@
 local UI = KamiUI
 local Module = UI:GetModule("Auctions")
 local Clock = GetTimePreciseSec or GetTime
-local DEAL_HOLD = 0.5
+local DEAL_HOLD = 0.75
 
 -- One compact money input; reject duplicates, reversed units, junk,
 -- fractions and overflow. Missing denominations are zero.

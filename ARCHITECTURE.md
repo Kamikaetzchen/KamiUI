@@ -171,7 +171,7 @@ until reload after manual reconciliation. Never retry automatically.
 The single-commodity Sniper controller owns a session token and
 schedules only direct detail queries through the same query manager.
 Reserve two request slots during background scans, hold eligible
-results for 500ms from the completed snapshot, and drain in-flight
+results for 750ms from the completed snapshot, and drain in-flight
 jobs on Stop. Poll buy controls at 50ms only while an idle sniper
 snapshot is available, with native ready events still taking priority.
 Measure the first enabled button timestamp per snapshot and capture

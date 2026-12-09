@@ -96,6 +96,9 @@ A planned test is not a confirmed bug.
   delay between Buy quantity display and enablement. Retest the 500ms
   result hold, 50ms readiness fallback and expanded snapshot-to-click
   and quote-price diagnostics. Keep the original strict price guard.
+  Owner measured 337ms to button readiness and 149ms to click;
+  increase snapshot hold to 750ms for a usable click window, without
+  changing request readiness or price guards.
 - [ ] Add price history plots, multi-item Sniper watchlists and then
   Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

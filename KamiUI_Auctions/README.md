@@ -138,7 +138,7 @@ remain unimplemented.
   Search one key through the existing query manager, never start a
   purchase from a timer. Leave two request slots for buying; refresh
   immediately when ready without a deal, hold a cheap result for
-  500ms from the completed snapshot, not button readiness. Poll buy
+  750ms from the completed snapshot, not button readiness. Poll buy
   controls every 50ms while an idle sniper snapshot is available, in
   addition to native readiness events. An in-flight query is drained
   on Stop. Temporary sniper diagnostics report snapshot-to-first-ready,
