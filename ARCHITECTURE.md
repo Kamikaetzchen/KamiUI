@@ -136,8 +136,11 @@ local observations separately from complete-depth daily references.
 Persist full native ItemKeys in a separate market-scoped catalogue;
 do not collapse variants into historical price identities. Exact
 names with one known ItemKey can skip Browse after local validation,
-including equipment. Unknown or ambiguous names still use Browse;
-Back from a direct query enables discovery of unseen variants.
+including random-suffix equipment. Exact mode resolves unknown or
+ambiguous names via Browse with full-name filtering and a bounded base
+name fallback; never guess suffix IDs. Free-text Browse bypasses the
+key cache and leaves summary rows selectable. Back from a direct query
+enables discovery of unseen variants.
 Never treat a browse summary or a historical price as a live auction
 or confirmed sale. Market identity is region/ruleset/faction; unknown
 scope does not persist data. Retain the native AH until replacement

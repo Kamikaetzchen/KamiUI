@@ -175,13 +175,13 @@ end
 
 -- Use already observed names; never send a query on each keystroke.
 function Module:GetSuggestions(query, limit)
-    query = query:lower():match("^%s*(.-)%s*$")
+    query = query:lower()
     if #query < 2 then return {} end
     local names, seen = {}, {}
     local function Add(name)
         if not self:IsString(name) then return end
         local lower = name:lower()
-        if seen[lower] or not lower:find(query, 1, true) then return end
+        if seen[lower] or lower:sub(1, #query) ~= query then return end
         seen[lower] = true
         names[#names + 1] = name
     end
@@ -193,11 +193,7 @@ function Module:GetSuggestions(query, limit)
     for _, row in ipairs(self.results or {}) do Add(row.name) end
     for _, row in ipairs(self.summaryResults or {}) do Add(row.name) end
     table.sort(names, function(a, b)
-        local al, bl = a:lower(), b:lower()
-        local ap = al:sub(1, #query) == query
-        local bp = bl:sub(1, #query) == query
-        if ap ~= bp then return ap end
-        return al < bl
+        return a:lower() < b:lower()
     end)
     while #names > limit do names[#names] = nil end
     return names

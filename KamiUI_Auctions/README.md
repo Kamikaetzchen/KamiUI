@@ -4,26 +4,32 @@ Initial, read-only foundation for an integrated Aux-style auction house
 and targeted sniper. No external service, Aux dependency, purchase,
 bid, sale or cancellation API is invoked by this version.
 
-## Current iteration (0.2.x)
+## Current iteration (0.3.x)
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
   History and Sniper. Only Browse and History are operational.
-  The shared dark-metallic frame, buttons, tabs, search input and
-  completion border use a class-independent gold tint (#FFD700),
+  The shared dark-metallic frame, buttons, tabs and search input
+  use a class-independent gold tint (#FFD700),
   matching the gold currency suffix. The shared four-unit scrollbar
   inherits that tint with reduced brightness.
-- Enter an English item name and press Enter or Search. Local
-  autocomplete suggests up to six observed names; click or Tab to
-  complete. No extra AH requests or exhaustive item catalogue.
-  An exact name (typed or completed) with one known, validated native
-  ItemKey uses a direct detail query for commodities and equipment.
-  Unknown names, partial names and multiple known keys use Browse.
-  Back from a direct search runs Browse without automatic drilldown
-  to discover other matching items or previously unseen variants.
-- Browse summaries show one row per item key. A single resolved match
-  automatically opens its detail search; click a summary for multiple
-  matches. Complete commodity pages are grouped by identical unit
+- Enter an English item name and press Enter or Search. Exact is
+  enabled by default. In Exact mode, complete observed full names
+  inline from two typed characters; the untyped suffix is selected,
+  further typing replaces it, Tab/Enter accept, Escape cancels.
+  Disabling Exact cancels a pending completion and enables free text
+  Browse, without automatic detail drilldown. No dropdown, extra
+  typing requests or exhaustive item catalogue.
+- Exact name with one locally validated native ItemKey uses direct
+  detail search, including known random-suffix equipment. Unknown or
+  ambiguous exact names use Browse and match the full displayed name
+  locally. If no match is returned, try the base before the final
+  " of " once and still require the full name. Never infer suffix IDs.
+  Equal names with distinct keys show the four-field signature;
+  select a row to query that specific key. Back from direct search
+  uses Browse (base name for a known suffix) to discover variants.
+- Browse summaries show one row per item key. A single resolved Exact
+  match automatically opens details; click a summary for other searches. Complete commodity pages are grouped by identical unit
   prices, sorted ascending. Equipment remains in native buyout buckets
   (no bid-only rows yet). Quantities include own listings; no buy
   authorization is derived from these rows. Back returns to summaries.
@@ -89,8 +95,10 @@ legacy price entries can learn commodity keys only when MakeItemKey and
 GetItemKeyInfo confirm the item ID, name and commodity type. Equipment
 keys are never synthesized from replicate prices. Existing databases
 gain this optional field lazily without discarding history (schema 1).
-Exact known identities, including equipment, are revalidated locally
-before direct search; ambiguous names use Browse. Historical price keys remain
+Exact known identities, including random-suffix equipment, are
+revalidated locally before direct search; ambiguous names use Browse.
+Full names rely on native GetItemKeyInfo and observed market data.
+Historical price keys remain
 item ID and English display name (including random suffix), so same-name
 gear variants may share an estimate. Never use that estimate as a listing
 identity or buying authorization.

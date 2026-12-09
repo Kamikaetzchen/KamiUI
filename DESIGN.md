@@ -4,7 +4,7 @@
 
 Use the shared dark-metallic window, bottom tabs, input and
 text-button components. Tint the Auctions window rim, button frames,
-tabs, input frame and completion border with the gold currency color
+tabs and input frame with the gold currency color
 (#FFD700), independent of class. The owner approved the dark gold theme.
 Keep the dark window fill, text and red close glyph unchanged; button
 faces retain the shared gentler tint. The scrollbar inherits the window
@@ -12,14 +12,18 @@ color through the shared darkened scrollbar style.
 Browse, Sell, Auctions, History and Sniper
 share one window and one scanner. The first read-only iteration shows
 lowest unit price, quantity, usual and percent in Browse/History.
-Browse automatically opens a single resolved match, groups commodity
+Exact Browse automatically opens a single resolved match, groups commodity
 price tiers and keeps equipment buckets distinct. Use a shared styled
 vertical scrollbar and mouse wheel, without page arrows. Click column
 headers to sort locally with visible direction; use independent Browse
 and History sort choices. Color only g/s/c money suffixes.
-Suggest previously
-observed names locally. Exact names with one validated known ItemKey
-bypass Browse for commodities and equipment;
+Inline completion in Exact mode selects the untyped part of known full
+names, including random suffixes, and uses no extra AH requests. Exact
+is checked by default. Unchecking it cancels pending completion and
+uses free-text Browse with selectable summary rows. Exact names with
+one validated known ItemKey bypass Browse for commodities and gear;
+unknown or ambiguous exact names filter Browse by full name. Duplicate
+display names expose the native key signature for explicit selection.
 Back can explicitly discover other matching items. Keep the header
 free of market identity;
 unimplemented tabs explicitly say so. Later, auto-select a validated

@@ -118,17 +118,20 @@ function Module:StartJob(kind, query)
     return true
 end
 
-function Module:Search(query)
+function Module:Search(query, exact)
     query = (query or ""):match("^%s*(.-)%s*$")
     if query == "" then
         self:SetStatus("Enter an item name.")
         return
     end
-    if self.ahOpen and not self.job and not self.queryUncertain then
+    if exact and self.ahOpen and not self.job and not self.queryUncertain then
         local row = self:ResolveKnownSearch(query)
         if row and self:OpenDetails(row, query) then return end
     end
-    self:StartJob("browse", query)
+    if self:StartJob("browse", query) then
+        self.job.exactName = exact and query or nil
+        self.job.noAutoDetail = not exact
+    end
 end
 
 function Module:FullScan()
@@ -285,6 +288,54 @@ function Module:ReadBrowse(job)
             self:Record(job.scope, row, "browse", now)
         end
     end
+    -- Exact means the complete display name, including any suffix.
+    -- Learn all native keys before filtering; never guess a suffix ID.
+    local unresolved = 0
+    if job.exactName then
+        local exactRows = {}
+        local name = job.exactName:lower()
+        for _, row in ipairs(rows) do
+            if not self:IsString(row.name) then
+                unresolved = unresolved + 1
+            elseif row.name:lower() == name then
+                exactRows[#exactRows + 1] = row
+            end
+        end
+        rows = exactRows
+        -- Some servers browse by the base name, not the random ending.
+        -- Try the prefix before the final " of " once, still filtering
+        -- against the original full name. No retry on uncertain replies.
+        if #rows == 0 and invalid == 0 and unresolved == 0
+            and not job.suffixFallback then
+            local baseName = job.exactName:match("^(.*) [oO][fF] .+$")
+            if baseName and baseName ~= "" then
+                self:FinishJob(job, "Looking up the base item...")
+                if self:StartJob("browse", baseName) then
+                    self.job.exactName = job.exactName
+                    self.job.suffixFallback = true
+                end
+                return
+            end
+        end
+    end
+
+    -- Several different native keys may share the same visible name.
+    -- Distinguish those rows without changing their price-history keys.
+    local nameCounts = {}
+    for _, row in ipairs(rows) do
+        if row.name then
+            local name = row.name:lower()
+            nameCounts[name] = (nameCounts[name] or 0) + 1
+        end
+    end
+    for _, row in ipairs(rows) do
+        if row.name and nameCounts[row.name:lower()] > 1 then
+            local key = row.itemKey
+            row.displayName = string.format("%s [%d/%d/%d/%d]",
+                row.name, key.itemID, key.itemLevel,
+                key.itemSuffix, key.battlePetSpeciesID)
+        end
+    end
     table.sort(rows, function(a, b)
         local ap = a.price > 0 and a.price or math.huge
         local bp = b.price > 0 and b.price or math.huge
@@ -294,11 +345,14 @@ function Module:ReadBrowse(job)
     self.results = rows
     self.resultScope = job.scope
     local message = string.format("%d item keys found.", #rows)
-    if invalid > 0 then message = message .. " Unreadable rows skipped." end
+    if invalid > 0 or unresolved > 0 then
+        message = message .. " Unreadable rows skipped."
+    end
     if not job.scope then message = message .. " Market unknown; not saved." end
     self:FinishJob(job, message)
     if not job.noAutoDetail and #rows == 1 and invalid == 0
-        and self.page == "Browse" and rows[1].isCommodity ~= nil then
+        and unresolved == 0 and self.page == "Browse"
+        and rows[1].isCommodity ~= nil then
         self:OpenDetails(rows[1])
     end
 end
@@ -345,9 +399,14 @@ end
 function Module:BackToBrowse()
     if self.job or not self.detailItem then return end
     if self.directQuery then
-        -- Allow discovery of other matches even after a direct lookup.
-        -- Do not immediately auto-open the same single result again.
-        if self:StartJob("browse", self.directQuery) then
+        -- Allow discovery of other variants even after a direct lookup.
+        -- For a known random suffix use the prefix before the final
+        -- " of "; otherwise browse the original search name.
+        local query = self.directQuery
+        if self.detailItem.itemKey.itemSuffix ~= 0 then
+            query = query:match("^(.*) [oO][fF] .+$") or query
+        end
+        if self:StartJob("browse", query) then
             self.job.noAutoDetail = true
         end
         return

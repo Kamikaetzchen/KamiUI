@@ -57,6 +57,9 @@ A planned test is not a confirmed bug.
   darkened scrollbar tints on Auctions, Characters (including switching
   classes and native pages), ItemRating and neutral windows; verify
   unchanged thumb size, drag/wheel handling and scroll positions.
+- [ ] Validate Exact checkbox, inline completion/typing/Tab/Escape,
+  free-text Browse, full random-suffix names with cached and unknown
+  keys, bounded base-name fallback and explicit same-name key selection.
 - [ ] Add price history plots, targeted Sniper watchlists and safe
   purchase state machine, then Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

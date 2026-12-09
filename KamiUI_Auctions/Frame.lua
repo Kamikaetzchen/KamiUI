@@ -75,6 +75,12 @@ local function MakeRow(parent, index)
         else
             GameTooltip:SetText(data.name or ("Item " .. data.itemID))
         end
+        if data.itemKey and data.displayName then
+            local key = data.itemKey
+            GameTooltip:AddLine(string.format(
+                "ItemKey: %d / %d / %d / %d", key.itemID,
+                key.itemLevel, key.itemSuffix, key.battlePetSpeciesID))
+        end
         GameTooltip:AddLine((data.isDetail and "Unit price: "
             or "Observed low: ") .. Module:Money(data.price))
         local item = Module:GetHistoryItem(data, Module:ViewScope())
@@ -223,7 +229,8 @@ function Module:RenderRows()
         if data then
             row.highlight:SetShown(self.selected == data)
             row.icon:SetTexture(data.icon or 134400)
-            row.cells.name:SetText(data.name or ("Item " .. data.itemID))
+            row.cells.name:SetText(data.displayName or data.name
+                or ("Item " .. data.itemID))
             row.cells.quantity:SetText(tostring(data.quantity or 0))
             row.cells.price:SetText(self:Money(data.price))
             local item = self:GetHistoryItem(data, self:ViewScope())
@@ -335,6 +342,7 @@ local PLACEHOLDERS = {
 
 function Module:SetPage(page)
     local frame = self.frame
+    frame.CancelCompletion()
     self.page = page
     local list = page == "Browse" or page == "History"
     frame.list:SetShown(list)
@@ -342,11 +350,11 @@ function Module:SetPage(page)
     frame.placeholder:SetText(PLACEHOLDERS[page] or "")
     frame.search:SetShown(list)
     frame.searchButton:SetShown(page == "Browse")
+    frame.exact:SetShown(page == "Browse")
     frame.scanButton:SetShown(page == "Browse")
     frame.counter:SetShown(list)
     frame.details:SetShown(list)
     frame.search:ClearFocus()
-    if frame.suggestions then frame.suggestions:Hide() end
     frame.search:SetText(page == "Browse" and (self.searchText or "")
         or page == "History" and (self.historyFilter or "") or "")
     for _, tab in ipairs(frame.tabs) do
@@ -395,81 +403,62 @@ function Module:CreateFrame()
         metallic = true, frameColor = GOLD_TINT,
     })
     frame.search = search
-    local suggestions = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    suggestions:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -2)
-    suggestions:SetWidth(330)
-    suggestions:SetFrameLevel(frame:GetFrameLevel() + 30)
-    suggestions:EnableMouse(true)
-    Styles:ApplyBackdrop(suggestions, Palette.panelStrong, GOLD_TINT)
-    suggestions:Hide()
-    frame.suggestions = suggestions
-    local entries, matches = {}, {}
-    local function HideSuggestions()
-        suggestions:Hide()
-        matches = {}
+    local exact = Components:CreateCheckbox(frame, {
+        label = "Exact", width = 60, height = 24, size = 14,
+        textColor = Palette.text,
+    })
+    exact:SetPoint("LEFT", search, "RIGHT", 6, 0)
+    Components:SetToggleState(exact, true, true)
+    frame.exact = exact
+
+    -- Complete only on character input (not Backspace/Delete or a
+    -- programmatic SetText). The untyped suffix remains selected so
+    -- the next keystroke replaces it, as in the native edit box.
+    local pending
+    local function CancelCompletion()
+        if pending and search:GetText() == pending.name then
+            search:SetText(pending.prefix)
+            search:SetCursorPosition(#pending.prefix)
+            Module.searchText = pending.prefix
+        end
+        pending = nil
+        search:HighlightText(0, 0)
     end
-    local function Complete(name)
-        if not name then return end
-        search:SetText(name)
+    frame.CancelCompletion = CancelCompletion
+
+    local function AcceptCompletion()
+        pending = nil
+        local name = search:GetText()
+        search:HighlightText(0, 0)
         search:SetCursorPosition(#name)
         Module.searchText = name
-        HideSuggestions()
     end
-    for index = 1, 6 do
-        local entry = CreateFrame("Button", nil, suggestions)
-        entry:SetPoint("TOPLEFT", suggestions, "TOPLEFT", 3,
-            -3 - (index - 1) * 20)
-        entry:SetPoint("RIGHT", suggestions, "RIGHT", -3, 0)
-        entry:SetHeight(20)
-        local hover = entry:CreateTexture(nil, "HIGHLIGHT")
-        hover:SetAllPoints()
-        hover:SetColorTexture(1, 1, 1, 0.12)
-        entry.text = Label(entry, 10)
-        entry.text:SetPoint("LEFT", 5, 0)
-        entry.text:SetPoint("RIGHT", -5, 0)
-        entry.text:SetJustifyH("LEFT")
-        entry.text:SetWordWrap(false)
-        entry:SetScript("OnClick", function(self)
-            Complete(self.name)
-            search:SetFocus()
-        end)
-        entries[index] = entry
-    end
-    local function Suggest()
-        if Module.page ~= "Browse" or not search:HasFocus() then
-            HideSuggestions()
-            return
-        end
-        matches = Module:GetSuggestions(search:GetText(), #entries)
-        if #matches == 1 and matches[1]:lower() == search:GetText():lower()
-            then HideSuggestions(); return end
-        for index, entry in ipairs(entries) do
-            entry.name = matches[index]
-            entry.text:SetText(entry.name or "")
-            entry:SetShown(entry.name ~= nil)
-        end
-        suggestions:SetHeight(6 + math.max(1, #matches) * 20)
-        suggestions:SetShown(#matches > 0)
-    end
+
+    exact:HookScript("OnClick", function(self)
+        if not self:GetChecked() then CancelCompletion() end
+    end)
+    search:SetScript("OnChar", function(self)
+        if Module.page ~= "Browse" or not exact:GetChecked() then return end
+        local prefix = self:GetText()
+        if #prefix < 2 or self:GetCursorPosition() ~= #prefix then return end
+        local name = Module:GetSuggestions(prefix, 1)[1]
+        if not name or #name <= #prefix or #name > 64 then return end
+        pending = { prefix = prefix, name = name }
+        self:SetText(name)
+        self:SetCursorPosition(#name)
+        self:HighlightText(#prefix, #name)
+    end)
     local function Search()
         if Module.page == "Browse" then
-            Module.searchText = search:GetText()
-            HideSuggestions()
+            AcceptCompletion()
             search:ClearFocus()
-            Module:Search(Module.searchText)
+            Module:Search(Module.searchText, exact:GetChecked() == true)
         end
     end
     search:SetScript("OnEnterPressed", Search)
-    search:SetScript("OnTabPressed", function()
-        if suggestions:IsShown() then Complete(matches[1]) end
-    end)
-    suggestions:SetScript("OnUpdate", function(self)
-        if not search:HasFocus() and not self:IsMouseOver() then
-            HideSuggestions()
-        end
-    end)
+    search:SetScript("OnTabPressed", AcceptCompletion)
     search:SetScript("OnEscapePressed", function(self)
-        HideSuggestions()
+        CancelCompletion()
         self:ClearFocus()
     end)
     search:SetScript("OnTextChanged", function(self, user)
@@ -477,13 +466,13 @@ function Module:CreateFrame()
             Module.historyFilter = self:GetText()
             Module:Refresh()
         elseif user and Module.page == "Browse" then
+            pending = nil
             Module.searchText = self:GetText()
-            Suggest()
         end
     end)
 
     frame.searchButton = Button(frame, "Search", 95, Search)
-    frame.searchButton:SetPoint("LEFT", search, "RIGHT", 5, 0)
+    frame.searchButton:SetPoint("LEFT", exact, "RIGHT", 5, 0)
     frame.scanButton = Button(frame, "Full scan", 140,
         function() Module:FullScan() end)
     frame.scanButton:SetPoint("LEFT", frame.searchButton, "RIGHT", 5, 0)
@@ -573,7 +562,7 @@ function Module:CreateFrame()
     end)
     frame:SetScript("OnHide", function()
         frame.search:ClearFocus()
-        HideSuggestions()
+        CancelCompletion()
         GameTooltip:Hide()
     end)
     Components:RegisterEscapeClose(frame)
