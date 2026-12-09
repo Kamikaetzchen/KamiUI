@@ -436,6 +436,16 @@ function Module:ReadDetails(job)
         self:FinishJob(job, "Invalid detail result count.", true)
         return
     end
+    -- Reconstructed equipment keys are candidates until a native
+    -- detailed result confirms them. A zero result is inconclusive.
+    if count == 0 and source.inferred and self.directQuery then
+        local query = self.directQuery
+        self:FinishJob(job, "Resolving the snapshot item key via Browse...")
+        if self:StartJob("browse", query) then
+            self.job.exactName = query
+        end
+        return
+    end
     local rows, tiers, groups = {}, {}, {}
     local invalid, buyoutQuantity = 0, 0
     local now = self:Now()
@@ -493,6 +503,11 @@ function Module:ReadDetails(job)
         end
     end
     table.sort(rows, function(a, b) return a.price < b.price end)
+    if count > 0 and invalid == 0 and source.inferred
+        and job.scope and job.scope == self:GetMarketKey() then
+        source.inferred = nil
+        self:RememberItemKey(job.scope, source)
+    end
     if rows[1] and job.scope and job.scope == self:GetMarketKey() then
         local observation = {
             itemID = source.itemID, name = source.name,
@@ -528,7 +543,7 @@ local function ReadListing(index)
         or buyout < 0 or buyout % 1 ~= 0 then
         return nil, knownID
     end
-    if buyout == 0 then return false end -- bid-only listing
+    -- Bid-only listings still contain catalogue identities.
     local link = API("GetReplicateItemLink", index)
     name = NameFromLink(link) or name
     if not Module:IsString(name) then return nil, knownID end
@@ -539,6 +554,76 @@ local function ReadListing(index)
         quality = Module:IsNumber(quality) and quality or nil,
         price = math.ceil(buyout / count), quantity = count,
     }
+end
+
+-- ReplicateItems has no ItemKey return. Derive a candidate from the
+-- actual item hyperlink and local item metadata, never from a guessed
+-- suffix name. Stage identities separately from aggregated prices.
+local function CaptureSnapshotKey(job, row)
+    local level, suffix, commodityOnly = 0, 0, true
+    local itemString = Module:IsString(row.link)
+        and row.link:match("|Hitem:([%-%d:]+)|h")
+    if itemString then
+        local fields = {}
+        for field in (itemString .. ":"):gmatch("(.-):") do
+            fields[#fields + 1] = field
+            if #fields == 7 then break end
+        end
+        local linkID = tonumber(fields[1])
+        local rawSuffix = fields[7]
+        if linkID == row.itemID and rawSuffix ~= nil then
+            local parsed = rawSuffix == "" and 0 or tonumber(rawSuffix)
+            if Module:IsNumber(parsed) and parsed % 1 == 0 then
+                suffix = parsed
+                local class = job.itemClasses[row.itemID]
+                if class == nil then
+                    if C_Item and C_Item.GetItemInfoInstant then
+                        local _, _, _, _, _, value = UI:SafeCall(
+                            C_Item.GetItemInfoInstant, row.itemID)
+                        if Module:IsNumber(value) then class = value end
+                    end
+                    job.itemClasses[row.itemID] = class
+                end
+                local classes = Enum and Enum.ItemClass
+                if classes and Module:IsNumber(class) then
+                    if class == classes.Weapon or class == classes.Armor then
+                        local actual = C_Item.GetDetailedItemLevelInfo
+                            and UI:SafeCall(C_Item.GetDetailedItemLevelInfo,
+                                row.link)
+                        if Module:IsNumber(actual) and actual > 0
+                            and actual % 1 == 0 then
+                            level, commodityOnly = actual, false
+                        end
+                    elseif suffix == 0 then
+                        commodityOnly = false
+                    end
+                end
+            end
+        end
+    end
+    if commodityOnly then level, suffix = 0, 0 end
+    local signature = string.format("%d:%d:%d:0", row.itemID, level, suffix)
+        .. ":" .. row.name:lower()
+    if job.catalogue[signature] then return end
+    local key = Module:CopyItemKey(API("MakeItemKey",
+        row.itemID, level, suffix, 0))
+    if not key then return end
+    job.catalogue[signature] = {
+        itemID = row.itemID, itemKey = key, name = row.name,
+        link = row.link, icon = row.icon, quality = row.quality,
+        commodityOnly = commodityOnly,
+    }
+    job.catalogueKeys[#job.catalogueKeys + 1] = signature
+end
+
+local function CommitSnapshotKey(job, row)
+    local name = row.name
+    if not ResolveRow(row) or type(row.isCommodity) ~= "boolean"
+        or row.name:lower() ~= name:lower() then return false end
+    if row.commodityOnly and not row.isCommodity then return false end
+    row.inferred = not row.isCommodity or nil
+    Module:RememberItemKey(job.scope, row)
+    return true
 end
 
 local function Collect(job, row)
@@ -560,8 +645,9 @@ end
 
 local function TakeListing(job, index)
     local row, id = ReadListing(index)
-    if row == false then return true end -- bid-only
     if row then
+        CaptureSnapshotKey(job, row)
+        if row.price == 0 then return true end -- no buyout observation
         local price, qty = row.price, row.quantity
         local key = Module:PriceKey(row.itemID, row.name)
         if key and Collect(job, row) then
@@ -767,6 +853,8 @@ function Module:Pump(job)
             job.phase = "harvest"
             job.index, job.unread = 0, 0
             job.groups, job.keys = {}, {}
+            job.catalogue, job.catalogueKeys, job.itemClasses = {}, {}, {}
+            job.catalogueIndex, job.learnedKeys = 1, 0
             job.pending, job.requestedItems, job.unreadIDs = {}, {}, {}
             job.observedAt = self:Now()
             job.deadline = now + 180
@@ -815,17 +903,26 @@ function Module:Pump(job)
                 or nil
             self:Record(job.scope, group, complete and "full" or "partial",
                 job.observedAt, reference)
-            self:LearnCommodityKey(job.scope, group)
             job.commitIndex = job.commitIndex + 1
         end
         if job.commitIndex > #job.keys then
-            local market = self:GetMarket(job.scope, true)
-            market.lastScan = job.observedAt
-            market.lastScanComplete = job.unread == 0
-            self:FinishJob(job, string.format(
-                "%d auctions, %d price keys, %d unreadable.",
-                job.count, #job.keys, job.unread))
-            return
+            local stop = math.min(#job.catalogueKeys, job.catalogueIndex + 99)
+            while job.catalogueIndex <= stop do
+                local entry = job.catalogue[job.catalogueKeys[job.catalogueIndex]]
+                if CommitSnapshotKey(job, entry) then
+                    job.learnedKeys = job.learnedKeys + 1
+                end
+                job.catalogueIndex = job.catalogueIndex + 1
+            end
+            if job.catalogueIndex > #job.catalogueKeys then
+                local market = self:GetMarket(job.scope, true)
+                market.lastScan = job.observedAt
+                market.lastScanComplete = job.unread == 0
+                self:FinishJob(job, string.format(
+                    "%d auctions, %d price keys, %d item keys, %d unreadable.",
+                    job.count, #job.keys, job.learnedKeys, job.unread))
+                return
+            end
         end
     end
 

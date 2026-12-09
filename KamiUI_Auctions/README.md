@@ -44,6 +44,7 @@ bid, sale or cancellation API is invoked by this version.
   requests used for automatic single-match drilldown.
 - Full scan requests ReplicateItems manually, waits for the buffer to
   settle, reads it in 250-listing chunks and aggregates buyout tiers.
+  Collect distinct item-key candidates independently of price groups.
   Retry unreadable rows locally up to twice, requesting missing item
   metadata. Remaining unreadable rows disqualify their item ID's
   reference; if an ID is unknown, disqualify all references. Save
@@ -90,10 +91,16 @@ Native ItemKeys are also saved in each market's itemKeys catalogue,
 indexed by lowercased display name and the four-field signature
 (itemID, itemLevel, itemSuffix, battlePetSpeciesID). Keep all observed
 variants, independent of price history; identical observations overwrite
-one catalogue entry. Browse learns resolved native keys. Full scans and
-legacy price entries can learn commodity keys only when MakeItemKey and
-GetItemKeyInfo confirm the item ID, name and commodity type. Equipment
-keys are never synthesized from replicate prices. Existing databases
+one catalogue entry. Browse learns resolved native keys. Full scans
+stage distinct identities before price aggregation, including bid-only
+listings, and validate names using MakeItemKey/GetItemKeyInfo. Reconstruct
+equipment candidates from the actual link suffix and detailed item level;
+other ordinary items use zero level/suffix where supported. Do not invent
+keys when required link/metadata is absent. Reconstructed non-commodity
+keys are marked inferred until a matching native detailed result confirms
+them; an empty direct result falls back to exact Browse. Native keys
+take precedence over an identical inferred key. Legacy price entries
+without validated keys still recover only commodity keys. Existing databases
 gain this optional field lazily without discarding history (schema 1).
 Exact known identities, including random-suffix equipment, are
 revalidated locally before direct search; ambiguous names use Browse.

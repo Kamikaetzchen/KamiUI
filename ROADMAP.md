@@ -60,6 +60,9 @@ A planned test is not a confirmed bug.
 - [ ] Validate Exact checkbox, inline completion/typing/Tab/Escape,
   free-text Browse, full random-suffix names with cached and unknown
   keys, bounded base-name fallback and explicit same-name key selection.
+- [ ] Validate full-scan catalogue reconstruction (including bid-only
+  listings and random-suffix gear), name/level validation, native
+  confirmation of inferred keys and empty-result Browse fallback.
 - [ ] Add price history plots, targeted Sniper watchlists and safe
   purchase state machine, then Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

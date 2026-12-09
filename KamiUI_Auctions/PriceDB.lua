@@ -56,7 +56,11 @@ function Module:RememberItemKey(scope, row)
     market.itemKeys = market.itemKeys or {}
     local name = row.name:lower()
     market.itemKeys[name] = market.itemKeys[name] or {}
+    local previous = market.itemKeys[name][signature]
+    -- A snapshot reconstruction must not replace a native identity.
+    if row.inferred and previous and not previous.inferred then return end
     market.itemKeys[name][signature] = {
+        inferred = row.inferred == true or nil,
         itemID = key.itemID, itemKey = key, name = row.name,
         isCommodity = row.isCommodity,
         icon = self:IsNumber(row.icon) and row.icon or nil,
@@ -81,6 +85,7 @@ function Module:FindKnownItemKey(scope, name)
             itemID = key.itemID, itemKey = key, name = entry.name,
             isCommodity = entry.isCommodity, link = entry.link,
             icon = entry.icon, quality = entry.quality,
+            inferred = entry.inferred == true or nil,
         }
     end
     return found, false

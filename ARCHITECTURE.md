@@ -134,7 +134,11 @@ interval. A full scan uses the native 15-minute account-wide
 cooldown, reads the 0-based replicate buffer in chunks, and records
 local observations separately from complete-depth daily references.
 Persist full native ItemKeys in a separate market-scoped catalogue;
-do not collapse variants into historical price identities. Exact
+do not collapse variants into historical price identities. Replicate
+snapshots stage candidates from actual item links and local item levels
+before price aggregation; native name validation is required. Inferred
+non-commodity keys remain provisional until a matching native detail
+result; empty direct results fall back to Browse. Exact
 names with one known ItemKey can skip Browse after local validation,
 including random-suffix equipment. Exact mode resolves unknown or
 ambiguous names via Browse with full-name filtering and a bounded base
