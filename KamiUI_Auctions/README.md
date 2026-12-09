@@ -4,16 +4,22 @@ Initial, read-only foundation for an integrated Aux-style auction house
 and targeted sniper. No external service, Aux dependency, purchase,
 bid, sale or cancellation API is invoked by this version.
 
-## First iteration (0.1.x)
+## Current iteration (0.2.x)
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
   History and Sniper. Only Browse and History are operational.
-- Enter an English item name and press Enter or Search. The native
-  Browse response lists item keys, not individual auctions: lowest
-  observed unit price, listed quantity, historical reference and
-  percent of usual. Use the mouse wheel or page buttons. Select an
-  item to see recent daily history. Uncached names may appear as IDs.
+- Enter an English item name and press Enter or Search. Local
+  autocomplete suggests up to six observed names; click or Tab to
+  complete. No extra AH requests or exhaustive item catalogue.
+- Browse summaries show one row per item key. A single resolved match
+  automatically opens its detail search; click a summary for multiple
+  matches. Complete commodity pages are grouped by identical unit
+  prices, sorted ascending. Equipment remains in native buyout buckets
+  (no bid-only rows yet). Quantities include own listings; no buy
+  authorization is derived from these rows. Back returns to summaries.
+  Use the mouse wheel or page buttons. Select a detail or History row
+  to inspect recent daily history. Uncached names may appear as IDs.
 - Full scan requests ReplicateItems manually, waits for the buffer to
   settle, reads it in 250-listing chunks and aggregates buyout tiers.
   Retry unreadable rows locally up to twice, requesting missing item
@@ -28,8 +34,12 @@ bid, sale or cancellation API is invoked by this version.
   generated API documentation states 100 calls/minute for detailed
   SendSearchQuery/SendSellSearchQuery. This is not a measured limit for
   all browse calls. Request more browse pages before recording results.
-  No automatic retries after uncertain in-flight errors/timeouts.
-  Reopen the AH to clear that local block.
+  A full scan may wait up to 180 seconds for its first reply. Its
+  timeout or rejection preserves the cooldown but no longer locks
+  Browse/detail queries, which use separate result channels. Late
+  replicate events are ignored when no full scan owns them.
+  Uncertain browse/detail replies still require reopening the AH;
+  no automatic request retries.
 - The native AH is deliberately left intact and accessible for purchases
   and selling while this module is read-only. Move/close our window to
   use it. Do not run competing scanners or native searches during an
@@ -52,7 +62,8 @@ as a listing identity or buying authorization.
 
 Each observed item stores latest unit low, listed buyout quantity,
 timestamp and source (browse/full/partial), plus daily observed low/high
-and, for a complete item group in a full scan, the quantity-weighted 25th percentile
+and, for a complete item group in a full scan or detail search, the
+quantity-weighted 25th percentile
 of unit prices. A new complete reference replaces the day's previous
 one. Browse lows do not modify that reference. Usual = median of at
 least three reference days in the preceding 14 UTC days, excluding
@@ -68,8 +79,8 @@ changed yet.
 
 ## Next phases
 
-- Detailed native item/commodity search, pagination, complete depth
-  validation, filters, sorting, richer charts and safe buy state machine.
+- Validate native detail search, pagination and complete depth; add
+  filters, sorting, richer charts and safe buy state machine.
 - Targeted watchlist with absolute and relative ceilings, quantities and
   budget. Automatically focus a validated deal, never automatically
   buy; retire vanished offers; uncertain purchase outcomes must lock

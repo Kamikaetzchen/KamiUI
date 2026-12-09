@@ -73,7 +73,7 @@ function Module:Record(scope, row, source, observedAt, reference)
         day.low = math.min(day.low, row.price)
         day.high = math.max(day.high, row.price)
     end
-    -- Only a complete full scan supplies this initial reference series.
+    -- Complete full or detail scans supply the reference series.
     if reference and reference > 0
         and (not day.referenceAt or observedAt >= day.referenceAt) then
         day.reference = reference
@@ -110,6 +110,33 @@ function Module:GetPrice(itemID, name, scope)
     if not item then return nil end
     local usual, days = self:GetUsual(item)
     return item.latest, usual, item.seenAt, item.quantity, days, item.source
+end
+
+-- Use already observed names; never send a query on each keystroke.
+function Module:GetSuggestions(query, limit)
+    query = query:lower():match("^%s*(.-)%s*$")
+    if #query < 2 then return {} end
+    local names, seen = {}, {}
+    local function Add(name)
+        if not self:IsString(name) then return end
+        local lower = name:lower()
+        if seen[lower] or not lower:find(query, 1, true) then return end
+        seen[lower] = true
+        names[#names + 1] = name
+    end
+    local market = self:GetMarket(self:GetMarketKey())
+    for _, item in pairs(market and market.items or {}) do Add(item.name) end
+    for _, row in ipairs(self.results or {}) do Add(row.name) end
+    for _, row in ipairs(self.summaryResults or {}) do Add(row.name) end
+    table.sort(names, function(a, b)
+        local al, bl = a:lower(), b:lower()
+        local ap = al:sub(1, #query) == query
+        local bp = bl:sub(1, #query) == query
+        if ap ~= bp then return ap end
+        return al < bl
+    end)
+    while #names > limit do names[#names] = nil end
+    return names
 end
 
 function Module:GetHistoryRows(filter)

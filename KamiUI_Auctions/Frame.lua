@@ -54,8 +54,13 @@ local function MakeRow(parent, index)
         row.cells[column.key] = text
     end
     row:SetScript("OnClick", function(self)
-        Module.selected = self.data
-        Module:RenderRows()
+        if Module.page == "Browse" and not Module.detailItem
+            and self.data and self.data.itemKey then
+            Module:OpenDetails(self.data)
+        else
+            Module.selected = self.data
+            Module:RenderRows()
+        end
     end)
     row:SetScript("OnEnter", function(self)
         local data = self.data
@@ -67,7 +72,8 @@ local function MakeRow(parent, index)
         else
             GameTooltip:SetText(data.name or ("Item " .. data.itemID))
         end
-        GameTooltip:AddLine("Observed low: " .. Module:Money(data.price))
+        GameTooltip:AddLine((data.isDetail and "Unit price: "
+            or "Observed low: ") .. Module:Money(data.price))
         local item = Module:GetHistoryItem(data, Module:ViewScope())
         local usual, days = Module:GetUsual(item)
         GameTooltip:AddLine("Usual: " .. Module:Money(usual)
@@ -138,7 +144,9 @@ function Module:RenderRows()
     local selected = self.selected
     local item = self:GetHistoryItem(selected, self:ViewScope())
     if not selected then
-        frame.details:SetText("Select a row to inspect price history.")
+        frame.details:SetText(self.page == "Browse" and not self.detailItem
+            and "Select an item to see its auctions."
+            or "Select a row to inspect price history.")
         return
     end
     local usual, days = self:GetUsual(item)
@@ -189,7 +197,6 @@ function Module:UpdateControls()
     local frame = self.frame
     if not frame then return end
     frame.status:SetText(self.status)
-    frame.market:SetText(self:GetMarketKey() or "Market unknown")
     local ready = self.ahOpen and not self.job and not self.queryUncertain
     frame.searchButton:SetEnabled(ready == true)
     local remaining = self:FullScanRemaining()
@@ -198,6 +205,10 @@ function Module:UpdateControls()
             math.floor(remaining / 60), remaining % 60) or "Full scan")
     frame.scanButton:SetEnabled(ready == true and remaining == 0
         and self:GetMarketKey() ~= nil)
+    frame.back:SetShown(self.page == "Browse" and self.detailItem ~= nil)
+    frame.back:SetEnabled(not self.job)
+    frame.columnLabels.price:SetText(self.page == "Browse" and self.detailItem
+        and "Price / unit" or "Lowest / unit")
 end
 
 local PLACEHOLDERS = {
@@ -224,6 +235,7 @@ function Module:SetPage(page)
     frame.counter:SetShown(list)
     frame.details:SetShown(list)
     frame.search:ClearFocus()
+    if frame.suggestions then frame.suggestions:Hide() end
     frame.search:SetText(page == "Browse" and (self.searchText or "")
         or page == "History" and (self.historyFilter or "") or "")
     for _, tab in ipairs(frame.tabs) do
@@ -247,8 +259,6 @@ function Module:CreateFrame()
         metallic = true, clicks = { "LeftButtonUp" },
         onClick = function() frame:Hide() end,
     })
-    frame.market = Label(header, 10, Palette.muted)
-    frame.market:SetPoint("LEFT", header, "LEFT", 110, 0)
     frame.tabs = {}
     for index, page in ipairs(TABS) do
         local tab = Components:CreateTab(frame, {
@@ -270,21 +280,90 @@ function Module:CreateFrame()
     search:SetTextInsets(7, 7, 0, 0)
     Components:StyleInput(search, { metallic = true })
     frame.search = search
+    local suggestions = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    suggestions:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -2)
+    suggestions:SetWidth(330)
+    suggestions:SetFrameLevel(frame:GetFrameLevel() + 30)
+    suggestions:EnableMouse(true)
+    Styles:ApplyBackdrop(suggestions, Palette.panelStrong, Palette.border)
+    suggestions:Hide()
+    frame.suggestions = suggestions
+    local entries, matches = {}, {}
+    local function HideSuggestions()
+        suggestions:Hide()
+        matches = {}
+    end
+    local function Complete(name)
+        if not name then return end
+        search:SetText(name)
+        search:SetCursorPosition(#name)
+        Module.searchText = name
+        HideSuggestions()
+    end
+    for index = 1, 6 do
+        local entry = CreateFrame("Button", nil, suggestions)
+        entry:SetPoint("TOPLEFT", suggestions, "TOPLEFT", 3,
+            -3 - (index - 1) * 20)
+        entry:SetPoint("RIGHT", suggestions, "RIGHT", -3, 0)
+        entry:SetHeight(20)
+        local hover = entry:CreateTexture(nil, "HIGHLIGHT")
+        hover:SetAllPoints()
+        hover:SetColorTexture(1, 1, 1, 0.12)
+        entry.text = Label(entry, 10)
+        entry.text:SetPoint("LEFT", 5, 0)
+        entry.text:SetPoint("RIGHT", -5, 0)
+        entry.text:SetJustifyH("LEFT")
+        entry.text:SetWordWrap(false)
+        entry:SetScript("OnClick", function(self)
+            Complete(self.name)
+            search:SetFocus()
+        end)
+        entries[index] = entry
+    end
+    local function Suggest()
+        if Module.page ~= "Browse" or not search:HasFocus() then
+            HideSuggestions()
+            return
+        end
+        matches = Module:GetSuggestions(search:GetText(), #entries)
+        if #matches == 1 and matches[1]:lower() == search:GetText():lower()
+            then HideSuggestions(); return end
+        for index, entry in ipairs(entries) do
+            entry.name = matches[index]
+            entry.text:SetText(entry.name or "")
+            entry:SetShown(entry.name ~= nil)
+        end
+        suggestions:SetHeight(6 + math.max(1, #matches) * 20)
+        suggestions:SetShown(#matches > 0)
+    end
     local function Search()
         if Module.page == "Browse" then
             Module.searchText = search:GetText()
+            HideSuggestions()
             search:ClearFocus()
             Module:Search(Module.searchText)
         end
     end
     search:SetScript("OnEnterPressed", Search)
-    search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    search:SetScript("OnTabPressed", function()
+        if suggestions:IsShown() then Complete(matches[1]) end
+    end)
+    suggestions:SetScript("OnUpdate", function(self)
+        if not search:HasFocus() and not self:IsMouseOver() then
+            HideSuggestions()
+        end
+    end)
+    search:SetScript("OnEscapePressed", function(self)
+        HideSuggestions()
+        self:ClearFocus()
+    end)
     search:SetScript("OnTextChanged", function(self, user)
         if user and Module.page == "History" then
             Module.historyFilter = self:GetText()
             Module:Refresh()
         elseif user and Module.page == "Browse" then
             Module.searchText = self:GetText()
+            Suggest()
         end
     end)
 
@@ -293,6 +372,10 @@ function Module:CreateFrame()
     frame.scanButton = Button(frame, "Full scan", 140,
         function() Module:FullScan() end)
     frame.scanButton:SetPoint("LEFT", frame.searchButton, "RIGHT", 5, 0)
+    frame.back = Button(frame, "Back", 65,
+        function() Module:BackToBrowse() end)
+    frame.back:SetPoint("LEFT", frame.scanButton, "RIGHT", 5, 0)
+    frame.back:Hide()
 
     frame.status = Label(frame, 10, Palette.muted)
     frame.status:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET, -70)
@@ -305,12 +388,14 @@ function Module:CreateFrame()
     list:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -INSET, -91)
     list:SetHeight(20 + ROWS * ROW_HEIGHT)
     frame.list = list
+    frame.columnLabels = {}
     for _, column in ipairs(COLUMNS) do
         local text = Label(list, 10, Palette.gold)
         text:SetPoint("TOPLEFT", list, "TOPLEFT", column.x, 0)
         text:SetWidth(column.width)
         text:SetJustifyH(column.key == "name" and "LEFT" or "RIGHT")
         text:SetText(column.title)
+        frame.columnLabels[column.key] = text
     end
     local rows = CreateFrame("Frame", nil, list)
     rows:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -20)
@@ -346,6 +431,7 @@ function Module:CreateFrame()
     end)
     frame:SetScript("OnHide", function()
         frame.search:ClearFocus()
+        HideSuggestions()
         GameTooltip:Hide()
     end)
     Components:RegisterEscapeClose(frame)

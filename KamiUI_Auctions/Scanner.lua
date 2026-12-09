@@ -47,7 +47,11 @@ function Module:FinishJob(job, message, uncertain)
     self.job = nil
     -- Result events have no request token. After an uncertain in-flight
     -- request, require reopening the AH before accepting another one.
-    if uncertain then self.queryUncertain = true end
+    -- Replicate replies have their own buffer and event channel.
+    if uncertain and job.kind ~= "full" then
+        self.queryUncertain = true
+        message = message .. " Reopen the AH to search again."
+    end
     self:SetStatus(message)
     if self.Refresh then self:Refresh() end
 end
@@ -96,11 +100,14 @@ function Module:StartJob(kind, query)
     self.job = job
     if kind == "browse" then
         self.results = {}
+        self.summaryResults = nil
+        self.detailItem = nil
         self.resultScope = scope
     end
     self:SetStatus("Waiting for auction house readiness...")
     if self.Refresh then self:Refresh() end
     self:Wake(job)
+    return true
 end
 
 function Module:Search(query)
@@ -131,6 +138,10 @@ local function ResolveRow(row)
         return false
     end
     row.name = info.itemName
+    if UI:CanAccessValue(info.isCommodity)
+        and type(info.isCommodity) == "boolean" then
+        row.isCommodity = info.isCommodity
+    end
     row.key = Module:PriceKey(row.itemID, row.name)
     if Module:IsNumber(info.iconFileID) then row.icon = info.iconFileID end
     if Module:IsNumber(info.quality) then row.quality = info.quality end
@@ -213,6 +224,148 @@ function Module:ReadBrowse(job)
     local message = string.format("%d item keys found.", #rows)
     if invalid > 0 then message = message .. " Unreadable rows skipped." end
     if not job.scope then message = message .. " Market unknown; not saved." end
+    self:FinishJob(job, message)
+    if #rows == 1 and invalid == 0 and self.page == "Browse"
+        and rows[1].isCommodity ~= nil then
+        self:OpenDetails(rows[1])
+    end
+end
+
+local function SameKey(a, b)
+    if not ReadableTable(a) or not ReadableTable(b) then return false end
+    for _, field in ipairs({
+        "itemID", "itemLevel", "itemSuffix", "battlePetSpeciesID",
+    }) do
+        if not Module:IsNumber(a[field])
+            or not Module:IsNumber(b[field]) or a[field] ~= b[field] then
+            return false
+        end
+    end
+    return true
+end
+
+function Module:OpenDetails(row)
+    if self.job or self.detailItem or not row or not row.itemKey then
+        return
+    end
+    if row.isCommodity == nil then ResolveRow(row) end
+    if row.isCommodity == nil then
+        self:SetStatus("Item data loading. Select the item again.")
+        return
+    end
+    local request = {
+        row = row, key = row.itemKey,
+        commodity = row.isCommodity, id = row.itemID,
+    }
+    if self:StartJob("detail", request) then
+        self.summaryResults = self.results
+        self.detailItem = row
+        self.results = {}
+        if self.Refresh then self:Refresh() end
+    end
+end
+
+function Module:BackToBrowse()
+    if self.job or not self.detailItem then return end
+    self.results = self.summaryResults or {}
+    self.summaryResults = nil
+    self.detailItem = nil
+    self:SetStatus(string.format("%d item keys found.", #self.results))
+    if self.Refresh then self:Refresh() end
+end
+
+local function DetailAPI(job, commodityName, itemName, ...)
+    local request = job.query
+    if request.commodity then
+        return API(commodityName, request.id, ...)
+    end
+    return API(itemName, request.key, ...)
+end
+
+function Module:ReadDetails(job)
+    local request = job.query
+    local source = request.row
+    local count = DetailAPI(job, "GetNumCommoditySearchResults",
+        "GetNumItemSearchResults")
+    if not self:IsNumber(count) or count < 0 or count % 1 ~= 0 then
+        self:FinishJob(job, "Invalid detail result count.", true)
+        return
+    end
+    local rows, tiers, groups = {}, {}, {}
+    local invalid, buyoutQuantity = 0, 0
+    local now = self:Now()
+    for index = 1, count do
+        local result = DetailAPI(job, "GetCommoditySearchResultInfo",
+            "GetItemSearchResultInfo", index)
+        local price, qty, link
+        if ReadableTable(result) then
+            local identity = request.commodity
+                and self:IsNumber(result.itemID)
+                and result.itemID == request.id
+                or not request.commodity
+                and SameKey(result.itemKey, request.key)
+            if identity then
+                qty = result.quantity
+                if request.commodity then
+                    price = result.unitPrice
+                else
+                    price = result.buyoutAmount
+                    link = result.itemLink
+                    if UI:CanAccessValue(price) and price == nil then
+                        price = 0
+                    end
+                end
+            end
+        end
+        if self:IsNumber(price) and price >= 0 and price % 1 == 0
+            and self:IsNumber(qty) and qty > 0 and qty % 1 == 0 then
+            if price > 0 then
+                local row = {
+                    itemID = source.itemID, itemKey = source.itemKey,
+                    name = source.name, key = source.key,
+                    icon = source.icon, quality = source.quality,
+                    link = self:IsString(link) and link or source.link,
+                    price = price, quantity = qty, seenAt = now,
+                    source = "detail", isDetail = true,
+                }
+                if request.commodity then
+                    local group = groups[price]
+                    if group then
+                        group.quantity = group.quantity + qty
+                    else
+                        groups[price] = row
+                        rows[#rows + 1] = row
+                    end
+                else
+                    -- Keep different equipment auction buckets separate.
+                    rows[#rows + 1] = row
+                end
+                tiers[price] = (tiers[price] or 0) + qty
+                buyoutQuantity = buyoutQuantity + qty
+            end
+        else
+            invalid = invalid + 1
+        end
+    end
+    table.sort(rows, function(a, b) return a.price < b.price end)
+    if rows[1] and job.scope and job.scope == self:GetMarketKey() then
+        local observation = {
+            itemID = source.itemID, name = source.name,
+            link = source.link, icon = source.icon, quality = source.quality,
+            price = rows[1].price, quantity = buyoutQuantity,
+        }
+        local reference = invalid == 0
+            and self:ReferencePrice(tiers, buyoutQuantity) or nil
+        self:Record(job.scope, observation,
+            invalid == 0 and "detail" or "partial", now, reference)
+    end
+    self.results = rows
+    self.resultScope = job.scope
+    local message = string.format("%s: %d %s, %d buyout units.",
+        source.name or ("Item " .. source.itemID), #rows,
+        request.commodity and "price tiers" or "auction buckets",
+        buyoutQuantity)
+    if invalid > 0 then message = message .. " Unreadable rows skipped." end
     self:FinishJob(job, message)
 end
 
@@ -334,7 +487,10 @@ function Module:Pump(job)
         return
     end
     if now > job.deadline then
-        self:FinishJob(job, "Auction query timed out.", job.sent)
+        local message = job.kind == "full"
+            and "Full scan timed out; normal search is still available."
+            or "Auction query timed out."
+        self:FinishJob(job, message, job.sent)
         return
     end
 
@@ -344,14 +500,23 @@ function Module:Pump(job)
         job.phase = "reply"
         job.sent = true
         job.dirty = false
-        job.deadline = now + (job.kind == "full" and 60 or 20)
+        job.deadline = now + (job.kind == "full" and 180 or 25)
         local ok
-        if page then
+        if page and job.kind == "browse" then
             ok = Send("RequestMoreBrowseResults")
+        elseif page and job.kind == "detail" then
+            local request = job.query
+            if request.commodity then
+                ok = Send("RequestMoreCommoditySearchResults", request.id)
+            else
+                ok = Send("RequestMoreItemSearchResults", request.key)
+            end
         elseif job.kind == "browse" then
             ok = Send("SendBrowseQuery", {
                 searchString = job.query, sorts = {},
             })
+        elseif job.kind == "detail" then
+            ok = Send("SendSearchQuery", job.query.key, {}, true)
         else
             -- Keep the local account-wide cooldown even when a call
             -- errors: a throwing call may already have reached the server.
@@ -374,6 +539,16 @@ function Module:Pump(job)
                 return
             end
             if full then self:ReadBrowse(job); return end
+            job.phase = "page"
+            job.deadline = now + 15
+        elseif job.kind == "detail" then
+            local full = DetailAPI(job, "HasFullCommoditySearchResults",
+                "HasFullItemSearchResults")
+            if not UI:CanAccessValue(full) or type(full) ~= "boolean" then
+                self:FinishJob(job, "Detail completeness unavailable.", true)
+                return
+            end
+            if full then self:ReadDetails(job); return end
             job.phase = "page"
             job.deadline = now + 15
         else
@@ -479,6 +654,27 @@ UI:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED",
     function() Signal("browse") end)
 UI:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE",
     function() Signal("full") end)
+
+local function CommodityResult(_, id)
+    local job = Module.job
+    if job and job.kind == "detail" and job.query.commodity
+        and Module:IsNumber(id) and id == job.query.id then
+        Signal("detail")
+    end
+end
+
+local function ItemResult(_, key)
+    local job = Module.job
+    if job and job.kind == "detail" and not job.query.commodity
+        and SameKey(key, job.query.key) then
+        Signal("detail")
+    end
+end
+
+UI:RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED", CommodityResult)
+UI:RegisterEvent("COMMODITY_SEARCH_RESULTS_ADDED", CommodityResult)
+UI:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED", ItemResult)
+UI:RegisterEvent("ITEM_SEARCH_RESULTS_ADDED", ItemResult)
 UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
     if Module.job then Module:Wake(Module.job) end
 end)
@@ -486,8 +682,10 @@ end)
 local function QueryError()
     local job = Module.job
     if job and job.phase == "reply" then
-        Module:FinishJob(job, "Auction request rejected; reopen the AH.",
-            true)
+        local message = job.kind == "full"
+            and "Full scan rejected; normal search is still available."
+            or "Auction request rejected."
+        Module:FinishJob(job, message, true)
     end
 end
 
@@ -498,6 +696,8 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.ahOpen = true
     Module.queryUncertain = false
     Module.results = {}
+    Module.summaryResults = nil
+    Module.detailItem = nil
     Module.resultScope = Module:GetMarketKey()
     Module:SetStatus("Ready to search.")
     if Module.Show then Module:Show("Browse") end
@@ -507,6 +707,8 @@ UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     Module.ahOpen = false
     Module.job = nil
     Module.results = {}
+    Module.summaryResults = nil
+    Module.detailItem = nil
     Module.resultScope = nil
     Module:SetStatus("Auction house closed.")
     if Module.frame then Module.frame:Hide() end

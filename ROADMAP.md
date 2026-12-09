@@ -34,8 +34,12 @@ A planned test is not a confirmed bug.
 - [ ] Validate initial read-only Browse/History, native AH fallback,
   market identity, complete/partial full scans, pagination and throttling,
   persistent price observations and prior-day usual calculation.
-- [ ] Add detailed searches, price history plots, targeted Sniper
-  watchlists and safe purchase state machine, then Sell/owned auctions.
+- [ ] Owner confirmed initial Browse summary; full scan timed out at
+  60 seconds and locked normal search. Retest extended timeout,
+  independent full-scan failure handling, local autocomplete, automatic
+  single-item drilldown, pagination, commodity tiers and Back navigation.
+- [ ] Add price history plots, targeted Sniper watchlists and safe
+  purchase state machine, then Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,
   vendor prices, crafting costs and Waylaid Crate fill-cost alternatives
   to configurable item tooltips; integrate the core price API with
