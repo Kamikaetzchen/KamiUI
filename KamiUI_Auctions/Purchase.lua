@@ -2,6 +2,7 @@ local UI = KamiUI
 local Module = UI:GetModule("Auctions")
 
 local Clock = GetTimePreciseSec or GetTime
+local FAILED_REFRESH_DELAY = 0.5
 
 -- Diagnostics are session-only and off by default. A purchase keeps
 -- the setting it had at the click so its trace is internally consistent.
@@ -291,7 +292,7 @@ local function CheckLive(plan)
     return false
 end
 
-function Module:RefreshPurchaseResults(plan, message, bought)
+function Module:RefreshPurchaseResults(plan, message, bought, delay)
     self.purchaseSnapshot = nil
     self.results = {}
     self.selected = nil
@@ -302,8 +303,11 @@ function Module:RefreshPurchaseResults(plan, message, bought)
     if self.ahOpen and not self.job
         and self:GetMarketKey() == plan.scope and self.detailItem then
         -- Keep the original Back navigation and quantity.
-        if self:StartJob("detail", plan.request) then
+        if self:StartJob("detail", plan.request, delay) then
             if not bought then self.job.purchaseRefresh = message end
+            if plan.sniper and self.sniper == plan.sniper then
+                self.job.sniper = plan.sniper
+            end
             return
         end
     end
@@ -604,7 +608,8 @@ UI:RegisterEvent("COMMODITY_PURCHASE_FAILED", function(event, ...)
         -- quantity, and refresh. Never retry a purchase automatically.
         Module.purchase = nil
         ReportTiming(plan, "Purchase failed.")
-        Module:RefreshPurchaseResults(plan, "Purchase failed.")
+        Module:RefreshPurchaseResults(plan, "Purchase failed.", false,
+            FAILED_REFRESH_DELAY)
     else
         Module:CancelPurchase("Purchase quote failed.")
     end

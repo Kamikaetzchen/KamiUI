@@ -119,7 +119,15 @@ A planned test is not a confirmed bug.
   Retest 0.6.5 explicit-failure refresh without stopping sniping,
   retained target, ambiguous-outcome lock, compact purchase messages
   and session-only /kami auctions debug toggle. Keep manual clicks
-  and price guards unchanged.
+  and price guards unchanged. Owner confirmed three successful buys
+  (20 Runecloth) with compact output. Two explicit purchase failures
+  subsequently led to rejected price refreshes and stopped sniping.
+  Retest 0.6.6: wait 500ms before sending the failed-purchase refresh;
+  log late/rejected query events and readable codes in normal chat.
+  One retry only for a native drop without send/response evidence;
+  other uncertain queries still require reopening AH. Keep remaining
+  quantity and all buy safeguards. Move temporary query diagnostics
+  behind debug after investigation.
 - [ ] Add price history plots, multi-item Sniper watchlists and then
   Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

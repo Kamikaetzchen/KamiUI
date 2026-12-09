@@ -82,8 +82,13 @@ remain unimplemented.
   timeout or rejection preserves the cooldown but no longer locks
   Browse/detail queries, which use separate result channels. Late
   replicate events are ignored when no full scan owns them.
-  Uncertain browse/detail replies still require reopening the AH;
-  no automatic request retries.
+  Uncertain browse/detail replies still require reopening the AH.
+  Exception: one read-only retry after 500ms for a native drop of the
+  initial post-purchase-failure detail refresh, only when there is no
+  send, acknowledgement or result evidence. Never retry a generic
+  rejection, pagination request or ambiguous in-flight query.
+  Temporarily log query-error event names, readable arguments/enum
+  names and phase/timing in normal chat; return to debug after diagnosis.
 - Browse detail buy bar: right-aligned Available, Total, quantity,
   Buy. Cancel appears at the left while awaiting a commodity quote.
   Show a small red outcome notice above the controls. Preserve quantity
@@ -118,7 +123,11 @@ remain unimplemented.
   select the cheapest eligible row. Only report refreshed prices after
   complete results. Confirmed success also refreshes. An explicit
   COMMODITY_PURCHASE_FAILED after confirmation discards the snapshot,
-  refreshes prices and keeps the remaining target; no automatic retry.
+  refreshes prices and keeps the remaining target; no automatic buy retry.
+  Wait 500ms before sending this refresh, then check native readiness
+  and request budget (reserve two slots for an active sniper). Late
+  error events before the refresh is sent are logged but do not
+  reject the unsent query. Other purchase outcomes have no added delay.
   This matches the native Blizzard buy dialog's PriceUnavailable
   treatment, but the Forever server's precise reason is unknown.
   Ambiguous errors/timeouts lock purchases for this session

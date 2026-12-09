@@ -167,8 +167,16 @@ synchronous outcome events. Native ready events refresh the UI.
 Safe rejections and explicit COMMODITY_PURCHASE_FAILED refresh the
 detail query and retain quantity; changed search or ItemKey resets it.
 An explicit failure does not lock or stop sniping; ambiguous outcomes
-still do. Never retry a purchase without a new hardware click. Never claim refreshed results until
-complete detail data has arrived. Ambiguous submissions block further buys
+still do. After explicit commodity failure delay the detail refresh by
+500ms before the native readiness/budget gate. Keep query ownership
+during the pause; late errors before any refresh send are diagnostic.
+Allow one delayed read-only retry for the initial refresh if a native
+drop occurs before any send/ack/result evidence; never retry generic
+or ambiguous query errors. Preserve the active sniper's two reserved
+request slots on refresh. Temporarily print query-error event names
+and readable arguments/phase/timing outside debug. Never retry a
+purchase without a new hardware click. Never claim refreshed results
+until complete detail data has arrived. Ambiguous submissions block further buys
 until manual reconciliation followed by explicit two-click Unlock or
 reload. Unlock discards the snapshot, refreshes the identifiable current
 detail, and never retries or restarts sniping.

@@ -7,6 +7,10 @@ local COOLDOWN = 900
 -- documented 100/minute limit concerns detailed search calls; native
 -- readiness still controls actual throughput and any burst limits.
 local MAX_REQUESTS = 100
+-- Temporary normal-chat diagnostics while investigating failed refreshes.
+-- Move behind purchaseDebug once the cause is understood.
+local REPORT_QUERY_ERRORS = true
+local DROPPED_REFRESH_RETRY_DELAY = 0.5
 local requests = {}
 
 local function API(name, ...)
@@ -129,7 +133,7 @@ function Module:Wake(job, delay)
     end)
 end
 
-function Module:StartJob(kind, query)
+function Module:StartJob(kind, query, delay)
     if self.purchase then
         self:SetStatus("Finish or cancel the current purchase first.")
         return
@@ -161,9 +165,11 @@ function Module:StartJob(kind, query)
             return
         end
     end
+    local now = GetTime()
     local job = {
         kind = kind, query = query, scope = scope,
-        phase = "ready", deadline = GetTime() + 15,
+        phase = "ready", deadline = now + 15,
+        createdAt = now, notBefore = delay and (now + delay) or nil,
     }
     self.job = job
     self.purchaseSnapshot = nil
@@ -980,13 +986,20 @@ function Module:Pump(job)
     end
 
     if job.phase == "ready" or job.phase == "page" then
+        if job.notBefore and now < job.notBefore then
+            self:Wake(job, job.notBefore - now)
+            return
+        end
+        job.notBefore = nil
         if not self:CanRequest(job.sniper and 2 or 0) then
             self:Wake(job, 0.05)
             return
         end
         local page = job.phase == "page"
+        job.requestPage = page
         job.phase = "reply"
         job.sent = true
+        job.nativeSent = false
         job.dirty = false
         job.received = false
         job.acknowledged = false
@@ -1026,6 +1039,9 @@ function Module:Pump(job)
         end
         job.sending = false
         if self.job ~= job then return end
+        -- A synchronous native drop may already have scheduled the
+        -- one allowed refresh retry. Do not overwrite that state.
+        if job.phase ~= "reply" then return end
         if not ok then
             self:FinishJob(job, "Auction request failed.", true)
             return
@@ -1255,9 +1271,46 @@ UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED",
         end
     end)
 
-UI:RegisterEvent("AUCTION_HOUSE_BROWSE_FAILURE", function()
+local function ReportQueryError(job, event, action, ...)
+    if not REPORT_QUERY_ERRORS and not Module.purchaseDebug then return end
+    local args = {}
+    local count = select("#", ...)
+    for i = 1, math.min(count, 4) do
+        local value = select(i, ...)
+        local kind = type(value)
+        if UI:CanAccessValue(value) and (kind == "number"
+            or kind == "string" or kind == "boolean") then
+            args[#args + 1] = tostring(value)
+        else
+            args[#args + 1] = "-"
+        end
+    end
+    local code = ...
+    local errors = Enum and Enum.AuctionHouseError
+    local name
+    if event == "AUCTION_HOUSE_SHOW_ERROR" and errors
+        and Module:IsNumber(code) then
+        for key, value in pairs(errors) do
+            if value == code then name = key; break end
+        end
+    end
+    local now = GetTime()
+    local age = math.floor((now - job.createdAt) * 1000 + 0.5)
+    local sinceSend = job.phase == "reply" and job.sentAt
+        and tostring(math.floor((now - job.sentAt) * 1000 + 0.5)) .. "ms"
+        or "-"
+    print("|cffffd700KamiUI AH|r " .. event
+        .. " (" .. (#args > 0 and table.concat(args, ",") or "no args")
+        .. ")" .. (name and (" [" .. name .. "]") or "")
+        .. " | " .. job.kind .. "/" .. job.phase
+        .. " | Job: " .. age .. "ms | Since send: " .. sinceSend
+        .. " | " .. action)
+end
+
+UI:RegisterEvent("AUCTION_HOUSE_BROWSE_FAILURE", function(event, ...)
     local job = Module.job
     if job and job.kind == "browse" and job.phase == "reply" then
+        ReportQueryError(job, event, "rejected", ...)
         Module:FinishJob(job, "Auction house rejected the browse query.")
     end
 end)
@@ -1267,14 +1320,47 @@ UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
     if Module.UpdateControls then Module:UpdateControls() end
 end)
 
-local function QueryError()
+UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", function()
     local job = Module.job
-    if job and job.phase == "reply" then
-        local message = job.kind == "full"
-            and "Full scan rejected; normal search is still available."
-            or "Auction request rejected."
-        Module:FinishJob(job, message, true)
+    if job and job.phase == "reply" and job.sent then
+        job.nativeSent = true
     end
+end)
+
+local function QueryError(event, ...)
+    local job = Module.job
+    if not job then return end
+    -- A late purchase error during the quiet period is not evidence
+    -- that the new search failed: its request has not been made.
+    if job.phase == "ready" and not job.sent and job.purchaseRefresh then
+        ReportQueryError(job, event, "before refresh send; ignored", ...)
+        return
+    end
+    if job.phase ~= "reply" then return end
+    -- Only a native drop of the first post-failure detail request
+    -- with no evidence of transmission/response gets one search
+    -- retry. Shared events lack request IDs; generic errors and
+    -- anything potentially in flight remain conservative.
+    if event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED"
+        and job.kind == "detail" and job.purchaseRefresh == "Purchase failed."
+        and not job.requestPage and not job.retryDropUsed
+        and not job.nativeSent and not job.acknowledged
+        and not job.received and not job.dirty then
+        ReportQueryError(job, event, "refresh retry in 500ms (1/1)", ...)
+        job.retryDropUsed = true
+        job.phase, job.sent = "ready", false
+        local now = GetTime()
+        job.notBefore = now + DROPPED_REFRESH_RETRY_DELAY
+        job.deadline = now + 15
+        Module:SetStatus("Price refresh dropped; retrying search once...")
+        Module:Wake(job, DROPPED_REFRESH_RETRY_DELAY)
+        return
+    end
+    ReportQueryError(job, event, "rejected; stopping query", ...)
+    local message = job.kind == "full"
+        and "Full scan rejected; normal search is still available."
+        or "Auction request rejected."
+    Module:FinishJob(job, message, true)
 end
 
 UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", QueryError)
