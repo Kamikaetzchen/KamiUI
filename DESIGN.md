@@ -741,7 +741,11 @@ range of a selected healing or offensive spell.
 
 ### Auction item prices
 
-Append one item tooltip line: AH Price: 33s39c (155% of 21s50c).
+Show one item tooltip line: AH Price: 33s39c (155% of 21s50c).
+Prefer placement immediately after the native Sell Price using its
+line post-call; append normally if unavailable. Do not rebuild item
+tooltip lines or move native money frames. Auctions rows no longer
+append redundant price/age lines; keep details in the Auctions view.
 Use gold label, shared currency suffix colors and green/red percentage
 below/above 100%; omit the comparison when Usual is unknown. Use
 KamiUI Auctions for existing Professions AH prices and preserve vendor

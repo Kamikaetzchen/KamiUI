@@ -307,6 +307,10 @@ for completed work rather than maintaining a second changelog.
 
 - [ ] Verify 0.13.0 explicit current-market Aux v3 import, reload and
   duplicate guard, native price precedence and suffix identity; confirm
-  the 0.3.3 tooltip line and 0.3.18 Professions prices with Aux disabled.
+  the 0.3.4 tooltip line and 0.3.18 Professions prices with Aux disabled.
+  Owner confirmed the Aux import added 478745 daily references and the
+  tooltip displays the imported history. Verify Sell Price placement,
+  native coin frames, missing-sell-price fallback, and no duplicate
+  Auctions row price lines (0.13.1).
   Imported daily lows are temporary reference estimates; no in-game
   validation yet. Account valuation remains a separate integration.

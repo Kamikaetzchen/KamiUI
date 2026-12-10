@@ -97,16 +97,8 @@ local function MakeRow(parent, index)
                 "ItemKey: %d / %d / %d / %d", key.itemID,
                 key.itemLevel, key.itemSuffix, key.battlePetSpeciesID))
         end
-        GameTooltip:AddLine((data.isDetail and "Unit price: "
-            or "Observed low: ") .. Module:Money(data.price))
-        local item = Module:GetHistoryItem(data, Module:ViewScope())
-        local usual, days = Module:GetUsual(item)
-        GameTooltip:AddLine("Usual: " .. Module:Money(usual)
-            .. " (" .. days .. " reference days)")
-        if data.seenAt then
-            GameTooltip:AddLine("Observed: "
-                .. date("%Y-%m-%d %H:%M", data.seenAt))
-        end
+        -- The shared Tooltips module displays AH Price. Row-specific
+        -- prices and observation details remain in the Auctions view.
         GameTooltip:Show()
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)

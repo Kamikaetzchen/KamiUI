@@ -1957,8 +1957,10 @@ end
 function Module:AppendAuctionPrice(tooltip, data)
     local auctions = UI:GetModule("Auctions")
     if not auctions or not auctions.GetItemPrices or not tooltip
-        or not tooltip.AddLine then return end
-    local link = data and data.hyperlink
+        or not tooltip.AddLine
+        or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
+    local link = UI:CanAccessValue(data) and type(data) == "table"
+        and data.hyperlink
     if not UI:CanAccessValue(link) or type(link) ~= "string" then
         link = nil
         if tooltip.GetItem then
@@ -1992,7 +1994,36 @@ function Module:AppendAuctionPrice(tooltip, data)
     tooltip:AddLine(text, 1, 1, 1)
 end
 
+-- Insert immediately after Blizzard's native money row. Keep the
+-- existing item post-call as a fallback for tooltips without SellPrice
+-- or without an accessible hyperlink during line processing.
+local function InstallAuctionPricePlacement()
+    if Module.auctionPricePlacementInstalled then return end
+    local processor = TooltipDataProcessor
+    local lineTypes = Enum and Enum.TooltipDataLineType
+    local types = Enum and Enum.TooltipDataType
+    if not processor or not processor.AddLinePostCall or not lineTypes
+        or not lineTypes.SellPrice or not types or not types.Item then return end
+    processor.AddLinePostCall(lineTypes.SellPrice, function(tooltip)
+        if not tooltip or (tooltip.IsForbidden and tooltip:IsForbidden())
+            or tooltip.isShopping or not tooltip.GetProcessingTooltipInfo then
+            return
+        end
+        local info = UI:SafeCall(tooltip.GetProcessingTooltipInfo, tooltip)
+        if not UI:CanAccessValue(info) or type(info) ~= "table" then return end
+        if not UI:CanAccessValue(info.append) or info.append then return end
+        local data = info.tooltipData
+        if not UI:CanAccessValue(data) or type(data) ~= "table"
+            or not UI:CanAccessValue(data.type) or data.type ~= types.Item
+            or not UI:CanAccessValue(data.hyperlink)
+            or type(data.hyperlink) ~= "string" then return end
+        Module:AppendAuctionPrice(tooltip, data)
+    end)
+    Module.auctionPricePlacementInstalled = true
+end
+
 local function InstallItemLevelHook()
+    InstallAuctionPricePlacement()
     if Module.itemLevelHookInstalled then return end
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
         and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then

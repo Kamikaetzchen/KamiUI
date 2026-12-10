@@ -520,6 +520,9 @@ later estimated reference. The existing EMA ages imported values out.
 No live purchase authorization, catalogue keys or scan cooldown changes.
 `GetItemPrices(item)` accepts full links or plain IDs; `GetLatestPrice(item)`
 returns copper and age in calendar days for Professions. Tooltips show
-`AH Price: 33s39c (155% of 21s50c)` when both prices exist. No Aux runtime
+`AH Price: 33s39c (155% of 21s50c)` when both prices exist, preferably
+immediately after the native Sell Price. Auctions row tooltips omit the
+redundant unit/observed price, Usual and Observed lines; the table and
+selected-row details retain their information. No Aux runtime
 dependency after migration. Test import, reload, repeat protection,
 market mismatch, suffix variants, tooltip duplication and crafting costs.
