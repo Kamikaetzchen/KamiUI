@@ -237,8 +237,11 @@ Only a successful purchase event decrements the session remainder.
 No timer or search event may initiate a purchase.
 Keep Forever's native AuctionHouseFrame logically shown: its OnHide
 closes the AH and unregisters the native notifications. Default to an
-offscreen zero-alpha anchor; restore original points, clamping and
-alpha on native reveal or session close. The KamiUI X/Escape hide
+offscreen zero-alpha anchor; restore the standard native top-left
+panel position using Blizzard layout offsets and frame scale, alpha 1
+and screen clamping on reveal or session close. Raise on reveal.
+Use tolerant parked-anchor comparison (GetPoint rounds offsets);
+never cache parked coordinates as the visible layout. The KamiUI X/Escape hide
 calls the native CloseAuctionHouse API once per active visit; offline
 History hides locally. A closing flag stops new query work, refresh
 requests and quote confirmations until AUCTION_HOUSE_CLOSED owns

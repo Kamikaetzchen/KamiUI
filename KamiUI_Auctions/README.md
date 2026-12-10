@@ -18,7 +18,10 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   Blizzard window; Hide AH returns to KamiUI. Default on a new AH
   visit is parked offscreen with zero alpha, not Hide(): Forever's
   native OnHide closes the AH and unregisters its events. Restore
-  native anchors, alpha and clamping on native reveal or AH close.
+  the standard Blizzard top-left panel position, alpha 1 and screen
+  clamping on reveal or AH close. Raise the native window on reveal.
+  Compare parked offsets with a small tolerance for frame-scale
+  rounding; never save an already parked anchor for restoration.
   Keep the native root shown and its events intact during the visit.
   Closing KamiUI via X or Escape calls C_AuctionHouse.CloseAuctionHouse
   when a visit is active; offline History simply hides. Stop sniping,

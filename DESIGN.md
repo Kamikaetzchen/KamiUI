@@ -9,7 +9,9 @@ tabs and input frame with the gold currency color
 Keep the dark window fill, text and red close glyph unchanged; button
 faces retain the shared gentler tint. Place a compact Native AH / Hide AH
 button just left of the header close glyph. Default to the KamiUI view,
-with native AH parked rather than closed. Disable the toggle during
+with native AH parked rather than closed. Reveal at the standard
+Blizzard top-left position, not the center or a cached offscreen
+anchor. Disable the toggle during
 active KamiUI jobs or purchases and pause KamiUI queries/buys while
 native mode is active. The red X and Escape close the actual auctioneer
 interaction in either mode, while Native AH only changes presentation.

@@ -77,7 +77,12 @@ and query-error diagnostics. No purchase or scheduling changes.
   explicit success/error and ambiguous outcome lock. Confirm no
   competing purchases/queries or hidden native Sell query. Test with
   low-value items first; native fallback remains available.
-- [ ] Verify 0.7.2 native AH header toggle: default invisible and
+- [ ] Verify 0.9.2 native AH header toggle: restore standard top-left
+  position and opacity, tolerate rounded parking coordinates, repeat
+  reveal/hide and close/reopen without anchor drift. Owner confirmed
+  native mode previously left the frame at RIGHT + 2000.0002441406
+  with alpha 1; manual repositioning revealed it. Test with Aux off.
+  Default invisible and
   non-interactive, native won notifications, native posting/cancel,
   no competing KamiUI requests, fresh search after return, native
   panel reanchors, separate bag right-click shield and passthrough, combat restore,

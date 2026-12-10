@@ -343,31 +343,47 @@ end
 -- Forever's AuctionHouseFrame OnHide closes the actual AH session.
 -- Keep it shown and registered for events (including won notifications),
 -- but move it entirely offscreen so transparent children cannot eat
--- clicks. Save and restore native layout, clamping and opacity.
+-- clicks. Restore the standard Blizzard panel position, not a saved
+-- anchor that could already be parked or changed by the panel manager.
 local PARK_OFFSET = 2000
+
+local function IsParked(native)
+    local point, relative, relativePoint, x, y = native:GetPoint(1)
+    -- GetPoint may round through the effective frame scale. In-game
+    -- the parked x was 2000.0002441406, not exactly 2000.
+    return native:GetNumPoints() == 1 and point == "LEFT"
+        and relative == UIParent and relativePoint == "RIGHT"
+        and type(x) == "number" and type(y) == "number"
+        and math.abs(x - PARK_OFFSET) < 0.1 and math.abs(y) < 0.1
+end
+
+local function PanelOffset(getter, fallback, ...)
+    local value = UI:SafeCall(getter, ...)
+    return Module:IsNumber(value) and value or fallback
+end
+
+local function PositionNativeWindow(native)
+    -- Match Forever's left/doublewide UIPanel layout. The default
+    -- layout offsets are 16 and -116, adjusted for panel scale.
+    local x = PanelOffset(GetUIPanelLayoutAttribute, 16, "LEFT_OFFSET")
+        + PanelOffset(GetUIPanelAttribute, 0, native, "xoffset")
+    local y = PanelOffset(GetUIPanelLayoutAttribute, -116, "TOP_OFFSET")
+        + PanelOffset(GetUIPanelAttribute, 0, native, "yoffset")
+    local scale = native:GetScale()
+    if not Module:IsNumber(scale) or scale <= 0 then scale = 1 end
+    native:ClearAllPoints()
+    native:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x / scale, y / scale)
+    native:SetClampedToScreen(true)
+    native:SetAlpha(1)
+end
 
 function Module:ParkNativeWindow()
     local native = AuctionHouseFrame
-    if not self.ahOpen or self.nativeMode or not native
+    if not self.ahOpen or self.closingAH or self.nativeMode or not native
         or not native:IsShown() or InCombatLockdown() then return end
-    local saved = self.nativeParking
-    local point, relative, relativePoint, x, y = native:GetPoint(1)
-    if saved and native:GetNumPoints() == 1 and point == "LEFT"
-        and relative == UIParent and relativePoint == "RIGHT"
-        and x == PARK_OFFSET and y == 0 then return end
-    if not saved then
-        saved = {
-            frame = native, alpha = native:GetAlpha(),
-            clamped = native:IsClampedToScreen(),
-        }
-        self.nativeParking = saved
-    end
-    -- The panel manager may reanchor the shown frame. Retain its latest
-    -- on-screen layout before parking it again.
-    saved.points = {}
-    for i = 1, native:GetNumPoints() do
-        saved.points[i] = { native:GetPoint(i) }
-    end
+    if self.nativeParking and IsParked(native)
+        and native:GetAlpha() == 0 then return end
+    self.nativeParking = { frame = native }
     native:SetAlpha(0)
     native:SetClampedToScreen(false)
     native:ClearAllPoints()
@@ -377,21 +393,18 @@ end
 
 function Module:RestoreNativeWindow()
     Components:RefreshAuctionContainerGuards()
-    UI:RunOutOfCombat("auctions-native-window", function()
-        local saved = Module.nativeParking
-        if not saved then return end
-        -- A new session may have requested parking again during combat.
+    return UI:RunOutOfCombat("auctions-native-window", function()
         if Module.ahOpen and not Module.nativeMode and Module.frame
-            and Module.frame:IsShown() then return end
-        local native = saved.frame
+            and Module.frame:IsShown() then return false end
+        local saved = Module.nativeParking
+        local native = saved and saved.frame
+            or (Module.ahOpen and Module.nativeMode and AuctionHouseFrame)
+        if not native then return false end
+        PositionNativeWindow(native)
         Module.nativeParking = nil
-        native:ClearAllPoints()
-        for _, point in ipairs(saved.points) do
-            native:SetPoint(unpack(point, 1, 5))
-        end
-        native:SetClampedToScreen(saved.clamped)
-        native:SetAlpha(saved.alpha)
+        if Module.ahOpen and native:IsShown() then native:Raise() end
         Components:RefreshAuctionContainerGuards()
+        return native:IsShown()
     end)
 end
 
@@ -437,7 +450,12 @@ function Module:ToggleNativeWindow()
     else
         if self.sniper then self:StopSniping("Sniping stopped.") end
         self.nativeMode = true
-        self:RestoreNativeWindow()
+        if not self:RestoreNativeWindow() then
+            self.nativeMode = false
+            self:ParkNativeWindow()
+            self:SetStatus("Native AH unavailable. Reopen the auction house.")
+            return
+        end
         self:SetStatus("Native AH active. Hide it to use KamiUI searches.")
     end
     -- Never authorize a KamiUI purchase from a pre-switch result.
