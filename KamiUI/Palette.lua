@@ -14,7 +14,7 @@ local function HexColor(rgb, alpha)
 end
 
 Palette.window = {
-    neutral = HexColor(0x000000, 0.60),
+    neutral = HexColor(0x000000, 0.80),
     inventory = HexColor(0x580072, 0.25),
     bank = HexColor(0x005000, 0.25),
     chat = HexColor(0x000000, 0.85),

@@ -152,6 +152,8 @@ old assets for rollback, but leave them unused in the current renderer.
 Characters uses the viewed character's class color on all metallic
 frames: outer window, model, equipment slots, all tabs and text buttons.
 Keep window and slot fills, text, opacity and rarity/quest glows independent.
+Use 80% opacity for the shared neutral window background to improve
+text readability; retain explicit inventory, bank and chat colors.
 Raised text-button faces inherit a gentler tint from their frames.
 Use one central class tint strength (RGB blend with white, not alpha).
 Shared scrollbars use four-unit artwork and a neutral gray track.

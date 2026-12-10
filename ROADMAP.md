@@ -8,6 +8,9 @@ A planned test is not a confirmed bug.
 
 ## Dark-metallic design
 
+- [ ] Owner to evaluate the shared neutral window background at 80%
+  opacity (previously 60%) for readability and appearance in game.
+
 - [ ] Design and roll out the remaining HUD modules in focused iterations:
   ActionBars, Minimap, UnitFrames, XPBar, Timers, SwingTimer, Auras,
   Cooldowns, Nameplates and RadialMenu. The owner deferred these until a
