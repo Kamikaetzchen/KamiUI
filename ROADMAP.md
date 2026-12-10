@@ -188,8 +188,13 @@ and query-error diagnostics. No purchase or scheduling changes.
   initial manual posting, suggestions and warnings. Review broader gear
   comparisons, bids/multisell and special items.
   Retain the native AH fallback.
-- [ ] Add verified Forever disenchant distribution and expected value,
-  vendor prices, crafting costs and Waylaid Crate fill-cost alternatives
+- [ ] Verify 0.14.0 Auctions / 0.4.0 Tooltips provisional disenchant
+  value and distribution on green/blue/purple equipment, shields,
+  non-equipment, bound items and characters without Enchanting.
+  Check placement after AH Price, no duplicate rows, missing price
+  as zero, and actual material outcomes where practical. Revisit
+  Forever-specific rules around June 2027; Aux rules are provisional.
+- [ ] Add vendor prices, crafting costs and Waylaid Crate fill-cost alternatives
   to configurable item tooltips; integrate the core price API with
   Account, Bags, Bank and Professions. Review Aux history migration.
   See module README for acceptance tests and data constraints.

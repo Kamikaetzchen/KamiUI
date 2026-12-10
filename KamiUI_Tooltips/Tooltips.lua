@@ -1973,25 +1973,45 @@ function Module:AppendAuctionPrice(tooltip, data)
     -- Require an actual item hyperlink to avoid pricing an unknown suffix.
     if not link or not link:match("|Hitem:%d+") then return end
     local latest, usual = auctions:GetItemPrices(link)
-    if not auctions:IsNumber(latest) or latest <= 0 then return end
+    local hasPrice = auctions:IsNumber(latest) and latest > 0
+    local hasAH, hasDE
     for index = 1, tooltip.NumLines and tooltip:NumLines() or 0 do
         local line = GetTooltipLine(tooltip, "left", index)
         local value = line and line.GetText and UI:SafeCall(line.GetText, line)
-        if UI:CanAccessValue(value) and type(value) == "string"
-            and StripColorCodes(value):match("^AH Price:") then return end
+        if UI:CanAccessValue(value) and type(value) == "string" then
+            local plain = StripColorCodes(value)
+            if plain:match("^AH Price:") then hasAH = true end
+            if plain:match("^Disenchant Value:") then hasDE = true end
+        end
     end
     local function Money(value)
         return (auctions:Money(value):gsub("%s+", ""))
     end
-    local text = Colorize("AH Price:", Palette.gold) .. " " .. Money(latest)
-    if auctions:IsNumber(usual) and usual > 0 then
-        local percent = math.floor(latest / usual * 100 + 0.5)
-        local color = percent < 100 and Palette.success
-            or percent > 100 and Palette.difficulty.veryHard or Palette.text
-        text = text .. " (" .. Colorize(percent .. "%", color)
-            .. " of " .. Money(usual) .. ")"
+    if hasPrice and not hasAH then
+        local text = Colorize("AH Price:", Palette.gold) .. " " .. Money(latest)
+        if auctions:IsNumber(usual) and usual > 0 then
+            local percent = math.floor(latest / usual * 100 + 0.5)
+            local color = percent < 100 and Palette.success
+                or percent > 100 and Palette.difficulty.veryHard or Palette.text
+            text = text .. " (" .. Colorize(percent .. "%", color)
+                .. " of " .. Money(usual) .. ")"
+        end
+        tooltip:AddLine(text, 1, 1, 1)
     end
-    tooltip:AddLine(text, 1, 1, 1)
+    if hasDE or not auctions.GetDisenchantInfo then return end
+    local value, distribution = auctions:GetDisenchantInfo(link)
+    if not distribution then return end
+    tooltip:AddLine(Colorize("Disenchant Value:", Palette.gold) .. " "
+        .. (value > 0 and Money(value) or Colorize("0c", Palette.muted)),
+        1, 1, 1)
+    for _, event in ipairs(distribution) do
+        local quantity = event.minimum == event.maximum
+            and tostring(event.minimum)
+            or (event.minimum .. "-" .. event.maximum)
+        tooltip:AddDoubleLine("  " .. quantity .. "x " .. event.name,
+            string.format("%g%%", event.probability * 100),
+            1, 1, 1, 1, 1, 1)
+    end
 end
 
 -- Insert immediately after Blizzard's native money row. Keep the

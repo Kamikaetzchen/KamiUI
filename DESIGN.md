@@ -742,6 +742,11 @@ range of a selected healing or offensive spell.
 ### Auction item prices
 
 Show one item tooltip line: AH Price: 33s39c (155% of 21s50c).
+Directly beneath, show gold Disenchant Value and indented material
+quantity ranges with right-aligned probabilities for estimated eligible
+items, regardless of Enchanting skill. Show the disenchant block even
+without an AH price. Use gross expected material value (missing price
+counts as zero) and provisional Aux Classic rules.
 Prefer placement immediately after the native Sell Price using its
 line post-call; append normally if unavailable. Do not rebuild item
 tooltip lines or move native money frames. Auctions rows no longer

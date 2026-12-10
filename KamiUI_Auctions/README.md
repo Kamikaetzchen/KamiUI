@@ -487,9 +487,11 @@ changed yet.
 - Optional tooltip lines: current/last seen, historical usual, percent,
   today's observed low, vendor sell/buy, disenchant distribution and
   expected value, crafting costs, Waylaid Crate fill bundle costs.
-  Disenchant probabilities, quantity ranges and eligibility must be
-  verified for Forever; do not assume Vanilla tables. Expected value
-  requires all material prices and an explicit AH fee assumption.
+  Initial disenchant estimates use Aux's Classic equipment-slot,
+  quality and item-level rules. The owner accepts unverified Forever
+  exceptions and missing material prices as zero. Expected value uses
+  current KamiUI material prices before AH fees. Revisit the rules
+  around June 2027 when more Forever-specific data is available.
   Crate bundles need verified Forever item/quantity/reward data, live
   or clearly stale prices, cheapest complete alternative and optional
   owned-stock deduction. Missing reagent prices must not count as zero.
