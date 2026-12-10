@@ -3,6 +3,12 @@ local Module = UI:GetModule("Auctions")
 local Clock = GetTimePreciseSec or GetTime
 
 local COOLDOWN = 900
+local FULL_REPLY_TIMEOUT = 300
+local FULL_READ_TIMEOUT = 300
+local FULL_SETTLE_TIMEOUT = 90
+local FULL_RESTART_LIMIT = 2
+local FULL_CHUNK_LIMIT = 1500
+local FULL_CHUNK_SECONDS = 0.006
 -- Local conservative ceiling across all AH request attempts. The
 -- documented 100/minute limit concerns detailed search calls; native
 -- readiness still controls actual throughput and any burst limits.
@@ -185,7 +191,7 @@ function Module:StartJob(kind, query, delay)
     local now = GetTime()
     local job = {
         kind = kind, query = query, scope = scope,
-        phase = "ready", deadline = now + 15,
+        phase = "ready", deadline = now + (kind == "full" and 30 or 15),
         createdAt = now,
         notBefore = delay and (now + delay) or nil,
     }
@@ -971,24 +977,32 @@ local function TakeListing(job, index)
 end
 
 local function Harvest(job)
-    local stop = math.min(job.count, job.index + 250)
+    local stop = math.min(job.count, job.index + FULL_CHUNK_LIMIT)
+    local started = Clock()
     while job.index < stop do
         local index = job.index
         job.index = job.index + 1
         local ok = TakeListing(job, index)
-        if not ok then
+        if ok then
+            job.readable = job.readable + 1
+        else
             job.pending[#job.pending + 1] = index
         end
+        if job.dirty or (job.index % 25 == 0
+            and Clock() - started >= FULL_CHUNK_SECONDS) then break end
     end
 end
 
 local function RetryListings(job)
-    local stop = math.min(#job.pending, job.retryIndex + 249)
+    local stop = math.min(#job.pending, job.retryIndex + FULL_CHUNK_LIMIT - 1)
+    local started = Clock()
     while job.retryIndex <= stop do
         local index = job.pending[job.retryIndex]
         job.retryIndex = job.retryIndex + 1
         local ok, id = TakeListing(job, index)
-        if not ok then
+        if ok then
+            job.readable = job.readable + 1
+        else
             if job.retryRound < 2 then
                 job.retryPending[#job.retryPending + 1] = index
             else
@@ -1000,6 +1014,8 @@ local function RetryListings(job)
                 end
             end
         end
+        if job.dirty or (job.retryIndex % 25 == 0
+            and Clock() - started >= FULL_CHUNK_SECONDS) then break end
     end
 end
 
@@ -1012,6 +1028,125 @@ local function StartRetry(job, pending, round)
     job.retryAfter = GetTime() + 1
 end
 
+local function FullCount()
+    local count = API("GetNumReplicateItems")
+    if Module:IsNumber(count) and count >= 0 and count % 1 == 0 then
+        return count
+    end
+end
+
+local function BeginHarvest(job, count, now)
+    job.phase = "harvest"
+    job.count, job.index, job.unread, job.readable = count, 0, 0, 0
+    job.groups, job.keys = {}, {}
+    job.catalogue, job.catalogueKeys, job.itemClasses = {}, {}, {}
+    job.catalogueIndex, job.learnedKeys = 1, 0
+    job.pending, job.requestedItems, job.unreadIDs = {}, {}, {}
+    job.unknownUnread = nil
+    job.observedAt = Module:Now()
+    job.deadline = job.readDeadline
+    job.dirty = false
+end
+
+-- Keep only one pass's observations. A shifted replicate index can no
+-- longer be matched to the previous auction (there is no auction ID).
+-- Never merge counts or price tiers from two different passes.
+local function KeepBestPass(job)
+    if not job.readable or job.readable == 0 then return end
+    if job.bestPass and job.bestPass.readable >= job.readable then return end
+    job.bestPass = {
+        readable = job.readable, count = job.count, observedAt = job.observedAt,
+        groups = job.groups, keys = job.keys,
+        catalogue = job.catalogue, catalogueKeys = job.catalogueKeys,
+    }
+end
+
+local function BeginCommit(job)
+    job.phase, job.commitIndex, job.catalogueIndex = "commit", 1, 1
+    job.learnedKeys = 0
+    job.bestPass = nil
+    -- Finite local commit batches no longer depend on network readiness
+    -- or the mutable native replicate buffer.
+    job.deadline = nil
+end
+
+local function SavePartial(job, reason)
+    KeepBestPass(job)
+    local best = job.bestPass
+    if not best then
+        Module:FinishJob(job, "Full scan: " .. reason
+            .. "; no readable listings.", true)
+        return
+    end
+    job.readable, job.count = best.readable, best.count
+    job.observedAt = best.observedAt
+    job.groups, job.keys = best.groups, best.keys
+    job.catalogue, job.catalogueKeys = best.catalogue, best.catalogueKeys
+    job.unread = math.max(0, job.count - job.readable)
+    job.unreadIDs, job.unknownUnread = {}, true
+    job.partialReason = reason
+    BeginCommit(job)
+end
+
+local function BufferChanged(job, now, count)
+    KeepBestPass(job)
+    if (job.restarts or 0) >= FULL_RESTART_LIMIT
+        or now >= job.readDeadline then
+        SavePartial(job, "buffer changed repeatedly")
+        return
+    end
+    job.restarts = (job.restarts or 0) + 1
+    job.phase = "settle"
+    job.count, job.quietUntil = count or -1, now + 2
+    job.deadline = math.min(job.readDeadline, now + FULL_SETTLE_TIMEOUT)
+    job.dirty = false
+    -- The prior pass is frozen in bestPass. Clear active progress;
+    -- a later restart/timeout must not relabel it with a new count.
+    job.readable, job.index = nil, nil
+    job.groups, job.keys, job.catalogue, job.catalogueKeys = nil, nil, nil, nil
+end
+
+local function DurationText(seconds)
+    seconds = math.max(0, math.floor(seconds or 0))
+    return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+function Module:GetFullScanStatus()
+    local job = self.job
+    if not job or job.kind ~= "full" then return nil end
+    local now = GetTime()
+    local elapsed = DurationText(now - job.createdAt)
+    local prefix = "Full scan [" .. elapsed .. "] "
+    local restart = (job.restarts or 0) > 0
+        and string.format(" | reread %d/%d", job.restarts, FULL_RESTART_LIMIT)
+        or ""
+    if job.phase == "ready" then
+        return prefix .. "Waiting for native request readiness"
+    elseif job.phase == "reply" then
+        return prefix .. "Waiting for server snapshot ("
+            .. DurationText(job.deadline - now) .. " left)"
+    elseif job.phase == "settle" then
+        return prefix .. "Receiving / settling: "
+            .. (job.count >= 0 and tostring(job.count) .. " listings" or "waiting for count")
+            .. restart
+    elseif job.phase == "harvest" then
+        return prefix .. string.format("Reading %d/%d (%d%%), %d pending",
+            job.index, job.count, math.floor(job.index * 100 / job.count),
+            #job.pending) .. restart
+    elseif job.phase == "retry" then
+        return prefix .. string.format("Item data retry %d/2: %d/%d, %d readable",
+            job.retryRound, job.retryIndex - 1, #job.pending, job.readable) .. restart
+    elseif job.phase == "commit" then
+        local partial = job.partialReason and "partial " or ""
+        if job.commitIndex <= #job.keys then
+            return prefix .. string.format("Saving %sprices %d/%d",
+                partial, job.commitIndex - 1, #job.keys)
+        end
+        return prefix .. string.format("Saving %sitem keys %d/%d",
+            partial, job.catalogueIndex - 1, #job.catalogueKeys)
+    end
+end
+
 function Module:Pump(job)
     if self.job ~= job or not self.ahOpen or self.closingAH then return end
     local now = GetTime()
@@ -1019,11 +1154,20 @@ function Module:Pump(job)
         self:FinishJob(job, "Market changed; scan discarded.", job.sent)
         return
     end
-    if now > job.deadline then
-        local message = job.kind == "full"
-            and "Full scan timed out; normal search is still available."
-            or "Auction query timed out."
-        self:FinishJob(job, message, job.sent)
+    if job.deadline and now > job.deadline then
+        if job.kind == "full" then
+            if job.phase == "settle" or job.phase == "harvest"
+                or job.phase == "retry" then
+                SavePartial(job, "local " .. job.phase .. " timeout")
+                if self.job == job then self:Wake(job) end
+            else
+                self:FinishJob(job, "Full scan timed out in " .. job.phase
+                    .. " after " .. DurationText(now - job.createdAt)
+                    .. "; normal search available.", job.sent)
+            end
+        else
+            self:FinishJob(job, "Auction query timed out.", job.sent)
+        end
         return
     end
 
@@ -1048,7 +1192,7 @@ function Module:Pump(job)
         job.sentAt = now
         job.changedAt = now
         job.sending = true
-        job.deadline = now + (job.kind == "full" and 180 or 25)
+        job.deadline = now + (job.kind == "full" and FULL_REPLY_TIMEOUT or 25)
         local order = Enum and Enum.AuctionHouseSortOrder
         local sorts = order and {
             { sortOrder = order.Price, reverseSort = false },
@@ -1089,7 +1233,7 @@ function Module:Pump(job)
             return
         end
         if job.kind == "full" then
-            self:SetStatus("Waiting for full scan...")
+            self:SetStatus("Waiting for server snapshot...")
         elseif job.kind == "detail" then
             self:SetStatus((page and "Loading more price details for "
                 or "Loading price details for ")
@@ -1158,59 +1302,56 @@ function Module:Pump(job)
             job.phase = "settle"
             job.count = -1
             job.quietUntil = now + 2
-            job.deadline = now + 60
+            job.readDeadline = now + FULL_READ_TIMEOUT
+            job.deadline = math.min(job.readDeadline, now + FULL_SETTLE_TIMEOUT)
         end
     elseif job.phase == "settle" then
-        local count = API("GetNumReplicateItems")
-        if not self:IsNumber(count) or count < 0 then
-            self:FinishJob(job, "Invalid full-scan count.", true)
-            return
-        end
-        if count ~= job.count or job.dirty then
+        local count = FullCount()
+        if count == nil then
+            -- A temporarily unreadable count during native loading is
+            -- not a failed query. Keep waiting within the settle limit.
+            job.count, job.quietUntil = -1, now + 2
+            job.dirty = false
+        elseif count ~= job.count or job.dirty then
             job.count, job.quietUntil = count, now + 2
             job.dirty = false
         elseif now >= job.quietUntil then
             if count == 0 then
-                self:FinishJob(job, "Full scan returned no listings.")
-                return
+                if job.bestPass then
+                    SavePartial(job, "buffer became empty")
+                else
+                    self:FinishJob(job, "Full scan returned no listings.")
+                end
+            else
+                BeginHarvest(job, count, now)
             end
-            job.phase = "harvest"
-            job.index, job.unread = 0, 0
-            job.groups, job.keys = {}, {}
-            job.catalogue, job.catalogueKeys, job.itemClasses = {}, {}, {}
-            job.catalogueIndex, job.learnedKeys = 1, 0
-            job.pending, job.requestedItems, job.unreadIDs = {}, {}, {}
-            job.observedAt = self:Now()
-            job.deadline = now + 180
         end
     elseif job.phase == "harvest" or job.phase == "retry" then
-        local count = API("GetNumReplicateItems")
-        if job.dirty or not self:IsNumber(count) or count ~= job.count then
-            -- Never publish a reference from a changing replicate buffer.
-            self:FinishJob(job, "Full scan changed while reading; discarded.",
-                true)
-            return
-        end
-        if job.phase == "harvest" then
-            Harvest(job)
-            self:SetStatus(string.format("Reading %d / %d auctions...",
-                job.index, job.count))
-            if job.index == job.count then
+        local count = FullCount()
+        if job.dirty or count ~= job.count then
+            BufferChanged(job, now, count)
+        else
+            if job.phase == "harvest" then
+                Harvest(job)
+            elseif now >= job.retryAfter then
+                RetryListings(job)
+            end
+            -- Synchronous events can arrive during the last chunk.
+            -- Check before accepting a complete pass, including retries.
+            count = FullCount()
+            if job.dirty or count ~= job.count then
+                BufferChanged(job, GetTime(), count)
+            elseif job.phase == "harvest" and job.index == job.count then
                 if #job.pending > 0 then
                     StartRetry(job, job.pending, 1)
                 else
-                    job.phase, job.commitIndex = "commit", 1
+                    BeginCommit(job)
                 end
-            end
-        elseif now >= job.retryAfter then
-            RetryListings(job)
-            self:SetStatus(string.format("Retry %d: %d / %d listings...",
-                job.retryRound, job.retryIndex - 1, #job.pending))
-            if job.retryIndex > #job.pending then
+            elseif job.phase == "retry" and job.retryIndex > #job.pending then
                 if #job.retryPending > 0 then
                     StartRetry(job, job.retryPending, job.retryRound + 1)
                 else
-                    job.phase, job.commitIndex = "commit", 1
+                    BeginCommit(job)
                 end
             end
         end
@@ -1241,10 +1382,18 @@ function Module:Pump(job)
             if job.catalogueIndex > #job.catalogueKeys then
                 local market = self:GetMarket(job.scope, true)
                 market.lastScan = job.observedAt
-                market.lastScanComplete = job.unread == 0
-                self:FinishJob(job, string.format(
-                    "%d auctions, %d price keys, %d item keys, %d unreadable.",
-                    job.count, #job.keys, job.learnedKeys, job.unread))
+                market.lastScanComplete = not job.partialReason and job.unread == 0
+                local elapsed = DurationText(GetTime() - job.createdAt)
+                if job.partialReason then
+                    self:FinishJob(job, string.format(
+                        "Partial scan [%s]: %d/%d listings, %d price keys (%s).",
+                        elapsed, job.readable, job.count, #job.keys,
+                        job.partialReason))
+                else
+                    self:FinishJob(job, string.format(
+                        "Scan [%s]: %d auctions, %d price keys, %d item keys, %d unreadable.",
+                        elapsed, job.count, #job.keys, job.learnedKeys, job.unread))
+                end
                 return
             end
         end
@@ -1262,6 +1411,7 @@ local function Signal(kind, received)
     -- The explicit new-results signal is allowed to be synchronous.
     if job.sending and kind ~= "full" and not received then return end
     if kind ~= "full" and job.phase ~= "reply" then return end
+    if kind == "full" and job.phase == "commit" then return end
     if received then job.received = true end
     job.dirty = true
     job.changedAt = GetTime()

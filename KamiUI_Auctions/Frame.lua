@@ -469,7 +469,7 @@ end
 function Module:UpdateControls()
     local frame = self.frame
     if not frame then return end
-    frame.status:SetText(self.status)
+    frame.status:SetText(self:GetFullScanStatus() or self.status)
     local ready = self.ahOpen and not self.nativeMode
         and not self.job and not self.purchase and not self.sellPost
         and not self.queryUncertain

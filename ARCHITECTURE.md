@@ -134,8 +134,17 @@ The independent Auctions module owns one asynchronous native AH query
 at a time. Gate submissions on native readiness and a local rolling
 request cap of 100 attempts per minute, without a fixed inter-request
 interval. A full scan uses the native 15-minute account-wide
-cooldown, reads the 0-based replicate buffer in chunks, and records
-local observations separately from complete-depth daily references.
+cooldown, reads the 0-based replicate buffer in time-budgeted chunks,
+and records local observations separately from complete-depth daily
+references. Replicate updates or count changes trigger at most two
+local rereads, never new ReplicateItems requests. No unique auction IDs
+are exposed; never merge different passes' quantities. On repeated
+changes or local timeout, retain the most readable single pass as
+partial observations without daily references. Stable captured data
+can be committed independently of subsequent native updates. A full
+scan has separate 300s reply and 300s read budgets; settling is bounded
+within the read budget. Render phase and progress at the normal UI
+update cadence rather than refreshing the whole UI per chunk.
 Persist full native ItemKeys in a separate market-scoped catalogue;
 do not collapse variants into historical price identities. Replicate
 snapshots stage candidates from actual item links and local item levels

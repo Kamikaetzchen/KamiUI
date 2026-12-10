@@ -55,6 +55,13 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
+- [ ] Verify 0.10.1 full scan: owner saw a buffer-change discard at
+  about 70s and an earlier timeout. Check separate 300s reply/read
+  budgets, time-budgeted harvest, progress/status, two bounded local
+  rereads on replicate updates/count changes, partial fallback without
+  reference prices, no duplicate quantities across passes, stable
+  commit, cooldown and normal search after timeout. Do not retry
+  ReplicateItems or mix incomplete generations.
 - [ ] Verify 0.10.0 Sell eligibility: owner saw an empty inventory and
   generic failure even for Runecloth. Correct native token truthiness,
   documented key defaults and item-info fallback; check diagnostic

@@ -18,7 +18,10 @@ interaction in either mode, while Native AH only changes presentation.
 Offline History closes locally. The scrollbar inherits the window
 color through the shared darkened scrollbar style.
 Browse, Sell, Auctions and History
-share one window and one scanner. Single-item sniping lives in Browse. The first read-only iteration shows
+share one window and one scanner. Full scan status below the search
+field shows elapsed time, server wait, settling, reading percentage,
+metadata retry/reread and saving progress; do not invent a server
+download percentage. Single-item sniping lives in Browse. The first read-only iteration shows
 lowest unit price, quantity, usual and percent in Browse/History.
 Exact Browse automatically opens a single resolved match, groups commodity
 price tiers and keeps equipment buckets distinct. Use a shared styled

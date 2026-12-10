@@ -147,12 +147,22 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   Distinct browse/detail status messages explain the two native
   requests used for automatic single-match drilldown.
 - Full scan requests ReplicateItems manually, waits for the buffer to
-  settle, reads it in 250-listing chunks and aggregates buyout tiers.
-  Collect distinct item-key candidates independently of price groups.
-  Retry unreadable rows locally up to twice, requesting missing item
-  metadata. Remaining unreadable rows disqualify their item ID's
-  reference; if an ID is unknown, disqualify all references. Save
-  partial observations separately from complete references.
+  settle, reads it in time-budgeted chunks (about 6ms, up to 1500
+  listings per chunk) and aggregates buyout tiers. Collect distinct
+  item-key candidates independently of price groups. Retry unreadable
+  rows locally up to twice, requesting missing item metadata.
+  If a replicate update or count change occurs during reading, settle
+  and reread the existing client buffer up to twice, with no additional
+  server request. Never combine quantities across buffer generations.
+  On repeated changes or local processing timeout, save the most
+  readable single pass as partial observations with no daily reference
+  prices; its quantity represents only observed listings. A successful
+  stable reread replaces the abandoned pass. Remaining unreadable rows
+  in an otherwise stable pass disqualify their item ID's reference;
+  unknown IDs disqualify all references. No auction IDs are exposed by
+  this API, so exact delta reconciliation is not possible. The status
+  line shows elapsed time, server wait, settling count, reading
+  progress, metadata retry, local reread and saving stages.
   The conservative local account-wide 900-second cooldown
   starts at request submission. Other addons may have used the server
   cooldown; local readiness alone cannot prove a full scan is permitted.
@@ -170,7 +180,10 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   unconfirmed nonempty browse fallback must match the requested name.
   Do not accept an empty cache as a result without a receive signal or
   server acknowledgement and an update.
-  A full scan may wait up to 180 seconds for its first reply. Its
+  A full scan may wait up to 300 seconds for its first reply, plus a
+  separate 300-second local read budget (up to 90 seconds per settle
+  stage within that budget). Commit of captured data runs in finite
+  local batches independent of subsequent buffer changes. Its
   timeout or rejection preserves the cooldown but no longer locks
   Browse/detail queries, which use separate result channels. Late
   replicate events are ignored when no full scan owns them.
