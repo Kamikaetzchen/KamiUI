@@ -316,7 +316,7 @@ function Module:RefreshPurchaseResults(plan, message, bought, delay)
         and (message .. " Nothing bought. Refreshing prices...") or nil
     self:SetStatus(message)
     if self.Refresh then self:Refresh() end
-    if self.ahOpen and not self.job
+    if self.ahOpen and not self.closingAH and not self.job
         and self:GetMarketKey() == plan.scope and self.detailItem then
         -- Keep the original Back navigation and quantity.
         if self:StartJob("detail", plan.request, delay) then
@@ -497,6 +497,7 @@ end
 -- Forever documentation. It only completes an explicitly clicked,
 -- immutable purchase plan after a server quote within the price cap.
 function Module:TryConfirmCommodity(plan)
+    if self.closingAH then return end
     if self.purchase ~= plan or not plan.commodity
         or plan.phase ~= "quoted" then return end
     if not self.ahOpen or self.page ~= "Browse"

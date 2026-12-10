@@ -11,7 +11,9 @@ faces retain the shared gentler tint. Place a compact Native AH / Hide AH
 button just left of the header close glyph. Default to the KamiUI view,
 with native AH parked rather than closed. Disable the toggle during
 active KamiUI jobs or purchases and pause KamiUI queries/buys while
-native mode is active. The scrollbar inherits the window
+native mode is active. The red X and Escape close the actual auctioneer
+interaction in either mode, while Native AH only changes presentation.
+Offline History closes locally. The scrollbar inherits the window
 color through the shared darkened scrollbar style.
 Browse, Sell, Auctions and History
 share one window and one scanner. Single-item sniping lives in Browse. The first read-only iteration shows

@@ -142,6 +142,7 @@ function Module:Wake(job, delay)
 end
 
 function Module:StartJob(kind, query, delay)
+    if self.closingAH then return end
     if self.sellPost then
         self:SetStatus("Finish the current posting first.")
         return
@@ -1005,7 +1006,7 @@ local function StartRetry(job, pending, round)
 end
 
 function Module:Pump(job)
-    if self.job ~= job or not self.ahOpen then return end
+    if self.job ~= job or not self.ahOpen or self.closingAH then return end
     local now = GetTime()
     if job.scope and job.scope ~= self:GetMarketKey() then
         self:FinishJob(job, "Market changed; scan discarded.", job.sent)
@@ -1422,6 +1423,7 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", QueryError)
 
 UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.ahOpen = true
+    Module.closingAH = nil
     Module.nativeMode = false
     Module:ClearSellSelection()
     Module.sniper = nil
@@ -1446,6 +1448,7 @@ end)
 
 UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     Module.ahOpen = false
+    Module.closingAH = nil
     Module.nativeMode = false
     Module:OnSellAHClosed()
     if Module.RestoreNativeWindow then Module:RestoreNativeWindow() end

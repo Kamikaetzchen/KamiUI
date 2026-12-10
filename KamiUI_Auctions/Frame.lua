@@ -412,7 +412,8 @@ local function NativeDialogOpen(native)
 end
 
 function Module:ToggleNativeWindow()
-    if not self.ahOpen or not AuctionHouseFrame or InCombatLockdown() then
+    if not self.ahOpen or self.closingAH
+        or not AuctionHouseFrame or InCombatLockdown() then
         return
     end
     if self.job or self.purchase or self.sellPost then
@@ -939,17 +940,18 @@ function Module:CreateFrame()
         end
     end)
     frame:SetScript("OnHide", function()
-        if Module.sniper then Module:StopSniping("Sniping stopped.") end
-        if Module.purchase and Module.purchase.phase ~= "submitted" then
-            Module:CancelPurchase()
-        end
         frame.buyQuantity:ClearFocus()
         frame.search:ClearFocus()
         CancelCompletion()
         GameTooltip:Hide()
-        if not Module.sellPost then
-            if Module.ahOpen then Module.nativeMode = true end
-            Module:RestoreNativeWindow()
+        -- Both the X button and UISpecialFrames/Escape hide this window.
+        -- Closing an active visit must end the actual AH interaction,
+        -- not reveal the parked Blizzard window. The CLOSED event owns
+        -- purchase/post reconciliation, query cleanup and native restore.
+        if Module.ahOpen and not Module.closingAH then
+            Module.closingAH = true
+            if Module.sniper then Module:StopSniping("Sniping stopped.") end
+            C_AuctionHouse.CloseAuctionHouse()
         end
     end)
     Components:RegisterEscapeClose(frame)
@@ -957,7 +959,7 @@ function Module:CreateFrame()
 end
 
 -- Shared entry point for AH right clicks and external Shift-left
--- clicks. Hiding the AH leaves native inventory interactions available.
+-- clicks. Native mode leaves original inventory interactions available.
 -- Do not disturb an in-flight query/purchase.
 function Module:SearchClickedItem(link, name)
     if not self.ahOpen or not self.frame or not self.frame:IsShown()
@@ -999,6 +1001,7 @@ function Module:SearchClickedItem(link, name)
 end
 
 function Module:Show(page)
+    if self.closingAH then return end
     if not self.frame then self:CreateFrame() end
     self.frame:Show()
     self:SetPage(page or self.page)

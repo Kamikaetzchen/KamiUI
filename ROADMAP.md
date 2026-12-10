@@ -55,6 +55,11 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
+- [ ] Verify 0.9.1 X/Escape ends the active AH interaction (native
+  window closes and normal close sound plays); reopening works,
+  offline History hides locally, walking away does not double-close,
+  and in-flight quote/query/post handling remains conservative.
+  Owner confirmed 0.9.0 only hid KamiUI; session stayed open.
 - [ ] Verify 0.9.0 native bag click regression: Comprehend Scroll,
   disenchanting/enchant targeting, native item use, drag/split, chat
   links and combat swaps with AH closed. The 0.8.0 OnClick wrapper
@@ -76,7 +81,8 @@ and query-error diagnostics. No purchase or scheduling changes.
   non-interactive, native won notifications, native posting/cancel,
   no competing KamiUI requests, fresh search after return, native
   panel reanchors, separate bag right-click shield and passthrough, combat restore,
-  KamiUI hide/escape, AH close/reopen and native close button.
+  AH close/reopen and native close button; KamiUI X/Escape now
+  ends the actual interaction (0.9.1).
   Forever's native OnHide closes the session; parking must not fire it.
 - [ ] Verify 0.9.0 right-click exact search only in Auctions rows
   (Browse/History) and Shift-left-click in live/cached Bags and Bank,

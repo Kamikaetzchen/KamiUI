@@ -344,7 +344,8 @@ local function FinishPost(plan, message, uncertain)
     Module:ClearSellSelection()
     Module.sellInventoryDirty = true
     Module:SetStatus(message)
-    if Module.ahOpen and Module.frame and not Module.frame:IsShown() then
+    if Module.ahOpen and not Module.closingAH and Module.frame
+        and not Module.frame:IsShown() then
         Module.nativeMode = true
         Module:RestoreNativeWindow()
     end

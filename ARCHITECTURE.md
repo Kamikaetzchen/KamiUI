@@ -238,7 +238,13 @@ No timer or search event may initiate a purchase.
 Keep Forever's native AuctionHouseFrame logically shown: its OnHide
 closes the AH and unregisters the native notifications. Default to an
 offscreen zero-alpha anchor; restore original points, clamping and
-alpha on native reveal, KamiUI hide or session close. Never replace
+alpha on native reveal or session close. The KamiUI X/Escape hide
+calls the native CloseAuctionHouse API once per active visit; offline
+History hides locally. A closing flag stops new query work, refresh
+requests and quote confirmations until AUCTION_HOUSE_CLOSED owns
+cleanup and native restoration. Submitted purchase/post outcomes
+retain existing ambiguity handling. The CLOSED event clears ahOpen
+before hiding KamiUI, preventing recursive closure. Never replace
 native lifecycle scripts or use a hidden parent. Guard frame mutations
 against combat, preserve native events, and reapply parking if the
 panel manager reanchors the root. Native mode excludes KamiUI jobs

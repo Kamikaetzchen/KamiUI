@@ -18,8 +18,13 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   Blizzard window; Hide AH returns to KamiUI. Default on a new AH
   visit is parked offscreen with zero alpha, not Hide(): Forever's
   native OnHide closes the AH and unregisters its events. Restore
-  native anchors, alpha and clamping when revealed, on KamiUI close,
-  or on AH close. Keep the native root shown and its events intact.
+  native anchors, alpha and clamping on native reveal or AH close.
+  Keep the native root shown and its events intact during the visit.
+  Closing KamiUI via X or Escape calls C_AuctionHouse.CloseAuctionHouse
+  when a visit is active; offline History simply hides. Stop sniping,
+  prevent new query work/quote confirmation while closing, and let
+  AUCTION_HOUSE_CLOSED reconcile pending purchases/posts and restore
+  the native layout. Never issue another close from the CLOSED event.
   Do not switch while a KamiUI query or purchase is pending, or
   return from native mode while a known native dialog/multisell or
   readiness gate is active. Native mode pauses KamiUI searches and
@@ -208,8 +213,9 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   AH during submission is also ambiguous. Purchase/quote events have
   no unique request token: do not use other AH addons/native purchase
   controls concurrently. Reveal the native AH using the header
-  button for unsupported selling and purchases; closing KamiUI also
-  restores it. Do not run competing scanners or native searches during
+  button for unsupported selling and purchases; closing KamiUI ends
+  the auctioneer interaction rather than revealing the original.
+  Do not run competing scanners or native searches during
   an Auctions query: native result events have no unique request token.
   Disable Aux/Sniper while testing. Parking preserves native lifecycle
   and does not unregister events or replace OnShow/OnHide.
