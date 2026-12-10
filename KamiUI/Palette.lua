@@ -17,8 +17,8 @@ end
 Palette.windowAlpha = 0.80
 Palette.window = {
     neutral = HexColor(0x000000, Palette.windowAlpha),
-    inventory = HexColor(0x16001D, Palette.windowAlpha),
-    bank = HexColor(0x001400, Palette.windowAlpha),
+    inventory = HexColor(0x420056, Palette.windowAlpha),
+    bank = HexColor(0x003C00, Palette.windowAlpha),
     chat = HexColor(0x000000, 0.85),
 }
 
