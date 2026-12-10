@@ -96,7 +96,7 @@ local function RefreshMetallicButton(button, enabled)
     local state = "normal"
     if not enabled then
         state = "disabled"
-    elseif button.KamiButtonPressed then
+    elseif button.KamiButtonPressed or button.KamiButtonSelected then
         state = "pressed"
     elseif button.KamiButtonHovered then
         state = "hovered"
@@ -110,6 +110,16 @@ local function RefreshMetallicButton(button, enabled)
     )
     local color = button.KamiButtonFrameColor or config.frameColor
     ApplyMetallicButtonTint(button, color)
+end
+
+-- Persistent visual selection, independent of temporary mouse-down.
+-- Disabled retains precedence; hover/leave cannot clear selection.
+function Components:SetButtonSelected(button, selected)
+    if not button or not button.KamiMetallicButton then return end
+    selected = selected == true
+    if button.KamiButtonSelected == selected then return end
+    button.KamiButtonSelected = selected
+    button:RefreshKamiButtonStyle()
 end
 
 function Components:SetButtonFrameColor(button, color)

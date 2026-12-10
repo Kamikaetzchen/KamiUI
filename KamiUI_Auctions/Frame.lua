@@ -269,13 +269,17 @@ function Module:UpdatePurchaseHighlights(plan)
             if remaining <= 0 then break end
             if not plan.maximum or row.price <= plan.maximum then
                 local take = math.min(remaining, row.buyable or 0)
-                if take > 0 then allocated[row] = true end
+                if take > 0 then
+                    allocated[row] = take >= row.quantity and 1 or 0.5
+                end
                 remaining = remaining - take
             end
         end
     end
     for _, row in ipairs(frame.rows) do
-        row.highlight:SetShown(row.data ~= nil and allocated[row.data] == true)
+        local alpha = row.data and allocated[row.data]
+        row.highlight:SetAlpha(alpha or 1)
+        row.highlight:SetShown(alpha ~= nil)
     end
 end
 
@@ -290,6 +294,7 @@ function Module:RenderRows()
         row:SetShown(data ~= nil)
         if data then
             self:SetListRowStripe(row, self.offset + index)
+            row.highlight:SetAlpha(1)
             row.highlight:SetShown(self.selected == data)
             Components:SetItemSlotData(row.itemSlot, {
                 itemID = data.itemID, link = data.link,
@@ -690,8 +695,6 @@ local function RenderSearchColumn(column, items)
         if data then
             Module:SetListRowStripe(row, offset + i)
             row.expression:SetText(data.expression)
-            row.used:SetText(data.lastUsed > 0
-                and date("%d.%m. %H:%M", data.lastUsed) or "-")
         end
     end
     column.count:SetText(#items == 0 and "No entries."
@@ -752,9 +755,6 @@ local function CreateSearchColumn(frame, panel, name, left)
     local title = Label(column, 12, Palette.gold)
     title:SetPoint("TOPLEFT", column, "TOPLEFT", 0, -1)
     title:SetText(name)
-    local help = Label(column, 10, Palette.muted)
-    help:SetPoint("TOPRIGHT", column, "TOPRIGHT", -10, -2)
-    help:SetText(left and "Right-click: remove" or "Right-click: bookmark")
     column.rows = {}
     local list = CreateFrame("Frame", nil, column)
     list:SetPoint("TOPLEFT", column, "TOPLEFT", 0, -22)
@@ -776,11 +776,9 @@ local function CreateSearchColumn(frame, panel, name, left)
         Module:StyleListRow(row)
         row.expression = Label(row, 10)
         row.expression:SetPoint("LEFT", row, "LEFT", 4, 0)
-        row.expression:SetPoint("RIGHT", row, "RIGHT", -84, 0)
+        row.expression:SetPoint("RIGHT", row, "RIGHT", -4, 0)
         row.expression:SetJustifyH("LEFT")
         row.expression:SetWordWrap(false)
-        row.used = Label(row, 9, Palette.muted)
-        row.used:SetPoint("RIGHT", row, "RIGHT", -4, 0)
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row:SetScript("OnClick", function(self, mouse)
             local data = self.data

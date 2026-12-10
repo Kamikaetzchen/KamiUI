@@ -55,7 +55,13 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   native duration (default middle duration). Show a scrollable flat
   market table with ten visible rows, Price, Qty and % Usual columns,
   alternating backgrounds and a selected-price highlight. Click a row
-  to copy its price; all tiers are reachable. Show vendor value,
+  to copy its price; all tiers are reachable. A pinned Usual row
+  offers the 100% historical reference (no fabricated quantity);
+  unavailable references are disabled. Match Price uses the filtered
+  suggested price; Undercut subtracts 1c for commodities or 1s for
+  non-commodities and is disabled if the result is nonpositive.
+  Both change only the price input, retaining posting warnings.
+  Show vendor value,
   historical Usual Price, suggested
   matching price, gross total and native deposit. Suggest the first
   tier not below vendor and not a tiny commodity tier (at most two
@@ -76,12 +82,16 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   Clear selection on outcome or leaving Sell. Native AH remains
   available for bids, special items, multisell and cancellation.
   Initial posting remains unverified in game. The Forever duration
-  labels are 2, 8 and 24 hours (default 8).
+  labels are 2, 8 and 24 hours (default 8); selected duration uses
+  the persistent pressed-button texture, not a text prefix.
 - Browse's Search history / Results button switches between results and
   recorded search expressions. Bookmarks (left) and non-bookmarked
   recent searches (right) have independent scroll positions. Left-click
   reruns a search, right-click moves it between lists. Both sort by
-  last use. Store the last 100 non-bookmarked unique expressions and
+  recency order (no timestamps). Migrate old timestamps to ordinal
+  values once, preserving bookmarks and order. The lists show only
+  expressions, with click guidance in tooltips. Store the last 100
+  non-bookmarked unique expressions and
   retain bookmarks across reloads. Preserve /exact and combined terms.
   Only accepted manual searches are recorded, not typing, sniper scans,
   full scans or Sell price checks. No request until replay or Search.
@@ -170,6 +180,14 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   this API, so exact delta reconciliation is not possible. The status
   line shows elapsed time, server wait, settling count, reading
   progress, metadata retry, local reread and saving stages.
+  Temporary full-scan diagnostics print automatically for manual scans:
+  elapsed phase transitions, ReplicateItems pcall result, native
+  throttle/replicate event counts, buffer count changes, 10s progress,
+  bounded samples and totals of read failures by reason, phase times,
+  and saved reference/partial group counts. Native events are shared
+  observations, not unique request IDs; the API exposes no download
+  percentage or auction IDs. No per-listing success logs or additional
+  server requests. Purchase/debug settings and normal searches unchanged.
   The conservative local account-wide 900-second cooldown
   starts at request submission. Other addons may have used the server
   cooldown; local readiness alone cannot prove a full scan is permitted.
@@ -215,7 +233,9 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   Clicking a tier outside active sniping sets the cumulative eligible
   quantity through its unit price. Highlight the actual planned tiers
   for both clicked and manually typed quantities, independent of UI
-  sorting; display average unit price (rounded up to copper) and total.
+  sorting; fully allocated rows use full gold highlight and partially
+  allocated rows half intensity. Display average unit price (rounded
+  up to copper) and total.
   The selection does not authorize or send a purchase. Existing
   preflight, quote ceilings and explicit Buy click remain unchanged.
   Gear requires a selected individual auction (quantity 1), exact

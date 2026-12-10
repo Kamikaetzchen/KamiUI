@@ -96,25 +96,47 @@ end
 -- Keep bookmarks even when pruning the bounded recent-search history.
 local RECENT_SEARCH_LIMIT = 100
 
-function Module:RememberSearch(expression, signature)
-    if not self:IsString(expression) or #expression > 1024
-        or not self:IsString(signature) then return end
-    local history = self:GetDatabase().searchHistory
-    local entry = history[signature] or {}
-    entry.expression = expression
-    entry.lastUsed = self:Now()
-    history[signature] = entry
+-- Recency needs an order, not a calendar timestamp. Migrate existing
+-- saved searches once, retaining the relative order and all bookmarks.
+local function SearchDatabase()
+    local db = Module:GetDatabase()
+    if db.searchOrderVersion ~= 1 then
+        local old = {}
+        for key, entry in pairs(db.searchHistory) do
+            if type(entry) == "table" then
+                old[#old + 1] = {
+                    key = key, entry = entry,
+                    time = Module:IsNumber(entry.lastUsed) and entry.lastUsed or 0,
+                }
+            end
+        end
+        table.sort(old, function(a, b)
+            if a.time ~= b.time then return a.time < b.time end
+            return a.key < b.key
+        end)
+        for i, item in ipairs(old) do
+            item.entry.order, item.entry.lastUsed = i, nil
+        end
+        db.searchSerial = #old
+        db.searchOrderVersion = 1
+    end
+    return db
+end
+
+local function TouchSearch(db, entry)
+    db.searchSerial = (db.searchSerial or 0) + 1
+    entry.order = db.searchSerial
+end
+
+local function PruneSearches(history)
     local recent = {}
-    for key, item in pairs(history) do
-        if type(item) == "table" and not item.bookmarked then
-            recent[#recent + 1] = { key = key, lastUsed = item.lastUsed or 0 }
+    for key, entry in pairs(history) do
+        if type(entry) == "table" and not entry.bookmarked then
+            recent[#recent + 1] = { key = key, order = entry.order or 0 }
         end
     end
     table.sort(recent, function(a, b)
-        if a.lastUsed ~= b.lastUsed then return a.lastUsed > b.lastUsed end
-        if a.key == b.key then return false end
-        if a.key == signature then return true end
-        if b.key == signature then return false end
+        if a.order ~= b.order then return a.order > b.order end
         return a.key < b.key
     end)
     for i = RECENT_SEARCH_LIMIT + 1, #recent do
@@ -122,30 +144,49 @@ function Module:RememberSearch(expression, signature)
     end
 end
 
+function Module:RememberSearch(expression, signature)
+    if not self:IsString(expression) or #expression > 1024
+        or not self:IsString(signature) then return end
+    local db = SearchDatabase()
+    local history = db.searchHistory
+    local entry = history[signature] or {}
+    entry.expression = expression
+    TouchSearch(db, entry)
+    history[signature] = entry
+    PruneSearches(history)
+end
+
 function Module:ToggleSearchBookmark(signature)
-    local entry = self:GetDatabase().searchHistory[signature]
+    local db = SearchDatabase()
+    local entry = db.searchHistory[signature]
     if type(entry) ~= "table" then return end
     entry.bookmarked = not entry.bookmarked or nil
+    -- Moving an old bookmark back to Recent should not immediately
+    -- evict it because its last search was outside the recent cap.
+    if not entry.bookmarked then TouchSearch(db, entry) end
+    PruneSearches(db.searchHistory)
 end
 
 function Module:GetSearchHistoryRows()
     local rows = {}
-    for signature, entry in pairs(self:GetDatabase().searchHistory) do
+    for signature, entry in pairs(SearchDatabase().searchHistory) do
         if type(entry) == "table" and self:IsString(entry.expression) then
             rows[#rows + 1] = {
                 signature = signature, expression = entry.expression,
-                lastUsed = entry.lastUsed or 0,
+                order = entry.order or 0,
                 bookmarked = entry.bookmarked == true,
             }
         end
     end
     table.sort(rows, function(a, b)
         if a.bookmarked ~= b.bookmarked then return a.bookmarked end
-        if a.lastUsed ~= b.lastUsed then return a.lastUsed > b.lastUsed end
+        if a.order ~= b.order then return a.order > b.order end
         return a.expression:lower() < b.expression:lower()
     end)
     return rows
 end
+
+UI:RegisterEvent("PLAYER_LOGIN", function() SearchDatabase() end)
 
 -- Flat, alternating rows for market tables and saved searches.
 function Module:StyleListRow(row)

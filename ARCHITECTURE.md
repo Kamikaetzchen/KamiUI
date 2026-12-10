@@ -148,6 +148,10 @@ can be committed independently of subsequent native updates. A full
 scan has separate 300s reply and 300s read budgets; settling is bounded
 within the read budget. Render phase and progress at the normal UI
 update cadence rather than refreshing the whole UI per chunk.
+Temporary manual-full-scan traces report elapsed phases, native event
+counts, buffer changes, bounded failure samples/totals and commit
+counts; never infer request identity or server download progress.
+Diagnostics do not alter scan requests, timeouts or purchase handling.
 Persist full native ItemKeys in a separate market-scoped catalogue;
 do not collapse variants into historical price identities. Replicate
 snapshots stage candidates from actual item links and local item levels
@@ -185,7 +189,9 @@ Expose eligibility failure reasons without relaxing native validity,
 identity or quantity checks. Search history is account-wide user input
 in the existing Auctions database, separate from market observations;
 deduplicate normalized expressions, retain bookmarks and 100 recent
-non-bookmarks. Display separate scrollable bookmark/recent lists.
+non-bookmarks. Store an ordinal recency counter instead of wall-clock
+timestamps; migrate legacy timestamps once without losing searches.
+Display separate scrollable bookmark/recent lists.
 Replay through Search and its existing request guards.
 Semicolon expressions
 with per-term /exact are serialized through the same query manager.
@@ -196,7 +202,8 @@ Matches returns only to a multi-key summary and invalidates the
 detail purchase snapshot; use free-text search to discover variants.
 Manual commodity tier clicks select a cumulative eligible quantity
 from the unsorted-by-UI snapshot; highlights follow the actual
-PurchasePlan allocation, not visual row order. No change to native
+PurchasePlan allocation, not visual row order; partial rows use half
+the full highlight alpha. No change to native
 request ownership, frozen ceilings or protected clicks.
 Never treat a browse summary or a historical price as a live auction
 or confirmed sale. Market identity is region/ruleset/faction; unknown

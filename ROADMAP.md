@@ -55,20 +55,25 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
-- [ ] Verify 0.11.0 flat striped market tables, scroll all Sell tiers,
-  percent of usual and price selection. Owner confirmed Sell inventory
-  now contains items and Core of Earth prices/deposit are readable.
+- [ ] Verify 0.11.1 Sell pinned 100% Usual row, match/undercut from
+  filtered suggestion (1c/1s), missing/low price cases and persistent
+  pressed duration state. Owner confirmed flat market list and
+  sellable inventory work.
 - [ ] Verify 0.11.0 commodity cumulative tier selection, manual quantity
   highlight, average/total, own-item exclusion, UI sorting independence,
   unchanged sniper target and purchase/quote guards. Matches appears
   only for multi-key summaries, with no direct discovery request.
-- [ ] Verify 0.11.0 separate Bookmarks/Recent lists, independent scroll
-  and replay/move behavior, with existing SavedVariables preserved.
-- [ ] Verify Characters 0.5.8 explicit top-down scrollbar geometry:
-  drag both directions, wheel, track click, class tint and range changes.
-  Owner confirmed wider hit areas work but the previous inversion did
-  not fix Stats dragging.
-- [ ] Verify 0.10.1 full scan: owner saw a buffer-change discard at
+- [ ] Verify 0.11.1 timestamp-free saved searches, legacy timestamp
+  migration, recency/cap and preserved bookmarks. Owner approved
+  the two-list layout and cumulative commodity quantity selection.
+  Check partial gold highlights and manual quantity changes.
+- [x] Owner confirmed Characters 0.5.8 Stats scrollbar now works
+  in both directions. Wider shared hit areas were already confirmed.
+- [ ] Verify 0.11.1 full scan diagnostics on success and failures:
+  native event counts, count changes, phase timings, readable/unread
+  listing reasons, progress and saved reference/partial counts.
+  Temporary trace is enabled for every manual full scan. Owner saw
+  a buffer-change discard at
   about 70s and an earlier timeout. Check separate 300s reply/read
   budgets, time-budgeted harvest, progress/status, two bounded local
   rereads on replicate updates/count changes, partial fallback without

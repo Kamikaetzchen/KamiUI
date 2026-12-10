@@ -819,7 +819,30 @@ function Module:CreateSellPanel(frame)
     slider:EnableMouseWheel(true)
     slider:SetScript("OnMouseWheel", function(_, delta) ScrollTiers(delta) end)
     panel.tierScroll = slider
-    panel.extra = Label(panel, 240, -371, 194, "", 10, Palette.muted)
+    panel.extra = Label(panel, 240, -367, 194, "", 10, Palette.muted)
+    -- Pinned historical reference, separate from actual market supply.
+    local reference = CreateFrame("Button", nil, panel)
+    reference:SetPoint("TOPLEFT", panel, "TOPLEFT", 240, -386)
+    reference:SetSize(190, 18)
+    Module:StyleListRow(reference)
+    reference.stripe:SetShown(true)
+    reference.selected = reference:CreateTexture(nil, "BACKGROUND", nil, 1)
+    reference.selected:SetAllPoints()
+    reference.selected:SetColorTexture(1, 0.84, 0, 0.16)
+    reference.selected:Hide()
+    reference.priceLabel = Label(reference, 2, -3, 87, "", 10, Palette.gold)
+    reference.priceLabel:SetJustifyH("RIGHT")
+    local label = Label(reference, 92, -3, 42, "Usual", 10, Palette.muted)
+    label:SetJustifyH("RIGHT")
+    reference.percent = Label(reference, 137, -3, 52, "", 10, Palette.gold)
+    reference.percent:SetJustifyH("RIGHT")
+    reference:RegisterForClicks("LeftButtonUp")
+    reference:SetScript("OnClick", function(self)
+        if self.price and not Module.sellPost then
+            panel.price:SetText(Module:FormatSnipePrice(self.price))
+        end
+    end)
+    panel.usualRow = reference
     Label(panel, 450, -82, 250, "Create auction", 12, Palette.gold)
     Label(panel, 450, -113, 90, "Quantity")
     panel.quantity = Input(panel, 545, -108, 72, true)
@@ -833,12 +856,35 @@ function Module:CreateSellPanel(frame)
     end)
     Label(panel, 450, -147, 90, "Price / unit")
     panel.price = Input(panel, 545, -142, 144, false)
-    panel.useSuggested = Button(panel, 545, -170, 144, "Use suggested", function()
+    panel.matchPrice = Button(panel, 545, -170, 70, "Match Price", function()
         local selection = Module.sellSelection
         if selection and selection.suggested then
             panel.price:SetText(Module:FormatSnipePrice(selection.suggested))
         end
     end)
+    panel.undercut = Button(panel, 619, -170, 70, "Undercut", function()
+        local selection = Module.sellSelection
+        local step = selection and (selection.commodity and 1 or 100)
+        if step and selection.suggested and selection.suggested > step then
+            panel.price:SetText(Module:FormatSnipePrice(selection.suggested - step))
+        end
+    end)
+    local function PriceTooltip(button, undercut)
+        button:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(undercut and "Undercut" or "Match Price")
+            GameTooltip:AddLine("Uses the filtered suggested market price.",
+                1, 1, 1, true)
+            if undercut then
+                GameTooltip:AddLine("1 copper for commodities; 1 silver for gear.",
+                    1, 1, 1, true)
+            end
+            GameTooltip:Show()
+        end)
+        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    PriceTooltip(panel.matchPrice, false)
+    PriceTooltip(panel.undercut, true)
     Label(panel, 450, -201, 100, "Duration")
     panel.duration, panel.durations = 2, {}
     for i, name in ipairs(DURATIONS) do
@@ -937,11 +983,20 @@ function Module:UpdateSellControls()
     panel.quantity:SetEnabled(editable == true and live ~= nil)
     panel.price:SetEnabled(editable == true and live ~= nil)
     panel.max:SetEnabled(editable == true and live ~= nil)
-    panel.useSuggested:SetEnabled(editable == true
-        and selection ~= nil and selection.suggested ~= nil)
+    local priceEditable = editable == true and live ~= nil
+    local match = selection and selection.suggested
+    local step = selection and (selection.commodity and 1 or 100)
+    panel.matchPrice:SetEnabled(priceEditable and match ~= nil)
+    panel.undercut:SetEnabled(priceEditable and match ~= nil and match > step)
+    local reference = panel.usualRow
+    reference.price = usual and usual > 0 and usual or nil
+    reference.priceLabel:SetText(self:Money(reference.price))
+    reference.percent:SetText(reference.price and "100%" or "-")
+    reference.selected:SetShown(reference.price ~= nil
+        and chosen == reference.price)
+    reference:SetEnabled(priceEditable and reference.price ~= nil)
     for i, button in ipairs(panel.durations) do
-        Components:SetButtonText(button, (i == panel.duration and "> " or "")
-            .. DURATIONS[i])
+        Components:SetButtonSelected(button, i == panel.duration)
         button:SetEnabled(editable == true)
     end
     local plan, reason = SellPlan(pending ~= nil)

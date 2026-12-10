@@ -9,6 +9,60 @@ local FULL_SETTLE_TIMEOUT = 90
 local FULL_RESTART_LIMIT = 2
 local FULL_CHUNK_LIMIT = 1500
 local FULL_CHUNK_SECONDS = 0.006
+local FULL_TRACE_INTERVAL = 10
+
+-- Temporary diagnostic trace for explicitly requested full scans only.
+-- Native throttle events are shared observations, not request IDs.
+local function FullTrace(job, message)
+    if not job or job.kind ~= "full" then return end
+    print(string.format("|cffffd700KamiUI Full Scan|r +%.2fs [%s] %s",
+        GetTime() - job.createdAt, job.phase, message))
+end
+
+local function FullCounters(values)
+    local parts = {}
+    for key, value in pairs(values or {}) do
+        parts[#parts + 1] = key .. "=" .. value
+    end
+    table.sort(parts)
+    return #parts > 0 and table.concat(parts, ", ") or "-"
+end
+
+local function FullPhase(job, now)
+    if job.debugPhase == job.phase then return end
+    if job.debugPhase then
+        local times = job.debugPhaseTimes
+        times[job.debugPhase] = (times[job.debugPhase] or 0)
+            + now - job.debugPhaseAt
+    end
+    job.debugPhase, job.debugPhaseAt = job.phase, now
+    FullTrace(job, "phase entered")
+end
+
+local function FullReport(job, message)
+    if not job or job.kind ~= "full" then return end
+    local now = GetTime()
+    FullPhase(job, now)
+    local times = job.debugPhaseTimes
+    times[job.phase] = (times[job.phase] or 0) + now - job.debugPhaseAt
+    local durations = {}
+    for phase, seconds in pairs(times) do
+        durations[phase] = string.format("%.2fs", seconds)
+    end
+    FullTrace(job, message)
+    FullTrace(job, "phase times: " .. FullCounters(durations)
+        .. "; rereads=" .. (job.restarts or 0))
+    FullTrace(job, "native events: " .. FullCounters(job.debugEvents))
+    FullTrace(job, "read attempt failures (including retries/rereads): "
+        .. FullCounters(job.debugFailures))
+    FullTrace(job, string.format(
+        "readable=%s/%s; unread=%s; price groups=%s; learned keys=%s; "
+        .. "reference prices saved=%d; partial groups saved=%d",
+        tostring(job.readable or "-"), tostring(job.count or "-"),
+        tostring(job.unread or "-"), job.keys and #job.keys or "-",
+        tostring(job.learnedKeys or "-"), job.debugReferences or 0,
+        job.debugPartialGroups or 0))
+end
 -- Local conservative ceiling across all AH request attempts. The
 -- documented 100/minute limit concerns detailed search calls; native
 -- readiness still controls actual throughput and any burst limits.
@@ -88,6 +142,7 @@ end
 
 function Module:FinishJob(job, message, uncertain, completed)
     if self.job ~= job then return end
+    FullReport(job, message)
     self.job = nil
     if job.purchaseRefresh then
         local refreshed = not uncertain and self.purchaseSnapshot
@@ -196,6 +251,15 @@ function Module:StartJob(kind, query, delay)
         notBefore = delay and (now + delay) or nil,
     }
     self.job = job
+    if kind == "full" then
+        job.debugPhaseTimes, job.debugEvents, job.debugFailures = {}, {}, {}
+        job.debugNextProgress = now + FULL_TRACE_INTERVAL
+        FullPhase(job, now)
+        FullTrace(job, "manual request; reply/read limits="
+            .. FULL_REPLY_TIMEOUT .. "/" .. FULL_READ_TIMEOUT
+            .. "s; settle limit=" .. FULL_SETTLE_TIMEOUT
+            .. "s; native ready=" .. tostring(self:GetNativeRequestReady()))
+    end
     self.purchaseSnapshot = nil
     if kind == "browse" then
         self.results = self.multiSearch and self.multiSearch.rows or {}
@@ -834,16 +898,23 @@ local function ReadListing(index)
         pcall(C_AuctionHouse.GetReplicateItemInfo, index)
     local knownID = ok and Module:IsNumber(id) and id > 0
         and id % 1 == 0 and id or nil
-    if not ok or not UI:CanAccessValue(complete) or complete ~= true
-        or not knownID or not Module:IsNumber(count) or count <= 0
-        or count % 1 ~= 0 or not Module:IsNumber(buyout)
-        or buyout < 0 or buyout % 1 ~= 0 then
-        return nil, knownID
+    if not ok then return nil, knownID, "GetReplicateItemInfo error" end
+    if not UI:CanAccessValue(complete) or complete ~= true then
+        return nil, knownID, "hasAllInfo not true"
+    end
+    if not knownID then return nil, nil, "invalid itemID" end
+    if not Module:IsNumber(count) or count <= 0 or count % 1 ~= 0 then
+        return nil, knownID, "invalid count"
+    end
+    if not Module:IsNumber(buyout) or buyout < 0 or buyout % 1 ~= 0 then
+        return nil, knownID, "invalid buyout"
     end
     -- Bid-only listings still contain catalogue identities.
     local link = API("GetReplicateItemLink", index)
     name = NameFromLink(link) or name
-    if not Module:IsString(name) then return nil, knownID end
+    if not Module:IsString(name) then
+        return nil, knownID, "missing item name"
+    end
     return {
         itemID = id, name = name,
         link = Module:IsString(link) and link or nil,
@@ -941,7 +1012,7 @@ local function Collect(job, row)
 end
 
 local function TakeListing(job, index)
-    local row, id = ReadListing(index)
+    local row, id, reason = ReadListing(index)
     if row then
         CaptureSnapshotKey(job, row)
         if row.price == 0 then return true end -- no buyout observation
@@ -952,7 +1023,14 @@ local function TakeListing(job, index)
             group.tiers[price] = (group.tiers[price] or 0) + qty
             return true
         end
-        id = row.itemID
+        id, reason = row.itemID, "invalid price key"
+    end
+    reason = reason or "unknown read failure"
+    local failures = job.debugFailures
+    failures[reason] = (failures[reason] or 0) + 1
+    if failures[reason] <= 2 then
+        FullTrace(job, string.format("read failure: %s; index=%d; itemID=%s",
+            reason, index, tostring(id or "-")))
     end
     -- Request metadata once per missing item. Do not retry the whole
     -- snapshot, and do not send another auction house request.
@@ -1015,6 +1093,9 @@ local function StartRetry(job, pending, round)
     job.retryIndex = 1
     job.retryRound = round
     job.retryAfter = GetTime() + 1
+    FullPhase(job, GetTime())
+    FullTrace(job, string.format("metadata retry %d/2: %d pending",
+        round, #pending))
 end
 
 local function FullCount()
@@ -1035,6 +1116,9 @@ local function BeginHarvest(job, count, now)
     job.observedAt = Module:Now()
     job.deadline = job.readDeadline
     job.dirty = false
+    FullPhase(job, now)
+    FullTrace(job, "reading snapshot: " .. count
+        .. " listings; pass=" .. ((job.restarts or 0) + 1))
 end
 
 -- Keep only one pass's observations. A shifted replicate index can no
@@ -1057,6 +1141,10 @@ local function BeginCommit(job)
     -- Finite local commit batches no longer depend on network readiness
     -- or the mutable native replicate buffer.
     job.deadline = nil
+    FullPhase(job, GetTime())
+    FullTrace(job, string.format(
+        "captured %d/%d readable; %d unread; %d price groups; %d key candidates",
+        job.readable, job.count, job.unread, #job.keys, #job.catalogueKeys))
 end
 
 local function SavePartial(job, reason)
@@ -1074,10 +1162,16 @@ local function SavePartial(job, reason)
     job.unread = math.max(0, job.count - job.readable)
     job.unreadIDs, job.unknownUnread = {}, true
     job.partialReason = reason
+    FullTrace(job, "partial fallback: " .. reason
+        .. "; preserving best single pass, no reference prices")
     BeginCommit(job)
 end
 
 local function BufferChanged(job, now, count)
+    FullTrace(job, string.format(
+        "buffer changed: event=%s; count=%s -> %s; index=%s; readable=%s",
+        tostring(job.dirty), tostring(job.count), tostring(count),
+        tostring(job.index), tostring(job.readable)))
     KeepBestPass(job)
     if (job.restarts or 0) >= FULL_RESTART_LIMIT
         or now >= job.readDeadline then
@@ -1139,12 +1233,24 @@ end
 function Module:Pump(job)
     if self.job ~= job or not self.ahOpen or self.closingAH then return end
     local now = GetTime()
+    if job.kind == "full" then
+        FullPhase(job, now)
+        if now >= job.debugNextProgress then
+            job.debugNextProgress = now + FULL_TRACE_INTERVAL
+            FullTrace(job, (self:GetFullScanStatus() or job.phase)
+                .. "; native ready=" .. tostring(self:GetNativeRequestReady())
+                .. "; events: " .. FullCounters(job.debugEvents))
+        end
+    end
     if job.scope and job.scope ~= self:GetMarketKey() then
         self:FinishJob(job, "Market changed; scan discarded.", job.sent)
         return
     end
     if job.deadline and now > job.deadline then
         if job.kind == "full" then
+            FullTrace(job, "phase deadline reached; nativeSent="
+                .. tostring(job.nativeSent) .. "; ack="
+                .. tostring(job.acknowledged) .. "; dirty=" .. tostring(job.dirty))
             if job.phase == "settle" or job.phase == "harvest"
                 or job.phase == "retry" then
                 SavePartial(job, "local " .. job.phase .. " timeout")
@@ -1210,7 +1316,13 @@ function Module:Pump(job)
             -- Keep the local account-wide cooldown even when a call
             -- errors: a throwing call may already have reached the server.
             self:GetDatabase().lastFullRequest = self:Now()
-            ok = Send("ReplicateItems")
+            FullPhase(job, now)
+            FullTrace(job, "calling ReplicateItems; previous buffer count="
+                .. tostring(FullCount()))
+            local err
+            ok, err = Send("ReplicateItems")
+            FullTrace(job, "ReplicateItems returned; pcall=" .. tostring(ok)
+                .. (not ok and Module:IsString(err) and (": " .. err) or ""))
         end
         job.sending = false
         if self.job ~= job then return end
@@ -1293,6 +1405,8 @@ function Module:Pump(job)
             job.quietUntil = now + 2
             job.readDeadline = now + FULL_READ_TIMEOUT
             job.deadline = math.min(job.readDeadline, now + FULL_SETTLE_TIMEOUT)
+            FullPhase(job, now)
+            FullTrace(job, "first replicate update; waiting for stable count")
         end
     elseif job.phase == "settle" then
         local count = FullCount()
@@ -1302,6 +1416,11 @@ function Module:Pump(job)
             job.count, job.quietUntil = -1, now + 2
             job.dirty = false
         elseif count ~= job.count or job.dirty then
+            if not job.debugSettleAt or now - job.debugSettleAt >= 2 then
+                job.debugSettleAt = now
+                FullTrace(job, "settling count " .. tostring(job.count)
+                    .. " -> " .. count .. "; update=" .. tostring(job.dirty))
+            end
             job.count, job.quietUntil = count, now + 2
             job.dirty = false
         elseif now >= job.quietUntil then
@@ -1357,6 +1476,11 @@ function Module:Pump(job)
                 or nil
             self:Record(job.scope, group, complete and "full" or "partial",
                 job.observedAt, reference)
+            if reference then
+                job.debugReferences = (job.debugReferences or 0) + 1
+            elseif not complete then
+                job.debugPartialGroups = (job.debugPartialGroups or 0) + 1
+            end
             job.commitIndex = job.commitIndex + 1
         end
         if job.commitIndex > #job.keys then
@@ -1411,8 +1535,28 @@ UI:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
     function() Signal("browse") end)
 UI:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED",
     function() Signal("browse") end)
-UI:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE",
-    function() Signal("full") end)
+local function FullEvent(event)
+    local job = Module.job
+    if not job or job.kind ~= "full" then return end
+    local events = job.debugEvents
+    events[event] = (events[event] or 0) + 1
+    local count = events[event]
+    -- Log the first events and periodic progress totals, not every
+    -- repeated update/ready event. Buffer changes are traced separately.
+    if count <= 4 then
+        FullTrace(job, event .. " #" .. count
+            .. (event == "REPLICATE_ITEM_LIST_UPDATE"
+                and ("; buffer count=" .. tostring(FullCount())) or ""))
+    end
+end
+
+UI:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE", function()
+    FullEvent("REPLICATE_ITEM_LIST_UPDATE")
+    Signal("full")
+end)
+UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED", function()
+    FullEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED")
+end)
 
 local function CommodityResult(_, id)
     local job = Module.job
@@ -1449,6 +1593,7 @@ end)
 
 UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED",
     function()
+        FullEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED")
         local job = Module.job
         if job and job.phase == "reply" and job.sent then
             job.acknowledged = true
@@ -1501,6 +1646,7 @@ UI:RegisterEvent("AUCTION_HOUSE_BROWSE_FAILURE", function(event, ...)
 end)
 
 UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
+    FullEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
     if Module.job then
         Module:Wake(Module.job)
     elseif Module.sniper and not Module.purchase then
@@ -1510,6 +1656,7 @@ UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
 end)
 
 UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", function()
+    FullEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT")
     local job = Module.job
     if job and job.phase == "reply" and job.sent then
         job.nativeSent = true
@@ -1519,6 +1666,12 @@ end)
 local function QueryError(event, ...)
     local job = Module.job
     if not job then return end
+    if job.kind == "full" then
+        FullEvent(event)
+        if job.phase ~= "reply" then
+            ReportQueryError(job, event, "outside reply; ignored", ...)
+        end
+    end
     -- A late purchase error during the quiet period is not evidence
     -- that the new search failed: its request has not been made.
     if job.phase == "ready" and not job.sent and job.purchaseRefresh then
@@ -1593,6 +1746,7 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
 end)
 
 UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
+    FullReport(Module.job, "auction house closed; scan stopped")
     Module.ahOpen = false
     Module.closingAH = nil
     Module.nativeMode = false

@@ -38,7 +38,9 @@ bare terms use free-text Browse. No Exact checkbox. Browse has a Search history 
 the search controls. The alternate view has two equal-width
 independently scrollable lists: Bookmarks on the left and non-bookmarked
 Recent searches on the right. Left-click repeats; right-click moves
-between lists. The item-price History tab is unchanged.
+between lists. Only expressions are visible; click hints remain in
+tooltips, not headers. No search timestamps are stored. The item-price
+History tab is unchanged.
 Plain right-click
 only on Auctions rows switches to Browse and starts an exact-name
 search with the AH open and visible. Other KamiUI item slots use
@@ -63,6 +65,7 @@ ItemKey, and auto-select the cheapest eligible detail row independently
 of visible sorting without initiating a transaction. Clicking a commodity
 tier fills the quantity with all eligible units at or below its price;
 manual quantity changes highlight the actual cheapest allocated tiers.
+Partial allocation uses half the gold highlight opacity.
 Show average unit price and total. Individual gear retains single-row
 selection. The left-hand
 Start/Stop and Max / unit controls accept compact gold/silver/copper
@@ -88,6 +91,11 @@ rejected bag item gives the specific failure stage. In the middle,
 show the selected item and a flat scrollable market table (ten visible
 rows) with Price, Qty and % Usual; clicking a tier copies its price.
 Highlight the price currently in the input; avoid raised button faces.
+Pin the historical 100% Usual price below the actual market tiers.
+Match Price copies the filtered suggested price; Undercut subtracts
+one copper for commodities or one silver for other items. The
+selected duration retains the existing pressed metallic texture
+through mouse leave/up via a separate persistent selection flag.
 The right column contains quantity, price per unit, duration, vendor,
 Usual Price, suggested price, total and deposit. Select with a normal
 left-click on an inventory row or Shift-left-click on a live bag item
