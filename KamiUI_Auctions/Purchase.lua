@@ -298,7 +298,7 @@ local function CheckLive(plan)
             local _, liveSignature = Module:CopyItemKey(result.itemKey)
             return signature ~= nil and signature == liveSignature
                 and External(result)
-                and Module:IsNumber(result.quantity) and result.quantity == 1
+                and PositiveInteger(result.quantity)
                 and Module:IsNumber(result.buyoutAmount)
                 and result.buyoutAmount == plan.total
                 and Module:IsString(result.itemLink)
@@ -477,7 +477,7 @@ function Module:BeginPurchase(quantity, selected)
             plan.request.id, plan.quantity)
         if self.UpdateControls then self:UpdateControls() end
     else
-        -- A gear buyout already has an exact auction ID and price.
+        -- An item buyout already has an exact auction ID and price.
         -- It must stay on the original hardware click stack.
         if type(C_AuctionHouse.PlaceBid) ~= "function"
             or not self:ReservePurchaseRequest() then return end

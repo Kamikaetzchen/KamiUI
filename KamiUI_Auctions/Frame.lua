@@ -587,10 +587,13 @@ function Module:UpdatePurchaseControls()
     Styles:SetTextColor(frame.snipeNotice,
         self.sniperError and { 1, 0.28, 0.28, 1 } or Palette.muted)
     frame.snipeNotice:SetShown(self.sniperNotice ~= nil)
+    local commodity = not self.detailItem or self.detailItem.isCommodity == true
+    if not commodity and frame.buyQuantity:GetText() ~= "1" then
+        frame.buyQuantity:SetText("1")
+    end
     local quantity = tonumber(frame.buyQuantity:GetText())
     local preview, available = self:PurchasePlan(quantity, self.selected)
     self:UpdatePurchaseHighlights(plan or preview)
-    local commodity = not self.detailItem or self.detailItem.isCommodity == true
     frame.buyQuantity:SetEnabled(commodity and not plan and not sniper
         and not self.purchaseBlocked and not self.job)
     frame.buyCancel:SetShown(plan ~= nil and plan.phase ~= "submitted")

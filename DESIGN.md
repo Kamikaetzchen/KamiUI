@@ -63,15 +63,15 @@ bar (Available, Total, quantity, Buy); a temporary Cancel button sits
 at its left edge during quote acquisition. A small red notice above
 the bar reports safe rejection and refresh completion. Commodities
 complete a clicked quote within the frozen price ceiling automatically;
-individual gear uses the selected listing on the click. Retain the
+non-commodities use the selected native auction on the click. Retain the
 quantity across same-item refreshes, reset for a different search or
 ItemKey, and auto-select the cheapest eligible detail row independently
 of visible sorting without initiating a transaction. Clicking a commodity
 tier fills the quantity with all eligible units at or below its price;
 manual quantity changes highlight the actual cheapest allocated tiers.
 Partial allocation uses half the gold highlight opacity.
-Show average unit price and total. Individual gear retains single-row
-selection. The left-hand
+Show average unit price and total. Non-commodities retain single-row
+selection and a locked quantity of one even in larger result buckets. The left-hand
 Start/Stop and Max / unit controls accept compact gold/silver/copper
 input, display validation errors above, and lock the target during
 single-commodity sniping. Add one shared Strict checkbox immediately

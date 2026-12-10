@@ -246,7 +246,11 @@ quote up to maximum average unit price times frozen quantity, with
 native unit cap also enforced. Ordinary buys remain strict. Complete
 a commodity quote automatically only within the applicable cap,
 with valid duration and funds,
-and submit an exact individual auction buyout on the click. Reserve
+and submit an exact individual auction buyout on the click.
+Non-commodity result buckets may contain multiple available units;
+lock the requested quantity to one and validate positive live bucket
+quantity, native auction ID, exact link, key, ownership and buyout.
+Select the cheapest eligible bucket without initiating a transaction. Reserve
 the local request budget separately. Restricted StartCommoditiesPurchase
 and PlaceBid must remain in the hardware click stack without pcall;
 unrestricted ConfirmCommoditiesPurchase completes the clicked plan

@@ -884,10 +884,11 @@ function Module:ReadDetails(job)
                         rows[#rows + 1] = row
                     end
                 else
-                    -- Only an individual, non-owned auction with an
-                    -- exact ID and link is eligible for a buyout.
+                    -- Item results are buckets: quantity is available
+                    -- supply, not the size of the selected buyout.
+                    -- PlaceBid targets one exact native auction ID.
                     local auctionID = result.auctionID
-                    if external and qty == 1
+                    if external
                         and self:IsNumber(auctionID) and auctionID > 0
                         and auctionID % 1 == 0 and self:IsString(link) then
                         row.auctionID = auctionID

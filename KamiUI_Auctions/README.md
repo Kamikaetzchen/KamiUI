@@ -272,8 +272,11 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   up to copper) and total.
   The selection does not authorize or send a purchase. Existing
   preflight, quote ceilings and explicit Buy click remain unchanged.
-  Gear requires a selected individual auction (quantity 1), exact
-  native auction ID and link. No bulk equipment buys or bids.
+  Non-commodity purchases lock quantity to one and require a selected
+  native auction ID and exact link. A positive bucket quantity may
+  exceed one (e.g. recipes); it does not set the purchase quantity.
+  Select the cheapest eligible bucket on refresh. No bulk item buys
+  or bids. Bucket ownership and exact buyout checks remain mandatory.
   Recheck the native result buffer and available gold on Buy.
   Freeze quantity and displayed total at Buy. Automatically complete
   a commodity quote at or below that total, only while the quote
@@ -284,7 +287,7 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   Optional purchase debug reports Preflight, Quote, Confirm, Result
   and Total in milliseconds (unreached stages show "-"). These are
   client-observed intervals ending at the purchase outcome event,
-  not pure network latency or refresh duration. Gear uses the selected
+  not pure network latency or refresh duration. Non-commodities use the selected
   exact PlaceBid buyout directly on the click. StartCommoditiesPurchase
   and PlaceBid stay in the hardware click stack, without the query
   pcall wrapper. ConfirmCommoditiesPurchase is unrestricted in the
@@ -294,7 +297,7 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   before restricted calls; register LeftButtonUp. Owner confirmed a
   successful commodity buy after that change in 0.5.3.
   No automatic initiation or retry. Safe pre-payment rejection and
-  explicit gear ItemNotFound refresh detail rows, retain quantity and
+  explicit item ItemNotFound refresh detail rows, retain quantity and
   select the cheapest eligible row. Only report refreshed prices after
   complete results. Confirmed success also refreshes. An explicit
   COMMODITY_PURCHASE_FAILED after confirmation discards the snapshot,

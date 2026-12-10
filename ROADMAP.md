@@ -150,6 +150,10 @@ and query-error diagnostics. No purchase or scheduling changes.
   diagnostics and query-error reporting. Test Strict default/lock,
   non-strict higher aggregate quote within the frozen quantity cap,
   over-cap rejection and ordinary strict buys.
+- [ ] Verify 0.12.3 non-commodity bucket buyouts: cheapest eligible recipe
+  bucket with Qty > 1 is selected; purchase quantity stays locked to
+  one, exact price and ownership are revalidated, and one click buys
+  one item. Confirm the next refresh and normal gear/commodity buys.
 - [ ] Exercise remaining purchase lifecycle cases: exact gear buyouts,
   own/account listings, insufficient funds, expired/unavailable quotes,
   cancellation, ambiguous outcomes and two-click Unlock, Stop/close
