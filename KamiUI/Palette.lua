@@ -13,10 +13,12 @@ local function HexColor(rgb, alpha)
     }
 end
 
+-- Shared window opacity; inventory and bank retain their own dark RGB.
+Palette.windowAlpha = 0.80
 Palette.window = {
-    neutral = HexColor(0x000000, 0.80),
-    inventory = HexColor(0x580072, 0.25),
-    bank = HexColor(0x005000, 0.25),
+    neutral = HexColor(0x000000, Palette.windowAlpha),
+    inventory = HexColor(0x16001D, Palette.windowAlpha),
+    bank = HexColor(0x001400, Palette.windowAlpha),
     chat = HexColor(0x000000, 0.85),
 }
 
