@@ -1,6 +1,6 @@
 # KamiUI roadmap and handoff
 
-Last reviewed: 2026-12-07.
+Last reviewed: 2026-12-10 (Auctions handoff; other sections retained).
 
 Track outstanding work only. See DESIGN.md, ARCHITECTURE.md, module
 documentation and Git history for implemented behavior and decisions.
@@ -31,118 +31,66 @@ A planned test is not a confirmed bug.
 
 ## Auctions
 
-- [ ] Validate initial read-only Browse/History, native AH fallback,
-  market identity, complete/partial full scans, pagination and throttling,
-  persistent price observations and prior-day usual calculation.
-- [ ] Owner confirmed initial Browse summary; full scan timed out at
-  60 seconds and locked normal search. Retest extended timeout,
-  independent full-scan failure handling, local autocomplete, automatic
-  single-item drilldown, pagination, commodity tiers and Back navigation.
-- [ ] Owner observed subsequent searches returning zero keys after the
-  initial search worked. Retest response-aware browse handling with
-  consecutive different and identical queries, genuinely empty results,
-  browse after detail, and the shared vertical scrollbar. Owner observed
-  the two-stage search status; distinguish item search from price
-  loading. Validate clickable numeric/name sorting (missing values last)
-  and colored currency suffixes. Retest response latency after removing
-  fixed pacing and allowing confirmed replies to skip the generic
-  settling guard; verify native throttling and consecutive queries.
-- [ ] Verify persistent native ItemKeys, direct known lookup after
-  reload, existing price record recovery, variant ambiguity,
-  unknown/partial names and Back from direct search. Owner confirmed
-  direct Sungrass and Fiery War Axe lookup; retest random-suffix gear,
-  ambiguous names and explicit Browse discovery.
-- [ ] Owner approved the dark gold Auctions window and controls, but
-  found its scrollbar too bright and wide. Retest shared four-unit
-  darkened scrollbar tints on Auctions, Characters (including switching
-  classes and native pages), ItemRating and neutral windows; verify
-  unchanged thumb size, drag/wheel handling and scroll positions.
-- [ ] Validate Exact checkbox, inline completion/typing/Tab/Escape,
-  free-text Browse, full random-suffix names with cached and unknown
-  keys, bounded base-name fallback and explicit same-name key selection.
-- [ ] Validate full-scan catalogue reconstruction (including bid-only
-  listings and random-suffix gear), name/level validation, native
-  confirmation of inferred keys and empty-result Browse fallback.
-- [ ] Validate always-on inline completion and /exact acceptance,
-  mixed semicolon queries, native batch response membership/pagination,
-  deduplicated combined summaries and detail/Back navigation. Retest
-  shared rarity decoration and thin gold result separators. Owner
-  confirmed fast search and generally working presentation.
-- [ ] Validate cursor tooltip and the buy bar with small commodity
-  quantities across tiers, quote expiration/change, exact individual
-  gear buyout, own offers, insufficient gold, cancellation, success
-  refresh and ambiguous error/close handling. No automatic retries.
-  Owner reported ADDON_ACTION_BLOCKED at the quote request both
-  inside pcall and after switching to direct two-argument calls.
-  Owner confirmed successful commodity purchase in 0.5.3 after
-  pre-call UI mutations were removed and LeftButtonUp registered.
-  Retest one-click quote confirmation within the frozen total, quote
-  expiration, changed prices, explicit unavailable gear, ambiguous
-  errors, native readiness, red refresh notices, quantity retention
-  across refreshes/reset on new search and cheapest-row selection
-  independently of sorting.
-  Owner confirmed one-click buying but observed about two seconds
-  to completion. Retest immediate quote confirmation without the
-  additional local readiness gate; compare temporary chat timings
-  (preflight, quote, confirm, result, total) and check for server drops.
-- [ ] Owner confirmed three immediate-confirm purchases in 0.5.5,
-  with zero rounded milliseconds of preflight/confirm and about
-  1.2–1.4 seconds total. Retain timing diagnostics during sniper tests.
-- [ ] Validate integrated single-commodity sniper: price parsing,
-  unknown/ambiguous key, Stop while in flight, request reserve,
-  eligible hold, capped partial purchase, decrement only on success,
-  target completion, changed offers, tab/AH close and uncertain outcome.
-  Owner reported repeated Runecloth price-increase rejections and a
-  delay between Buy quantity display and enablement. Retest the 750ms
-  result hold, 50ms readiness fallback and expanded snapshot-to-click
-  and quote-price diagnostics. Keep the original strict price guard.
-  Owner measured 337ms to button readiness and 149ms to click;
-  increase snapshot hold to 750ms for a usable click window, without
-  changing request readiness or price guards.
-  Owner then observed a matching Runecloth quote (218 copper, cap
-  250 copper), 330ms to ready, 135ms to click, 317ms to quote and
-  COMMODITY_PURCHASE_FAILED 844ms after confirmation. Retest 0.6.3
-  two-click unlock, early sniper Buy with native queue diagnostics,
-  unchanged price caps, dropped requests and no automatic retry.
-  Owner confirmed early Buy (1ms) and native quote/confirm queueing.
-  Matching Runecloth quotes produced both failure and success; observed
-  confirm queue times were 511ms and 506ms respectively. Success
-  followed one deliberate click; multiple quote submissions from rapid
-  clicks are not established. In 0.6.4 the owner confirmed two single
-  Runecloth purchases, two price-cap rejections and an explicit
-  eight-unit failure with 29s of native quote duration remaining,
-  one quote/confirm call each and no extra quote event. Gold delta
-  was zero even on success. Native quote expiration is not supported
-  as the cause of this failure; exclusive reservation semantics and
-  server rejection reason remain unknown. The native Blizzard buy
-  dialog treats COMMODITY_PURCHASE_FAILED as PriceUnavailable.
-  Retest 0.6.5 explicit-failure refresh without stopping sniping,
-  retained target, ambiguous-outcome lock, compact purchase messages
-  and session-only /kami auctions debug toggle. Keep manual clicks
-  and price guards unchanged. Owner confirmed three successful buys
-  (20 Runecloth) with compact output. Two explicit purchase failures
-  subsequently led to rejected price refreshes and stopped sniping.
-  Retest 0.6.6: wait 500ms before sending the failed-purchase refresh;
-  log late/rejected query events and readable codes in normal chat.
-  One retry only for a native drop without send/response evidence;
-  other uncertain queries still require reopening AH. Keep remaining
-  quantity and all buy safeguards. Owner confirmed continued sniping
-  after several explicit failures and repeated price-increase
-  cancellations; four sampled cancellations showed DatabaseError (10)
-  99-206ms into the refresh job, before the search was sent. In 0.6.7
-  move only this specific ignored event to debug; keep diagnostics for
-  actual query rejection and other errors. Confirm normal chat stays
-  clean and the debug toggle still exposes the ignored event. Exact
-  server-side cause remains unknown. Owner observed continued successes
-  including 31 Runecloth and price-increase rejections with some quotes
-  still below the configured average cap. Retest 0.6.8 Strict checkbox
-  default/lock and opt-in higher quote bounded by quantity times cap,
-  including over-cap rejection and ordinary strict buys. Measure
-  completed sniper search path/timing via debug after reducing local
-  polling and prioritizing native events. Keep generic cache guards,
-  request caps, manual clicks, offer hold and failed-purchase pause.
-- [ ] Add price history plots, multi-item Sniper watchlists and then
-  Sell/owned auctions.
+### Current handoff (2026-12-10)
+
+Single-commodity Sniper is usable in normal play; defer further latency
+tuning unless a new bottleneck is measured. Owner verified repeated
+Runecloth purchases, partial quantities and target completion, and
+continued sniping after explicit purchase failures and price changes.
+Early Buy and native quote/confirm queueing work in the sampled client.
+A failed matching-price quote still had 29s of native validity left;
+the server's rejection reason, reservation semantics and cross-player
+priority remain unknown. Late DatabaseError (10) after quote
+cancellation was observed before the refresh was sent; the known
+ignored case is debug-only.
+
+In 0.6.8, five idle explicit searches showed 84–123ms send-to-result,
+2–13ms result-to-snapshot and 604–652ms between calls (about 633ms
+average). Eligible Buy enabled in about 1ms; the sample did not
+exercise the generic settling guard. Strict mode rejected quotes
+over Max / unit. Non-strict acceptance has not been confirmed in game.
+0.6.9 removes successful per-query debug lines and their temporary
+timing bookkeeping; /kami auctions debug retains purchase traces
+and query-error diagnostics. No purchase or scheduling changes.
+
+### Remaining validation
+
+- [ ] Verify 0.6.9 quiet idle searches with debug on, clicked purchase
+  diagnostics and query-error reporting. Test Strict default/lock,
+  non-strict higher aggregate quote within the frozen quantity cap,
+  over-cap rejection and ordinary strict buys.
+- [ ] Exercise remaining purchase lifecycle cases: exact gear buyouts,
+  own/account listings, insufficient funds, expired/unavailable quotes,
+  cancellation, ambiguous outcomes and two-click Unlock, Stop/close
+  while in flight, one bounded dropped-refresh retry, and request
+  budget/quantity retention across refreshes. No automatic purchases.
+- [ ] Recheck Browse/History and native fallback, full-scan cooldown and
+  independent timeout handling, complete/partial pagination and
+  throttling, market identity, persistent observations and prior-day
+  Usual Price; validate mixed semicolon/batch membership and genuinely
+  empty or consecutive different/identical results.
+- [ ] Verify persistent native ItemKeys and recovery after reload,
+  full-scan catalogue reconstruction (including bid-only and
+  random-suffix gear), name/level validation, ambiguous or unknown
+  exact names, native confirmation/fallback, inline completion
+  (Tab/Enter/Escape, /exact), detail/Back navigation and local sorting.
+  Known direct Sungrass and Fiery War Axe lookup already worked.
+- [ ] Recheck cursor tooltips, cheapest-row selection, shared rarity
+  decoration, thin gold result separators and four-unit scrollbar
+  tint/drag/wheel across Auctions and other affected windows.
+
+### Next features
+
+- [ ] Multi-item Sniper watchlist: separate item keys, price ceilings,
+  target quantities and remaining quantities; schedule through the
+  existing one-query manager and shared request budget. Preserve a
+  manual click for every purchase. Evaluate UI and scan allocation.
+- [ ] Price history plots; improve historical/reference presentation.
+- [ ] Sell and owned auctions: add native posting/cancellation
+  lifecycle, suggested listing price, vendor-price warning and possible
+  bait-listing warning for tiny unusually cheap tiers. Consider
+  historical Usual Price and live tier quantities; do not blindly
+  match the lowest outlier. Retain the native AH until validated.
 - [ ] Add verified Forever disenchant distribution and expected value,
   vendor prices, crafting costs and Waylaid Crate fill-cost alternatives
   to configurable item tooltips; integrate the core price API with

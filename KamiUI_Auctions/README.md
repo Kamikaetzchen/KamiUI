@@ -109,7 +109,7 @@ remain unimplemented.
   quote event, without a second native readiness/local-cap gate or
   UI redraw. Count the attempt toward subsequent request accounting;
   server throttling remains in force and no sent buy is retried.
-  Temporary chat diagnostics report Preflight, Quote, Confirm, Result
+  Optional purchase debug reports Preflight, Quote, Confirm, Result
   and Total in milliseconds (unreached stages show "-"). These are
   client-observed intervals ending at the purchase outcome event,
   not pure network latency or refresh duration. Gear uses the selected
@@ -177,11 +177,10 @@ remain unimplemented.
   cache-clear guards (400ms since update, 600ms since request) remain,
   but wake at their deadline instead of adding a 200ms polling delay.
   No change to request limits, 750ms deal hold or 500ms failure pause.
-  Debug prints one KamiUI Search line per completed sniper query:
-  explicit/fallback path, job/call/native sent/result/snapshot/button
-  intervals, previous call interval and eligible units. Native events
-  are shared, so the sent timestamp is observational; missing values
-  are shown as "-". Pagination reports the final request stage.
+  Completed search cycles are silent even in debug mode. The temporary
+  per-query timing probe was removed after owner measurements showed
+  explicit replies and low local processing latency. Keep the
+  query-error diagnostics and the per-click purchase trace.
   An in-flight query is drained on Stop. Normal chat output is one
   compact line per purchase attempt, with item, quantity, total on
   success, changed price or failure reason. Use /kami auctions debug
@@ -217,6 +216,32 @@ remain unimplemented.
   The maximum and target are fixed while running. Stopping does not
   undo a purchase already initiated by a click. Multi-item watchlists
   remain future work.
+
+## Validation and next iteration
+
+As of 2026-12-10, the owner confirmed repeated manual commodity
+purchases, partial fills and target completion, including continued
+sniping after explicit purchase failures and price-increase rejections.
+Native quote/confirm queueing is observed in the client. A failed
+matching-price quote still had 29 seconds of native validity remaining;
+the server's precise rejection reason and reservation semantics are
+unknown. Do not treat competition or local queue ordering as proof of
+the server's purchase priority.
+
+With 0.6.8, the sampled explicit searches took 84–123ms from native
+send to result, 2–13ms from result to snapshot, and 604–652ms between
+calls (five idle searches). Buy enabled in about 1ms on eligible
+snapshots. The sample did not exercise the generic fallback guard.
+The strict-mode over-cap rejections worked; non-strict successful
+higher-price acceptance still needs an in-game test. The search timing
+probe is removed in 0.6.9; purchase/error debug remains available.
+
+Further latency tuning is deferred unless a new issue is measured.
+Keep native throttling, manual purchase initiation, price/funds
+validation and snapshot ownership intact. See the repository roadmap
+for remaining validation, price charts, multi-item watchlists and
+Sell/owned auctions, including vendor-price and possible bait-listing
+warnings. Those warnings are planned, not implemented.
 
 ## Database
 

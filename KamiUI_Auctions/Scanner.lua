@@ -174,7 +174,7 @@ function Module:StartJob(kind, query, delay)
     local job = {
         kind = kind, query = query, scope = scope,
         phase = "ready", deadline = now + 15,
-        createdAt = now, createdClock = Clock(),
+        createdAt = now,
         notBefore = delay and (now + delay) or nil,
     }
     self.job = job
@@ -1006,7 +1006,6 @@ function Module:Pump(job)
         job.phase = "reply"
         job.sent = true
         job.nativeSent = false
-        job.nativeSentClock, job.explicitAt, job.lastResultAt = nil, nil, nil
         job.dirty = false
         job.received = false
         job.acknowledged = false
@@ -1019,11 +1018,6 @@ function Module:Pump(job)
             { sortOrder = order.Price, reverseSort = false },
         } or {}
         local ok
-        job.callClock = Clock()
-        if job.sniper then
-            job.previousCallClock = job.sniper.lastCallClock
-            job.sniper.lastCallClock = job.callClock
-        end
         if page and job.kind == "browse" then
             ok = Send("RequestMoreBrowseResults")
         elseif page and job.kind == "detail" then
@@ -1232,11 +1226,7 @@ local function Signal(kind, received)
     -- The explicit new-results signal is allowed to be synchronous.
     if job.sending and kind ~= "full" and not received then return end
     if kind ~= "full" and job.phase ~= "reply" then return end
-    job.lastResultAt = Clock()
-    if received then
-        job.received = true
-        job.explicitAt = job.explicitAt or job.lastResultAt
-    end
+    if received then job.received = true end
     job.dirty = true
     job.changedAt = GetTime()
     Module:Wake(job)
@@ -1348,7 +1338,6 @@ UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", function()
     local job = Module.job
     if job and job.phase == "reply" and job.sent then
         job.nativeSent = true
-        job.nativeSentClock = job.nativeSentClock or Clock()
     end
 end)
 

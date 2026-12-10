@@ -195,11 +195,11 @@ snapshot is available, with native ready events still taking priority.
 Sniper controller/request readiness fallbacks poll at 25ms, reply
 fallback at 50ms. A matching result or ready event can preempt an
 existing fallback wake via a token; retain cache-clear timing and
-all native readiness, budget, hold and failure-delay gates. Debug
-records the completed search path and stage latencies; shared native
-send events are observational, not unique request IDs.
-Measure button enablement and native readiness separately. Experimental
-sniper commodity Buy may enable when readiness is explicitly false
+all native readiness, budget, hold and failure-delay gates. Completed
+search cycles do not print diagnostics. Keep query error reports;
+shared native send events are observational, not unique request IDs.
+Measure button enablement and native readiness separately on clicked
+purchases. Sniper commodity Buy may enable when readiness is explicitly false
 and local quote/confirm budget permits. The hardware click submits
 directly; only the native client may queue it, never a Lua timer or
 ready event. Other purchases and searches retain readiness gates.

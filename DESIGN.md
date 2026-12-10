@@ -49,7 +49,16 @@ Keep the buy target stable during a player-initiated transaction. Remove unavail
 unresolved purchase retries. Provide a separate two-click Unlock above
 the left buy bar after manual mail/gold reconciliation; never reuse
 Buy or Start for unlocking. Keep price and derived economic tooltip
-values separate from exact live listing/quote data.
+values separate from exact live listing/quote data. Successful search
+cycles stay silent; normal chat shows compact purchase outcomes,
+with verbose purchase/error diagnostics available on demand.
+
+For the future Sell tab, show the vendor price, historical Usual Price
+and live price-tier quantities alongside the suggested listing price.
+Warn visibly when the vendor pays more or when a tiny, unusually cheap
+tier may be a bait listing. Do not blindly match or undercut an outlier.
+These are planned safeguards; no Sell UI or pricing algorithm is shipped
+yet. A possible bait warning is not evidence of a seller's intent.
 
 ## Goals
 

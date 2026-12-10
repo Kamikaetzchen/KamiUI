@@ -166,23 +166,6 @@ function Module:OnSnipeQueryFinished(job, message, uncertain)
         session.target - session.remaining, session.target)
     self:ScheduleSnipe(session)
     if self.UpdateControls then self:UpdateControls() end
-    if self.purchaseDebug then
-        local snapshot = self.purchaseSnapshot
-        local function ms(a, b)
-            return a and b and tostring(math.floor(math.max(0, b - a)
-                * 1000 + 0.5)) .. "ms" or "-"
-        end
-        local resultAt = job.explicitAt or job.lastResultAt
-        print("|cffffd700KamiUI Search|r " .. (job.received and "explicit" or "fallback")
-            .. " | Job->Call: " .. ms(job.createdClock, job.callClock)
-            .. " | Call->Sent: " .. ms(job.callClock, job.nativeSentClock)
-            .. " | Sent->Result: " .. ms(job.nativeSentClock, resultAt)
-            .. " | Call->Result: " .. ms(job.callClock, resultAt)
-            .. " | Result->Snapshot: " .. ms(resultAt, snapshot.foundAt)
-            .. " | Snapshot->Button: " .. ms(snapshot.foundAt, snapshot.readyAt)
-            .. " | Call interval: " .. ms(job.previousCallClock, job.callClock)
-            .. " | Eligible: " .. eligible)
-    end
 end
 
 function Module:OnSnipePurchaseSucceeded(plan)
