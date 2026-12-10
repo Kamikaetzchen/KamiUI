@@ -5,7 +5,7 @@ No external service or Aux dependency. Single-commodity sniping is
 integrated into Browse. Selling and cancellation of posted auctions
 remain unimplemented.
 
-## Current iteration (0.6.x)
+## Current iteration (0.7.x)
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
@@ -14,6 +14,18 @@ remain unimplemented.
   use a class-independent gold tint (#FFD700),
   matching the gold currency suffix. The shared four-unit scrollbar
   inherits that tint with reduced brightness.
+- Native AH button beside the header close glyph reveals the original
+  Blizzard window; Hide AH returns to KamiUI. Default on a new AH
+  visit is parked offscreen with zero alpha, not Hide(): Forever's
+  native OnHide closes the AH and unregisters its events. Restore
+  native anchors, alpha and clamping when revealed, on KamiUI close,
+  or on AH close. Keep the native root shown and its events intact.
+  Do not switch while a KamiUI query or purchase is pending, or
+  return from native mode while a known native dialog/multisell or
+  readiness gate is active. Native mode pauses KamiUI searches and
+  buys and discards stale live results on mode switches. The native
+  close button still closes the actual AH. This is not a replacement
+  for native selling or cancellation, and native events remain shared.
 - Enter English item names, separated by semicolons. Inline completion
   is always active for the final term from two typed characters.
   Tab/Enter/Search accept the selected suffix and append /exact;
@@ -33,8 +45,10 @@ remain unimplemented.
   (reopen AH if uncertain). Outside the visible AH, in combat, with
   focused chat, extra modifiers or cursor/spell targeting, keep
   existing item interactions. Plain bag right-click retains native
-  posting/use; no global native or chat hyperlink hook. No purchase
-  is initiated by the shortcut.
+  posting/use when the original AH is visible; eligible native
+  posting clicks on KamiUI live bag slots are blocked while parked,
+  with a hint to use Native AH. No global native or chat hyperlink
+  hook. No purchase is initiated by the shortcut.
 - Combined searches group confirmed known exact keys into one
   SearchForItemKeys request; unresolved exact and free-text terms use
   serialized Browse jobs. Batch replies must contain only requested
@@ -154,11 +168,12 @@ remain unimplemented.
   retries or restarts sniping. Closing the
   AH during submission is also ambiguous. Purchase/quote events have
   no unique request token: do not use other AH addons/native purchase
-  controls concurrently. The native AH remains available for selling
-  and unsupported purchases. Move/close our window to use it. Do not run competing scanners or native searches during an
-  Auctions query: native result events have no unique request token.
-  Disable Aux/Sniper while testing. No frame suppression is attempted
-  until the replacement supports the native purchase/sell lifecycle.
+  controls concurrently. Reveal the native AH using the header
+  button for selling and unsupported purchases; closing KamiUI also
+  restores it. Do not run competing scanners or native searches during
+  an Auctions query: native result events have no unique request token.
+  Disable Aux/Sniper while testing. Parking preserves native lifecycle
+  and does not unregister events or replace OnShow/OnHide.
 
 - Single-commodity sniper: enter exactly one known, confirmed
   item name/exact, a positive target quantity and Max / unit

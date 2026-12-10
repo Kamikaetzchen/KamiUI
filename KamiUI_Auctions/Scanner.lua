@@ -139,6 +139,10 @@ function Module:Wake(job, delay)
 end
 
 function Module:StartJob(kind, query, delay)
+    if self.nativeMode then
+        self:SetStatus("Hide the native AH before searching with KamiUI.")
+        return
+    end
     if self.purchase then
         self:SetStatus("Finish or cancel the current purchase first.")
         return
@@ -218,6 +222,10 @@ local function ParseSearch(expression)
 end
 
 function Module:Search(expression)
+    if self.nativeMode then
+        self:SetStatus("Hide the native AH before searching with KamiUI.")
+        return
+    end
     if self.sniper then self:StopSniping("Sniping stopped: Manual search.") end
     local terms = ParseSearch(expression or "")
     if #terms > 50 then
@@ -1394,6 +1402,7 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", QueryError)
 
 UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.ahOpen = true
+    Module.nativeMode = false
     Module.sniper = nil
     Module.sniperNotice = nil
     Module.purchaseSearchSignature = nil
@@ -1416,6 +1425,8 @@ end)
 
 UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     Module.ahOpen = false
+    Module.nativeMode = false
+    if Module.RestoreNativeWindow then Module:RestoreNativeWindow() end
     if Module.sniper then Module:StopSniping("Sniping stopped: AH closed.") end
     if Module.OnPurchaseAHClosed then Module:OnPurchaseAHClosed() end
     Module.purchaseSnapshot = nil

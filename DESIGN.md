@@ -7,7 +7,11 @@ text-button components. Tint the Auctions window rim, button frames,
 tabs and input frame with the gold currency color
 (#FFD700), independent of class. The owner approved the dark gold theme.
 Keep the dark window fill, text and red close glyph unchanged; button
-faces retain the shared gentler tint. The scrollbar inherits the window
+faces retain the shared gentler tint. Place a compact Native AH / Hide AH
+button just left of the header close glyph. Default to the KamiUI view,
+with native AH parked rather than closed. Disable the toggle during
+active KamiUI jobs or purchases and pause KamiUI queries/buys while
+native mode is active. The scrollbar inherits the window
 color through the shared darkened scrollbar style.
 Browse, Sell, Auctions and History
 share one window and one scanner. Single-item sniping lives in Browse. The first read-only iteration shows

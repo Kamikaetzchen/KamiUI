@@ -805,6 +805,26 @@ function Components:CreateContainerItemButton(parent, options)
                 slot.KamiBoundBagID, slot.KamiBoundSlotID)
             if UI:TryAuctionItemSearch(mouseButton, link) then return end
         end
+        -- A parked native root is still IsShown() to Blizzard, so
+        -- eligible bag right-clicks would silently open its sell page.
+        -- Require the explicit Native AH button rather than starting
+        -- a competing native price query behind the KamiUI window.
+        local auctions = UI:GetModule("Auctions")
+        if mouseButton == "RightButton" and auctions
+            and auctions.nativeParking and not auctions.nativeMode
+            and not IsModifiedClick() and not InCombatLockdown()
+            and slot.KamiBoundBagID ~= nil and slot.KamiBoundSlotID
+            and ItemLocation and C_AuctionHouse
+            and C_AuctionHouse.IsSellItemValid then
+            local location = ItemLocation:CreateFromBagAndSlot(
+                slot.KamiBoundBagID, slot.KamiBoundSlotID)
+            if location and location:IsValid()
+                and UI:SafeCall(C_AuctionHouse.IsSellItemValid,
+                    location, false) == true then
+                auctions:SetStatus("Use Native AH to post items.")
+                return
+            end
+        end
         if nativeClick then nativeClick(slot, mouseButton, ...) end
     end)
 

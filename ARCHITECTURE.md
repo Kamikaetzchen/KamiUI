@@ -150,7 +150,9 @@ optionally at click time; live container buttons delegate all other
 clicks to the original native handler. Character slots retain their
 native action handler and check the shortcut in PostClick after
 enchant targeting. Preserve focused chat, extra modifiers, cursor/
-spell targeting, combat and ordinary right-click use/posting. The
+spell targeting, combat and ordinary right-click use/posting when
+native AH is visible. Block eligible native posting clicks in shared
+container slots while the native AH is parked. The
 shortcut requires the visible, open KamiUI AH and cannot interrupt
 active queries/purchases or bypass uncertainty guards. No global
 native item click hook. Semicolon expressions
@@ -225,7 +227,17 @@ ceiling and quoted unit ceiling; diagnostics record rejected quotes.
 Purchase plans cap eligible units and freeze the target and total.
 Only a successful purchase event decrements the session remainder.
 No timer or search event may initiate a purchase.
-Retain the native AH until purchase and sell lifecycle support is tested. See
+Keep Forever's native AuctionHouseFrame logically shown: its OnHide
+closes the AH and unregisters the native notifications. Default to an
+offscreen zero-alpha anchor; restore original points, clamping and
+alpha on native reveal, KamiUI hide or session close. Never replace
+native lifecycle scripts or use a hidden parent. Guard frame mutations
+against combat, preserve native events, and reapply parking if the
+panel manager reanchors the root. Native mode excludes KamiUI jobs
+and purchases; require no active KamiUI job/plan before switching,
+check known native dialogs/multisell/readiness on return, and invalidate
+live snapshots on either switch. This does not establish a unique
+native request ID. Retain native selling and cancellation. See
 [KamiUI_Auctions/README.md](KamiUI_Auctions/README.md) for the schema,
 known limitations and implementation phases.
 

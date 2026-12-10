@@ -55,6 +55,12 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
+- [ ] Verify 0.7.2 native AH header toggle: default invisible and
+  non-interactive, native won notifications, native posting/cancel,
+  no competing KamiUI requests, fresh search after return, native
+  panel reanchors, bag right-click posting guard, combat restore,
+  KamiUI hide/escape, AH close/reopen and native close button.
+  Forever's native OnHide closes the session; parking must not fire it.
 - [ ] Verify 0.7.1 right-click exact search only in Auctions rows
   (Browse/History) and Shift-left-click in live/cached Bags and Bank,
   Account Items, Professions output/reagent icons, live/cached

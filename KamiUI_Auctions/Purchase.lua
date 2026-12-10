@@ -195,8 +195,8 @@ end
 -- Only a complete current detail result can authorize a purchase.
 function Module:PurchasePlan(quantity, selected)
     local snapshot = self.purchaseSnapshot
-    if self.purchaseBlocked or not self.ahOpen or self.job
-        or self.queryUncertain or not snapshot or snapshot.purchaseStarted
+    if self.purchaseBlocked or not self.ahOpen or self.nativeMode
+        or self.job or self.queryUncertain or not snapshot or snapshot.purchaseStarted
         or snapshot.rows ~= self.results or not self.detailItem
         or self.page ~= "Browse"
         or snapshot.scope ~= self:GetMarketKey()
@@ -366,8 +366,8 @@ end
 
 -- Require manual reconciliation; never replay the old purchase.
 function Module:UnlockPurchase()
-    if not self.purchaseBlocked or not self.ahOpen or self.job
-        or self.purchase or self.queryUncertain or self.page ~= "Browse" then
+    if not self.purchaseBlocked or not self.ahOpen or self.nativeMode
+        or self.job or self.purchase or self.queryUncertain or self.page ~= "Browse" then
         return
     end
     if not self.purchaseUnlockArmed then

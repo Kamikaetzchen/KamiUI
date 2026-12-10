@@ -340,12 +340,122 @@ function Module:Refresh()
     self:UpdateControls()
 end
 
+-- Forever's AuctionHouseFrame OnHide closes the actual AH session.
+-- Keep it shown and registered for events (including won notifications),
+-- but move it entirely offscreen so transparent children cannot eat
+-- clicks. Save and restore native layout, clamping and opacity.
+local PARK_OFFSET = 2000
+
+function Module:ParkNativeWindow()
+    local native = AuctionHouseFrame
+    if not self.ahOpen or self.nativeMode or not native
+        or not native:IsShown() or InCombatLockdown() then return end
+    local saved = self.nativeParking
+    local point, relative, relativePoint, x, y = native:GetPoint(1)
+    if saved and native:GetNumPoints() == 1 and point == "LEFT"
+        and relative == UIParent and relativePoint == "RIGHT"
+        and x == PARK_OFFSET and y == 0 then return end
+    if not saved then
+        saved = {
+            frame = native, alpha = native:GetAlpha(),
+            clamped = native:IsClampedToScreen(),
+        }
+        self.nativeParking = saved
+    end
+    -- The panel manager may reanchor the shown frame. Retain its latest
+    -- on-screen layout before parking it again.
+    saved.points = {}
+    for i = 1, native:GetNumPoints() do
+        saved.points[i] = { native:GetPoint(i) }
+    end
+    native:SetAlpha(0)
+    native:SetClampedToScreen(false)
+    native:ClearAllPoints()
+    native:SetPoint("LEFT", UIParent, "RIGHT", PARK_OFFSET, 0)
+end
+
+function Module:RestoreNativeWindow()
+    UI:RunOutOfCombat("auctions-native-window", function()
+        local saved = Module.nativeParking
+        if not saved then return end
+        -- A new session may have requested parking again during combat.
+        if Module.ahOpen and not Module.nativeMode and Module.frame
+            and Module.frame:IsShown() then return end
+        local native = saved.frame
+        Module.nativeParking = nil
+        native:ClearAllPoints()
+        for _, point in ipairs(saved.points) do
+            native:SetPoint(unpack(point, 1, 5))
+        end
+        native:SetClampedToScreen(saved.clamped)
+        native:SetAlpha(saved.alpha)
+    end)
+end
+
+local function NativeDialogOpen(native)
+    if native.BuyDialog and native.BuyDialog:IsShown() then return true end
+    if native.DialogOverlay and native.DialogOverlay:IsShown() then return true end
+    if AuctionHouseMultisellProgressFrame
+        and AuctionHouseMultisellProgressFrame:IsShown() then return true end
+    if StaticPopup_Visible then
+        for _, which in ipairs(AUCTION_HOUSE_STATIC_POPUPS or {}) do
+            if StaticPopup_Visible(which) then return true end
+        end
+        for _, which in ipairs(AuctionHouseFramePopups or {}) do
+            if StaticPopup_Visible(which) then return true end
+        end
+    end
+    return false
+end
+
+function Module:ToggleNativeWindow()
+    if not self.ahOpen or not AuctionHouseFrame or InCombatLockdown() then
+        return
+    end
+    if self.job or self.purchase then
+        self:SetStatus("Finish the current query or purchase first.")
+        return
+    end
+    if self.nativeMode then
+        if NativeDialogOpen(AuctionHouseFrame)
+            or self:GetNativeRequestReady() ~= true then
+            self:SetStatus("Finish the native AH operation first.")
+            return
+        end
+        -- Do not leave native sell/buy-detail subframes active behind
+        -- KamiUI. Keep the root and all of its native lifecycle intact.
+        if AuctionHouseFrameDisplayMode and AuctionHouseFrame.SetDisplayMode then
+            AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
+        end
+        self.nativeMode = false
+        self:ParkNativeWindow()
+        self:SetStatus("Ready to search.")
+    else
+        if self.sniper then self:StopSniping("Sniping stopped.") end
+        self.nativeMode = true
+        self:RestoreNativeWindow()
+        self:SetStatus("Native AH active. Hide it to use KamiUI searches.")
+    end
+    -- Never authorize a KamiUI purchase from a pre-switch result.
+    self.purchaseSnapshot = nil
+    self.results, self.summaryResults, self.selected = {}, nil, nil
+    self.detailItem, self.directQuery = nil, nil
+    self:Refresh()
+end
+
 function Module:UpdateControls()
     local frame = self.frame
     if not frame then return end
     frame.status:SetText(self.status)
-    local ready = self.ahOpen and not self.job and not self.purchase
-        and not self.queryUncertain
+    local ready = self.ahOpen and not self.nativeMode
+        and not self.job and not self.purchase and not self.queryUncertain
+    if frame.nativeButton then
+        Components:SetButtonText(frame.nativeButton,
+            self.nativeMode and "Hide AH" or "Native AH")
+        frame.nativeButton:SetEnabled(self.ahOpen == true
+            and not self.job and not self.purchase and AuctionHouseFrame ~= nil
+            and not InCombatLockdown())
+    end
     frame.searchButton:SetEnabled(ready == true)
     local remaining = self:FullScanRemaining()
     Components:SetButtonText(frame.scanButton, remaining > 0
@@ -354,7 +464,8 @@ function Module:UpdateControls()
     frame.scanButton:SetEnabled(ready == true and remaining == 0
         and self:GetMarketKey() ~= nil)
     frame.back:SetShown(self.page == "Browse" and self.detailItem ~= nil)
-    frame.back:SetEnabled(not self.job and not self.purchase)
+    frame.back:SetEnabled(not self.nativeMode and not self.job
+        and not self.purchase)
     self:UpdateColumnLabels()
     self:UpdatePurchaseControls()
 end
@@ -375,7 +486,7 @@ function Module:UpdatePurchaseControls()
     if not visible then return end
     Components:SetButtonText(frame.snipeButton, sniper and "Stop" or "Start")
     frame.snipeButton:SetEnabled(sniper ~= nil or (self.ahOpen
-        and not self.job and not plan and not self.purchaseBlocked
+        and not self.nativeMode and not self.job and not plan and not self.purchaseBlocked
         and not self.queryUncertain))
     frame.snipePrice:SetEnabled(not sniper and not plan)
     if frame.snipeStrict then
@@ -393,7 +504,8 @@ function Module:UpdatePurchaseControls()
     frame.buyCancel:SetShown(plan ~= nil and plan.phase ~= "submitted")
     if frame.buyUnlock then
         frame.buyUnlock:SetShown(self.purchaseBlocked == true)
-        frame.buyUnlock:SetEnabled(self.ahOpen and not self.job
+        frame.buyUnlock:SetEnabled(self.ahOpen and not self.nativeMode
+            and not self.job
             and not plan and not self.queryUncertain)
         Components:SetButtonText(frame.buyUnlock, self.purchaseUnlockArmed
             and "Confirm unlock" or "Unlock")
@@ -414,7 +526,8 @@ function Module:UpdatePurchaseControls()
     end
     local allowQueue = sniper ~= nil and preview and preview.commodity == true
     local enabled = not self.purchaseBlocked and not self.job
-        and self.ahOpen and affordable and not plan and preview
+        and self.ahOpen and not self.nativeMode
+        and affordable and not plan and preview
         and self:CanPurchaseRequest(allowQueue == true)
     frame.buyButton:SetEnabled(enabled and true or false)
     if enabled and frame:IsShown() and self.purchaseSnapshot
@@ -473,11 +586,25 @@ function Module:CreateFrame()
         end,
     })
     self.frame = frame
-    Components:CreateHeaderCloseButton(header, {
+    local close = Components:CreateHeaderCloseButton(header, {
         metallic = true, frameColor = GOLD_TINT,
         clicks = { "LeftButtonUp" },
         onClick = function() frame:Hide() end,
     })
+    frame.nativeButton = Button(header, "Native AH", 90, function()
+        Module:ToggleNativeWindow()
+    end)
+    header:PlaceAction(frame.nativeButton, "right", close, 90)
+    frame.nativeButton:SetScript("OnEnter", function(button)
+        GameTooltip:SetOwner(button, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Original Auction House")
+        GameTooltip:AddLine("Show or hide the Blizzard auction window.",
+            1, 1, 1, true)
+        GameTooltip:AddLine("KamiUI searches are paused while it is visible.",
+            1, 0.82, 0, true)
+        GameTooltip:Show()
+    end)
+    frame.nativeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.tabs = {}
     for index, page in ipairs(TABS) do
         local tab = Components:CreateTab(frame, {
@@ -779,6 +906,11 @@ function Module:CreateFrame()
 
     local elapsed, buyElapsed = 0, 0
     frame:SetScript("OnUpdate", function(_, delta)
+        -- UIParent may update panel anchors after AH open or bag layout
+        -- changes. Correct the parked anchor before the next render.
+        if Module.ahOpen and not Module.nativeMode then
+            Module:ParkNativeWindow()
+        end
         elapsed = elapsed + delta
         buyElapsed = buyElapsed + delta
         if elapsed >= 1 then
@@ -803,6 +935,8 @@ function Module:CreateFrame()
         frame.search:ClearFocus()
         CancelCompletion()
         GameTooltip:Hide()
+        if Module.ahOpen then Module.nativeMode = true end
+        Module:RestoreNativeWindow()
     end)
     Components:RegisterEscapeClose(frame)
     UI:ApplyFramePosition(frame, self:GetDatabase(), "position", 210, 0)
@@ -825,6 +959,10 @@ function Module:SearchClickedItem(link, name)
     if not self:IsString(name) or name:find("[;/]")
         or #name + 6 > 1024 then
         return false
+    end
+    if self.nativeMode then
+        self:SetStatus("Hide the native AH before searching with KamiUI.")
+        return true
     end
     if self.purchase or self.job or self.queryUncertain then
         self:SetStatus(self.queryUncertain
