@@ -669,13 +669,12 @@ local function FormatCraftDuration(seconds)
     return string.format("%ds", total)
 end
 
--- AuxForever owns AH prices; ItemDB is used solely for vendor costs.
--- Both providers are optional and may not have data for every material.
+-- KamiUI Auctions owns AH prices; ItemDB provides vendor costs.
+-- Both modules are optional and may not know every material's price.
 local function GetCraftPriceProviders()
-    local aux = AuxForeverAPI
-    if not aux or type(aux.GetLatestPrice) ~= "function"
-        or not UI:SafeCall(aux.IsReady) then
-        aux = nil
+    local auctions = UI:GetModule("Auctions")
+    if not auctions or type(auctions.GetLatestPrice) ~= "function" then
+        auctions = nil
     end
 
     local itemDB
@@ -690,7 +689,7 @@ local function GetCraftPriceProviders()
         end
     end
 
-    return aux, itemDB
+    return auctions, itemDB
 end
 
 local function IsValidPrice(price)
@@ -699,15 +698,15 @@ local function IsValidPrice(price)
         and price > 0 and price < math.huge
 end
 
-local function GetCraftReagentPrice(itemID, aux, itemDB)
+local function GetCraftReagentPrice(itemID, auctions, itemDB)
     if not itemID or not UI:CanAccessValue(itemID)
         or type(itemID) ~= "number" then
         return nil
     end
 
     local ahPrice, ahAge
-    if aux then
-        ahPrice, ahAge = UI:SafeCall(aux.GetLatestPrice, itemID)
+    if auctions then
+        ahPrice, ahAge = UI:SafeCall(auctions.GetLatestPrice, auctions, itemID)
         if not IsValidPrice(ahPrice) then ahPrice = nil end
     end
 
@@ -755,11 +754,11 @@ local function GetCraftOutputVendorPrice(item, itemDB)
     return nil
 end
 
-local function GetCraftOutputAHPrice(item, aux)
-    if not aux or not item or not item.itemID then return nil end
+local function GetCraftOutputAHPrice(item, auctions)
+    if not auctions or not item or not item.itemID then return nil end
 
     local itemKey = item.link or item.itemID
-    local price, age = UI:SafeCall(aux.GetLatestPrice, itemKey)
+    local price, age = UI:SafeCall(auctions.GetLatestPrice, auctions, itemKey)
     if IsValidPrice(price) then
         return math.ceil(price), age
     end
@@ -3169,9 +3168,9 @@ function Module:RefreshRecipeDetails()
     frame.outputSlot:Show()
     frame.outputName:SetText("")
 
-    local aux, itemDB = GetCraftPriceProviders()
+    local auctions, itemDB = GetCraftPriceProviders()
     local vendorPrice = GetCraftOutputVendorPrice(outputData, itemDB)
-    local ahPrice, ahAge = GetCraftOutputAHPrice(outputData, aux)
+    local ahPrice, ahAge = GetCraftOutputAHPrice(outputData, auctions)
 
     -- Compare proceeds from the whole craft with materials / craft. Most
     -- recipes make one item; some produce a fixed batch instead.
@@ -3341,7 +3340,7 @@ function Module:RefreshRecipeDetails()
     y = y + 22
 
     local hasUnsupportedSelection = false
-    local showPrices = aux ~= nil or itemDB ~= nil
+    local showPrices = auctions ~= nil or itemDB ~= nil
     local totalMaterialCost, pricedCount, missingPrices = 0, 0, 0
 
     for _, slot in ipairs(
@@ -3435,7 +3434,7 @@ function Module:RefreshRecipeDetails()
                 local unitPrice, source, age
                 if not hasAlternatives then
                     unitPrice, source, age =
-                        GetCraftReagentPrice(itemID, aux, itemDB)
+                        GetCraftReagentPrice(itemID, auctions, itemDB)
                 end
 
                 if unitPrice then

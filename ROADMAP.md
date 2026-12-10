@@ -302,3 +302,11 @@ for completed work rather than maintaining a second changelog.
   states. The owner confirms window toggles, screen-edge clamping and
   position persistence after reload. Checkbox hover is present but
   barely perceptible; revisit its opacity only if requested.
+
+### Auction history import and price consumers
+
+- [ ] Verify 0.13.0 explicit current-market Aux v3 import, reload and
+  duplicate guard, native price precedence and suffix identity; confirm
+  the 0.3.3 tooltip line and 0.3.18 Professions prices with Aux disabled.
+  Imported daily lows are temporary reference estimates; no in-game
+  validation yet. Account valuation remains a separate integration.

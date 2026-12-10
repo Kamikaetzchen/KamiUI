@@ -139,8 +139,8 @@ function Module:Record(scope, row, source, observedAt, reference, coverage)
         day = { low = row.price, high = row.price }
         item.days[today] = day
     else
-        day.low = math.min(day.low, row.price)
-        day.high = math.max(day.high, row.price)
+        day.low = math.min(day.low or row.price, row.price)
+        day.high = math.max(day.high or row.price, row.price)
     end
     -- Prefer more complete observations on the same UTC day; only
     -- equally complete observations compete by time. Legacy references
@@ -150,10 +150,11 @@ function Module:Record(scope, row, source, observedAt, reference, coverage)
         coverage = coverage or 1
         local previous = day.reference and (day.referenceCoverage or 1)
         if self:IsNumber(coverage) and coverage > 0 and coverage <= 1
-            and (not previous or coverage > previous
+            and (day.importedReference or not previous or coverage > previous
                 or (coverage == previous
                     and (not day.referenceAt or observedAt >= day.referenceAt))) then
             day.reference = reference
+            day.importedReference = nil
             day.referenceAt = observedAt
             day.referenceCoverage = coverage
             savedReference = true
@@ -195,6 +196,44 @@ function Module:GetPrice(itemID, name, scope)
     if not item then return nil end
     local usual, days = self:GetUsual(item)
     return item.latest, usual, item.seenAt, item.quantity, days, item.source
+end
+
+-- Shared read-only lookup for item links or plain item IDs. Never fall
+-- back from a named suffix variant to the unsuffixed item price.
+function Module:GetItemPrices(item)
+    local id, name
+    if self:IsString(item) then
+        id = tonumber(item:match("item:(%d+)")) or tonumber(item)
+        name = item:match("|h%[(.-)%]|h")
+        -- An item string without a name may contain a suffix. Resolve
+        -- it via the client, not via a plain ID fallback.
+        if id and not name and item:find("item:", 1, true) then
+            name = UI:SafeCall((C_Item and C_Item.GetItemInfo) or GetItemInfo,
+                item)
+            if not self:IsString(name) then return nil end
+        end
+    elseif self:IsNumber(item) then
+        id = item
+    end
+    if not self:IsNumber(id) or id <= 0 or id % 1 ~= 0 then return nil end
+    if not self:IsString(name) then
+        name = UI:SafeCall((C_Item and C_Item.GetItemNameByID), id)
+        if not self:IsString(name) then
+            name = UI:SafeCall((C_Item and C_Item.GetItemInfo) or GetItemInfo,
+                id)
+        end
+    end
+    if not self:IsString(name) then return nil end
+    return self:GetPrice(id, name)
+end
+
+-- Same price/age calling convention as the former Aux provider.
+function Module:GetLatestPrice(item)
+    local latest, _, seenAt = self:GetItemPrices(item)
+    if not latest then return nil end
+    local age = seenAt and math.max(0,
+        math.floor(self:Now() / DAY) - math.floor(seenAt / DAY))
+    return latest, age
 end
 
 -- Use already observed names; never send a query on each keystroke.

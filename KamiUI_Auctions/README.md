@@ -504,3 +504,22 @@ normal and paged search results, item cache, rate limit/cooldown and
 server timeouts, market key, full scan indexing and buyout units,
 partial scan handling, reload persistence, daily reference calculation
 and native AH availability. Avoid competing AH queries during tests.
+
+## Aux migration and shared prices
+
+Enable auxForever for one login, close the AH, then run
+`/kami auctions importaux`. It reads only version-3 local history for
+exactly the current market, in bounded batches. Disable Aux after
+completion and reload to persist KamiUI prices normally. Missing names,
+invalid and out-of-window rows are skipped; no synthetic auction IDs or
+quantities. Local calendar day labels map to UTC day indices (approximate
+at midnight); absent observation times have day precision. Import daily
+market values or lows as provisional reference points, filling only
+missing references. Any own observation takes precedence, including a
+later estimated reference. The existing EMA ages imported values out.
+No live purchase authorization, catalogue keys or scan cooldown changes.
+`GetItemPrices(item)` accepts full links or plain IDs; `GetLatestPrice(item)`
+returns copper and age in calendar days for Professions. Tooltips show
+`AH Price: 33s39c (155% of 21s50c)` when both prices exist. No Aux runtime
+dependency after migration. Test import, reload, repeat protection,
+market mismatch, suffix variants, tooltip duplication and crafting costs.

@@ -348,3 +348,13 @@ and relevant normal/combat/offline cases. Use available syntax/static checks
 and tests; explicitly distinguish those from actual in-game verification.
 The owner tests the addon in the Forever client. Retain existing behavior
 unless changing it is the requested task.
+
+### Auction price consumers and migration
+
+Professions and Tooltips optionally resolve Auctions through the core
+module registry; use its link/ID price lookup, not raw SavedVariables.
+The explicit Aux v3 migration fills missing daily references only and
+never replaces native latest observations. Imported points may be daily
+lows rather than quartiles; native references always replace them.
+Preserve market scope and full suffix names, use no imported live auction
+identity, and never query the AH to import. See Auctions README.

@@ -738,3 +738,11 @@ selection for secret UnitInRange results, including the validity
 flag; do not treat unsupported/non-group range checks as definite
 out of range. This is the client's general range check, not the
 range of a selected healing or offensive spell.
+
+### Auction item prices
+
+Append one item tooltip line: AH Price: 33s39c (155% of 21s50c).
+Use gold label, shared currency suffix colors and green/red percentage
+below/above 100%; omit the comparison when Usual is unknown. Use
+KamiUI Auctions for existing Professions AH prices and preserve vendor
+selection and missing-price handling.

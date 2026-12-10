@@ -1954,6 +1954,44 @@ function Module:AppendItemLevel(tooltip, data)
     )
 end
 
+function Module:AppendAuctionPrice(tooltip, data)
+    local auctions = UI:GetModule("Auctions")
+    if not auctions or not auctions.GetItemPrices or not tooltip
+        or not tooltip.AddLine then return end
+    local link = data and data.hyperlink
+    if not UI:CanAccessValue(link) or type(link) ~= "string" then
+        link = nil
+        if tooltip.GetItem then
+            local _, value = UI:SafeCall(tooltip.GetItem, tooltip)
+            if UI:CanAccessValue(value) and type(value) == "string" then
+                link = value
+            end
+        end
+    end
+    -- Require an actual item hyperlink to avoid pricing an unknown suffix.
+    if not link or not link:match("|Hitem:%d+") then return end
+    local latest, usual = auctions:GetItemPrices(link)
+    if not auctions:IsNumber(latest) or latest <= 0 then return end
+    for index = 1, tooltip.NumLines and tooltip:NumLines() or 0 do
+        local line = GetTooltipLine(tooltip, "left", index)
+        local value = line and line.GetText and UI:SafeCall(line.GetText, line)
+        if UI:CanAccessValue(value) and type(value) == "string"
+            and StripColorCodes(value):match("^AH Price:") then return end
+    end
+    local function Money(value)
+        return (auctions:Money(value):gsub("%s+", ""))
+    end
+    local text = Colorize("AH Price:", Palette.gold) .. " " .. Money(latest)
+    if auctions:IsNumber(usual) and usual > 0 then
+        local percent = math.floor(latest / usual * 100 + 0.5)
+        local color = percent < 100 and Palette.success
+            or percent > 100 and Palette.difficulty.veryHard or Palette.text
+        text = text .. " (" .. Colorize(percent .. "%", color)
+            .. " of " .. Money(usual) .. ")"
+    end
+    tooltip:AddLine(text, 1, 1, 1)
+end
+
 local function InstallItemLevelHook()
     if Module.itemLevelHookInstalled then return end
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
@@ -1964,6 +2002,7 @@ local function InstallItemLevelHook()
             function(tooltip, data)
                 ColorItemTooltip(tooltip, data)
                 Module:AppendItemLevel(tooltip, data)
+                Module:AppendAuctionPrice(tooltip, data)
             end
         )
     elseif GameTooltip and GameTooltip.HookScript
@@ -1973,6 +2012,7 @@ local function InstallItemLevelHook()
         GameTooltip:HookScript("OnTooltipSetItem", function(tooltip)
             ColorItemTooltip(tooltip)
             Module:AppendItemLevel(tooltip)
+            Module:AppendAuctionPrice(tooltip)
         end)
     end
 end

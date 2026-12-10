@@ -2,10 +2,10 @@
 ## Title: KamiUI - Professions
 ## Notes: Flat profession overview and crafting UI for KamiUI
 ## Author: Kami Katze
-## Version: 0.3.17
+## Version: 0.3.18
 ## IconTexture: Interface\Icons\Trade_BlackSmithing
 ## RequiredDeps: KamiUI
-## OptionalDeps: auxForever, ItemDB
+## OptionalDeps: KamiUI_Auctions, ItemDB
 
 Professions.lua
 Frame.lua
