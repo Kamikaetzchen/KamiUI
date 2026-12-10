@@ -185,7 +185,14 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   this API, so exact delta reconciliation is not possible. The status
   line shows elapsed time, server wait, settling count, reading
   progress, metadata retry, local reread and saving stages.
-  Temporary full-scan diagnostics print automatically for manual scans:
+  Full-scan diagnostics are collected automatically for manual scans
+  in KamiUIDB.auctions.lastFullScanLog (latest scan only, bounded to
+  2000 lines). Open /kami auctions scanlog to select and copy the log
+  immediately, even after closing the AH. The chat shows only one
+  terminal summary with the command; periodic status remains in the AH.
+  SavedVariables reach disk on normal reload/logout, not at scan end.
+  A normal logout/reload during a scan records an interrupted outcome.
+  The trace contains:
   elapsed phase transitions, ReplicateItems pcall result, native
   throttle/replicate event counts, buffer count changes, 10s progress,
   bounded samples and totals of read failures by reason, phase times,

@@ -80,8 +80,12 @@ and query-error diagnostics. No purchase or scheduling changes.
   Verify 600s reply / 300s local read budgets, bounded local rereads
   on count/sample changes, partial fallback, per-item unread guards,
   no duplicate quantities, stable commit and unchanged 900s cooldown.
-  Keep temporary diagnostics on success and failure. Never retry
+  Keep diagnostics on success and failure. Never retry
   ReplicateItems or mix incomplete generations.
+- [ ] Verify 0.11.3 latest full-scan trace in SavedVariables, terminal
+  summary only in chat, /kami auctions scanlog copy dialog, error and
+  close/logout finalization, persistence after reload and bounded
+  retention. No changes to scan processing or request accounting.
 - [ ] Verify 0.10.0 Sell eligibility: owner saw an empty inventory and
   generic failure even for Runecloth. Correct native token truthiness,
   documented key defaults and item-info fallback; check diagnostic

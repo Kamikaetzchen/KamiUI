@@ -1284,3 +1284,69 @@ UI:RegisterCommand("auctions", "show", function()
 end, "Open Auctions")
 UI:RegisterCommand("auctions", "scan", function() Module:FullScan() end,
     "Request full auction scan")
+
+
+-- Independent, copyable diagnostic window. It does not own the AH
+-- interaction and closing it must not close the auctioneer session.
+function Module:ShowFullScanLog()
+    local log = self:GetDatabase().lastFullScanLog
+    if type(log) ~= "table" or type(log.lines) ~= "table" then
+        print("KamiUI: No full scan diagnostics recorded yet.")
+        return
+    end
+    local dialog = self.fullScanLogFrame
+    if not dialog then
+        local header
+        dialog, header = Components:CreateWindow("KamiUIFullScanLogFrame", {
+            metallic = true, width = 680, height = 440, strata = "DIALOG",
+            backgroundColor = Palette.window.neutral,
+            borderColor = GOLD_TINT,
+            header = { title = "Full Scan Diagnostics", height = 32 },
+        })
+        dialog:SetPoint("CENTER", UIParent, "CENTER")
+        Components:CreateHeaderCloseButton(header, {
+            metallic = true, frameColor = GOLD_TINT,
+            clicks = { "LeftButtonUp" },
+            onClick = function() dialog:Hide() end,
+        })
+        local hint = Label(dialog, 11, Palette.muted)
+        hint:SetPoint("TOPLEFT", dialog, "TOPLEFT", 12, -38)
+        hint:SetText("Ctrl+A, Ctrl+C to copy. Reopen to refresh the log.")
+        local scroll = CreateFrame("ScrollFrame", nil, dialog,
+            "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", dialog, "TOPLEFT", 12, -61)
+        scroll:SetPoint("BOTTOMRIGHT", dialog, "BOTTOMRIGHT", -30, 12)
+        local edit = CreateFrame("EditBox", nil, scroll)
+        edit:SetMultiLine(true)
+        edit:SetAutoFocus(false)
+        edit:SetFontObject(ChatFontNormal)
+        edit:SetWidth(630)
+        edit:SetHeight(1)
+        edit:SetTextInsets(3, 3, 3, 3)
+        edit:SetScript("OnEscapePressed", function() dialog:Hide() end)
+        scroll:SetScrollChild(edit)
+        dialog.edit, dialog.scroll = edit, scroll
+        dialog:SetScript("OnHide", function() edit:ClearFocus() end)
+        Components:RegisterEscapeClose(dialog)
+        self.fullScanLogFrame = dialog
+    end
+    local parts = {}
+    if not log.finished then
+        parts[#parts + 1] = "Scan still running or interrupted before completion."
+    end
+    if (log.omitted or 0) > 0 then
+        parts[#parts + 1] = tostring(log.omitted) .. " older log lines omitted."
+    end
+    for _, line in ipairs(log.lines) do parts[#parts + 1] = line end
+    dialog:Show()
+    dialog:Raise()
+    dialog.edit:SetText(table.concat(parts, "\n"))
+    dialog.edit:SetCursorPosition(0)
+    dialog.scroll:SetVerticalScroll(0)
+    dialog.edit:SetFocus()
+    dialog.edit:HighlightText()
+end
+
+UI:RegisterCommand("auctions", "scanlog", function()
+    Module:ShowFullScanLog()
+end, "Copy latest full scan diagnostics")

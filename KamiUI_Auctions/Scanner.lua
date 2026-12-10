@@ -13,13 +13,21 @@ local FULL_RESTART_LIMIT = 2
 local FULL_CHUNK_LIMIT = 1500
 local FULL_CHUNK_SECONDS = 0.006
 local FULL_TRACE_INTERVAL = 10
+local FULL_LOG_LIMIT = 2000
 
--- Temporary diagnostic trace for explicitly requested full scans only.
--- Native throttle events are shared observations, not request IDs.
+-- Keep only the latest manual scan. The table is already in
+-- SavedVariables while running, so an interrupted scan is recoverable
+-- on the next normal logout/reload. Never serialize raw auction rows.
 local function FullTrace(job, message)
-    if not job or job.kind ~= "full" then return end
-    print(string.format("|cffffd700KamiUI Full Scan|r +%.2fs [%s] %s",
-        GetTime() - job.createdAt, job.phase, message))
+    if not job or job.kind ~= "full" or not job.debugLog
+        or job.debugLog.finished then return end
+    local log = job.debugLog
+    if #log.lines >= FULL_LOG_LIMIT then
+        table.remove(log.lines, 2)
+        log.omitted = (log.omitted or 0) + 1
+    end
+    log.lines[#log.lines + 1] = string.format("+%.2fs [%s] %s",
+        GetTime() - job.createdAt, job.phase, message:sub(1, 2000))
 end
 
 local function FullCounters(values)
@@ -43,7 +51,8 @@ local function FullPhase(job, now)
 end
 
 local function FullReport(job, message)
-    if not job or job.kind ~= "full" then return end
+    if not job or job.kind ~= "full" or not job.debugLog
+        or job.debugLog.finished then return end
     local now = GetTime()
     FullPhase(job, now)
     local times = job.debugPhaseTimes
@@ -66,6 +75,10 @@ local function FullReport(job, message)
         tostring(job.unread or "-"), job.keys and #job.keys or "-",
         tostring(job.learnedKeys or "-"), job.debugReferences or 0,
         job.debugPartialGroups or 0))
+    job.debugLog.finished = true
+    job.debugLog.summary = message
+    print("|cffffd700KamiUI Full Scan|r " .. message
+        .. " Copy diagnostics: /kami auctions scanlog")
 end
 -- Local conservative ceiling across all AH request attempts. The
 -- documented 100/minute limit concerns detailed search calls; native
@@ -256,6 +269,16 @@ function Module:StartJob(kind, query, delay)
     }
     self.job = job
     if kind == "full" then
+        local getMetadata = C_AddOns and C_AddOns.GetAddOnMetadata
+            or GetAddOnMetadata
+        local version = UI:SafeCall(getMetadata, "KamiUI_Auctions", "Version")
+        local log = {
+            lines = { "KamiUI Auctions " .. (self:IsString(version)
+                and version or "unknown") .. " - Full Scan" },
+            finished = false,
+        }
+        job.debugLog = log
+        self:GetDatabase().lastFullScanLog = log
         job.debugPhaseTimes, job.debugEvents, job.debugFailures = {}, {}, {}
         job.debugNextProgress = now + FULL_TRACE_INTERVAL
         FullPhase(job, now)
@@ -1714,12 +1737,17 @@ local function ReportQueryError(job, event, action, ...)
     local sinceSend = job.phase == "reply" and job.sentAt
         and tostring(math.floor((now - job.sentAt) * 1000 + 0.5)) .. "ms"
         or "-"
-    print("|cffffd700KamiUI AH|r " .. event
+    local message = event
         .. " (" .. (#args > 0 and table.concat(args, ",") or "no args")
         .. ")" .. (name and (" [" .. name .. "]") or "")
         .. " | " .. job.kind .. "/" .. job.phase
         .. " | Job: " .. age .. "ms | Since send: " .. sinceSend
-        .. " | " .. action)
+        .. " | " .. action
+    if job.kind == "full" then
+        FullTrace(job, message)
+    else
+        print("|cffffd700KamiUI AH|r " .. message)
+    end
 end
 
 UI:RegisterEvent("AUCTION_HOUSE_BROWSE_FAILURE", function(event, ...)
@@ -1849,6 +1877,10 @@ UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     Module.resultScope = nil
     Module:SetStatus("Auction house closed.")
     if Module.frame then Module.frame:Hide() end
+end)
+
+UI:RegisterEvent("PLAYER_LOGOUT", function()
+    FullReport(Module.job, "Logout/reload interrupted full scan.")
 end)
 
 UI:RegisterEvent("PLAYER_LOGIN", function() Module:PrunePrices() end)

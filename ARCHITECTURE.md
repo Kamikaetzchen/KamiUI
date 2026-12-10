@@ -158,6 +158,14 @@ Temporary manual-full-scan traces report elapsed phases, native event
 counts, buffer changes, bounded failure samples/totals and commit
 counts; never infer request identity or server download progress.
 Diagnostics include raw sample check counts; purchase handling is unchanged.
+Store the latest manual full-scan log in the existing account-wide
+Auctions SavedVariables while running, bounded to 2000 lines. Finalize
+on success, failure, AH close or logout/reload. Capture full-scan
+query errors in the same trace; leave normal query/purchase logging
+unchanged. Only the terminal summary is printed to chat. A separate
+copyable /kami auctions scanlog window reads the current saved log
+without owning or closing the AH interaction. Disk persistence is
+managed by the client on reload/logout.
 Persist full native ItemKeys in a separate market-scoped catalogue;
 do not collapse variants into historical price identities. Replicate
 snapshots stage candidates from actual item links and local item levels
