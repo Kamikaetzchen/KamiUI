@@ -144,8 +144,13 @@ the count-settle timer. A changed count or raw-row sample mismatch
 triggers at most two local rereads, never new ReplicateItems requests.
 Keep up to 16 distributed samples (item ID, stack count, raw buyout);
 check periodically and before commit. Sampling is not proof of
-immutability. Retry unresolved indices for up to 120s, stopping
-after 15s without progress; remove each successful index once. No unique auction IDs
+immutability. Retry unresolved indices strictly for up to 60s or
+until progress falls below 0.1% of the full buffer per rolling ~10s.
+Then run at most two fallback passes over remaining indices; accept
+incomplete rows only with validated price/quantity and native identity.
+Reject uncertain zero buyouts or unconfirmed gear variants; do not
+learn native ItemKeys from incomplete rows. Remove successful indices
+once. Sample raw fields even without complete metadata. No unique auction IDs
 are exposed; never merge different passes' quantities. On repeated
 changes or local timeout, retain the most readable single pass as
 partial observations without daily references. For stable fully traversed
@@ -163,7 +168,9 @@ update cadence rather than refreshing the whole UI per chunk.
 Temporary manual-full-scan traces report elapsed phases, native event
 counts, buffer changes, bounded failure samples/totals and commit
 counts; never infer request identity or server download progress.
-Diagnostics include raw sample check counts; purchase handling is unchanged.
+Diagnostics include raw sample checks, initial incomplete counts,
+fallback recovery counts/percentage and final rejection reasons;
+purchase handling is unchanged.
 Store the latest manual full-scan log in the existing account-wide
 Auctions SavedVariables while running, bounded to 2000 lines. Finalize
 on success, failure, AH close or logout/reload. Capture full-scan

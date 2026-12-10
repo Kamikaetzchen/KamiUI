@@ -169,10 +169,17 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   item-key candidates independently of price groups. Stabilize by
   count only: same-count replicate events may be item-cache updates
   and must not interrupt reading. Collect unreadable indices and
-  retry only those in time-budgeted rounds for up to 120 seconds
-  (stop early after 15 seconds without another readable listing),
-  requesting missing item metadata once per ID per pass. Never
-  aggregate an index twice. A changed count or a mismatch in sampled
+  retry only those in time-budgeted rounds for up to 60 seconds,
+  stopping early if strict reads gain less than 0.1% of the entire
+  buffer per rolling ~10s (one-second samples). Request missing item
+  metadata once per ID per pass. Then run up to two bounded fallback
+  passes over unresolved indices only, still preferring hasAllInfo.
+  For incomplete rows require a valid ID, positive integer count
+  and buyout, and an actual matching link/name or a native name for
+  known non-gear class. Never infer a missing variant name or accept
+  an unconfirmed zero buyout. Optional icon/quality and owner fields
+  do not gate historical prices; incomplete rows do not learn ItemKeys.
+  Never aggregate an index twice. A changed count or a mismatch in sampled
   raw item ID, stack count or buyout triggers a bounded local reread
   (up to two) of the existing client buffer, never a new server request.
   Samples are bounded (16) and cannot prove snapshot immutability.
@@ -187,7 +194,7 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   disqualify all references. No auction IDs are exposed by
   this API, so exact delta reconciliation is not possible. The status
   line shows elapsed time, server wait, settling count, reading
-  progress, metadata retry, local reread and saving stages.
+  progress, metadata retry, fallback, local reread and saving stages.
   Full-scan diagnostics are collected automatically for manual scans
   in KamiUIDB.auctions.lastFullScanLog (latest scan only, bounded to
   2000 lines). Open /kami auctions scanlog to select and copy the log
@@ -199,7 +206,9 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   elapsed phase transitions, ReplicateItems pcall result, native
   throttle/replicate event counts, buffer count changes, 10s progress,
   bounded samples and totals of read failures by reason, phase times,
-  distinct missing item IDs, retry stop reason, complete/estimated
+  distinct missing item IDs, retry stop reason, initial incomplete/pending
+  counts, fallback input and recovery percentage, late complete vs
+  usable incomplete rows, final rejection reasons, complete/estimated
   references saved, retained better references, and partial group counts.
   Native events are shared
   observations, not unique request IDs; the API exposes no download

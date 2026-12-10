@@ -69,17 +69,20 @@ and query-error diagnostics. No purchase or scheduling changes.
   Check partial gold highlights and manual quantity changes.
 - [x] Owner confirmed Characters 0.5.8 Stats scrollbar now works
   in both directions. Wider shared hit areas were already confirmed.
-- [ ] Verify 0.12.0 full scan and Usual Price. Owner supplied a
-  successful 0.11.3 trace: 321510/344908 readable in 152.74s,
-  577783 replicate updates, 149 sample checks, zero rereads.
-  Retry recovered 66614 listings in 30s but only 16 of 27076
-  price groups qualified for complete references. Now allow 120s
-  metadata retries with 15s no-progress stop; verify 75% per-ID
-  coverage, unknown-ID and abandoned-pass guards, complete vs estimated
-  reference counters, same-day quality precedence, chronological EMA
-  with alpha .25, missing-day handling and legacy reference retention.
-  Preserve 600s reply / 300s local read budgets, bounded local rereads,
-  no duplicate quantities and 900s cooldown. Never retry ReplicateItems.
+- [ ] Verify 0.12.1 full scan fallback and Usual Price. Owner's
+  0.12.0 trace: 340561/349577 readable in 252.70s, no rereads,
+  9016 unresolved across 6996 known IDs, 28104 new references
+  (706 complete, 27398 estimated). Strict retry gains became tiny
+  after ~40s. Cap strict retries at 60s with rolling 0.1%/10s
+  progress threshold; run two final bounded fallback passes over
+  unresolved indices. Validate useful incomplete price/identity fields,
+  reject ambiguous variants/zero buyouts, check recovery/rejection
+  counters and ensure no duplicate counts or incomplete key learning.
+  Verify 75% per-ID coverage, unknown-ID and abandoned-pass guards,
+  same-day quality precedence, chronological EMA with alpha .25,
+  missing-day handling and legacy reference retention. Preserve
+  600s reply / 300s local read budgets, bounded local rereads and
+  900s cooldown. Never retry ReplicateItems.
 - [ ] Owner confirmed /kami auctions scanlog copy works. Verify
   persistence after reload, error/close/logout finalization and
   bounded retention.

@@ -5,8 +5,10 @@ local Clock = GetTimePreciseSec or GetTime
 local COOLDOWN = 900
 local FULL_REPLY_TIMEOUT = 600
 local FULL_READ_TIMEOUT = 300
-local FULL_METADATA_TIMEOUT = 120
-local FULL_METADATA_STALL = 15
+local FULL_METADATA_TIMEOUT = 60
+local FULL_PROGRESS_WINDOW = 10
+local FULL_PROGRESS_FRACTION = 0.001
+local FULL_FALLBACK_PASSES = 2
 local FULL_REFERENCE_COVERAGE = 0.75
 local FULL_SAMPLE_LIMIT = 16
 local FULL_SAMPLE_INTERVAL = 2
@@ -80,6 +82,20 @@ local function FullReport(job, message)
         job.debugCompleteReferences or 0, job.debugEstimatedReferences or 0,
         job.debugPartialGroups or 0, job.debugRetainedReferences or 0,
         job.debugNoReference or 0))
+    if job.initialPending ~= nil then
+        local initial = job.fallbackInitial or 0
+        local complete = job.fallbackComplete or 0
+        local incomplete = job.fallbackIncomplete or 0
+        local recovered = complete + incomplete
+        FullTrace(job, string.format(
+            "initial harvest: hasAllInfo not true=%d; pending=%d; "
+            .. "fallback input=%d; recovered=%d (%.2f%%); "
+            .. "late complete=%d; usable despite incomplete=%d; "
+            .. "fallback unresolved=%d",
+            job.initialIncomplete or 0, job.initialPending,
+            initial, recovered, initial > 0 and recovered * 100 / initial or 0,
+            complete, incomplete, initial - recovered))
+    end
     job.debugLog.finished = true
     job.debugLog.summary = message
     print("|cffffd700KamiUI Full Scan|r " .. message
@@ -291,8 +307,11 @@ function Module:StartJob(kind, query, delay)
             .. FULL_REPLY_TIMEOUT .. "/" .. FULL_READ_TIMEOUT
             .. "s; settle limit=" .. FULL_SETTLE_TIMEOUT
             .. "s; metadata limit=" .. FULL_METADATA_TIMEOUT
-            .. "s; stall=" .. FULL_METADATA_STALL .. "s; reference coverage="
-            .. FULL_REFERENCE_COVERAGE * 100 .. "%; native ready=" .. tostring(self:GetNativeRequestReady()))
+            .. "s; progress window=" .. FULL_PROGRESS_WINDOW
+            .. "s; minimum progress=" .. FULL_PROGRESS_FRACTION * 100
+            .. "%; fallback passes=" .. FULL_FALLBACK_PASSES
+            .. "; reference coverage=" .. FULL_REFERENCE_COVERAGE * 100
+            .. "%; native ready=" .. tostring(self:GetNativeRequestReady()))
     end
     self.purchaseSnapshot = nil
     if kind == "browse" then
@@ -926,16 +945,19 @@ end
 
 -- ReplicateItems has a 0-based index and 18 return values. UI:SafeCall
 -- returns only eight values, so use pcall directly for this API.
-local function ReadListing(index)
+local function ReadListing(index, allowIncomplete)
     local ok, name, icon, count, quality, _, _, _, _, _, buyout,
         _, _, _, _, _, _, id, complete =
         pcall(C_AuctionHouse.GetReplicateItemInfo, index)
     local knownID = ok and Module:IsNumber(id) and id > 0
         and id % 1 == 0 and id or nil
     if not ok then return nil, knownID, "GetReplicateItemInfo error" end
-    if not UI:CanAccessValue(complete) or complete ~= true then
+    local flagReadable = UI:CanAccessValue(complete)
+    local incomplete = not flagReadable or complete ~= true
+    if incomplete and not allowIncomplete then
         return nil, knownID, "hasAllInfo not true"
     end
+    if not flagReadable then return nil, knownID, "unreadable hasAllInfo" end
     if not knownID then return nil, nil, "invalid itemID" end
     if not Module:IsNumber(count) or count <= 0 or count % 1 ~= 0 then
         return nil, knownID, "invalid count"
@@ -943,9 +965,37 @@ local function ReadListing(index)
     if not Module:IsNumber(buyout) or buyout < 0 or buyout % 1 ~= 0 then
         return nil, knownID, "invalid buyout"
     end
-    -- Bid-only listings still contain catalogue identities.
+    -- A zero buyout in an incomplete row might be a placeholder.
+    -- Do not turn it into a confirmed bid-only observation.
+    if incomplete and buyout == 0 then
+        return nil, knownID, "unconfirmed zero buyout"
+    end
+    -- Bid-only complete listings still contain catalogue identities.
     local link = API("GetReplicateItemLink", index)
-    name = NameFromLink(link) or name
+    local linkName = NameFromLink(link)
+    if incomplete then
+        if Module:IsString(link) then
+            local linkID = tonumber(link:match("|Hitem:(%d+)[:|]"))
+            if linkID ~= knownID or not Module:IsString(linkName) then
+                return nil, knownID, "invalid item link identity"
+            end
+        else
+            -- Do not replace a potentially suffixed gear name with
+            -- the base name obtained from GetItemInfo(itemID).
+            if not Module:IsString(name) then
+                return nil, knownID, "missing item name"
+            end
+            local instant = C_Item and C_Item.GetItemInfoInstant
+            local _, _, _, _, _, class = UI:SafeCall(instant, knownID)
+            local classes = Enum and Enum.ItemClass
+            if not classes or not Module:IsNumber(class)
+                or class == classes.Weapon or class == classes.Armor
+                or class == classes.Battlepet then
+                return nil, knownID, "unconfirmed variant without link"
+            end
+        end
+    end
+    name = linkName or name
     if not Module:IsString(name) then
         return nil, knownID, "missing item name"
     end
@@ -955,7 +1005,7 @@ local function ReadListing(index)
         icon = Module:IsNumber(icon) and icon or nil,
         quality = Module:IsNumber(quality) and quality or nil,
         price = math.ceil(buyout / count), quantity = count,
-        replicateBuyout = buyout,
+        replicateBuyout = buyout, incomplete = incomplete,
     }
 end
 
@@ -1061,11 +1111,11 @@ end
 local function CheckSamples(job)
     for _, sample in pairs(job.samples) do
         local ok, _, _, count, _, _, _, _, _, _, buyout,
-            _, _, _, _, _, _, id, complete =
+            _, _, _, _, _, _, id =
             pcall(C_AuctionHouse.GetReplicateItemInfo, sample.index)
-        if ok and UI:CanAccessValue(complete) and complete == true
-            and Module:IsNumber(id) and Module:IsNumber(count)
-            and Module:IsNumber(buyout) then
+        if ok and Module:IsNumber(id) and id > 0 and id % 1 == 0
+            and Module:IsNumber(count) and count > 0 and count % 1 == 0
+            and Module:IsNumber(buyout) and buyout >= 0 and buyout % 1 == 0 then
             job.debugSampleChecks = (job.debugSampleChecks or 0) + 1
             if id ~= sample.id or count ~= sample.count
                 or buyout ~= sample.buyout then
@@ -1075,20 +1125,22 @@ local function CheckSamples(job)
     end
 end
 
-local function TakeListing(job, index)
-    local row, id, reason = ReadListing(index)
+local function TakeListing(job, index, allowIncomplete)
+    local row, id, reason = ReadListing(index, allowIncomplete)
     if row then
         RememberSample(job, index, row)
-        CaptureSnapshotKey(job, row)
+        -- Relax only historical price reads, never native key learning.
+        if not row.incomplete then CaptureSnapshotKey(job, row) end
         if row.price == 0 then
-            return true, row.itemID -- no buyout observation
+            return true, row.itemID, "complete" -- no buyout observation
         end
         local price, qty = row.price, row.quantity
         local key = Module:PriceKey(row.itemID, row.name)
         if key and Collect(job, row) then
             local group = job.groups[key]
             group.tiers[price] = (group.tiers[price] or 0) + qty
-            return true, row.itemID
+            return true, row.itemID,
+                row.incomplete and "incomplete" or "complete"
         end
         id, reason = row.itemID, "invalid price key"
     end
@@ -1107,7 +1159,7 @@ local function TakeListing(job, index)
             UI:SafeCall(C_Item.RequestLoadItemDataByID, id)
         end
     end
-    return false, id
+    return false, id, reason
 end
 
 local function CountReadable(job, id)
@@ -1121,32 +1173,48 @@ local function Harvest(job)
     while job.index < stop do
         local index = job.index
         job.index = job.index + 1
-        local ok, id = TakeListing(job, index)
+        local ok, id, reason = TakeListing(job, index)
         if ok then
             CountReadable(job, id)
         else
             job.pending[#job.pending + 1] = index
             job.pendingIDs[index] = id or false
+            if reason == "hasAllInfo not true" then
+                job.initialIncomplete = job.initialIncomplete + 1
+            end
         end
         if job.index % 25 == 0
             and Clock() - started >= FULL_CHUNK_SECONDS then break end
     end
 end
 
-local function RetryListings(job)
+local function RetryListings(job, fallback)
     local stop = math.min(#job.pending, job.retryIndex + FULL_CHUNK_LIMIT - 1)
     local started = Clock()
-    while job.retryIndex <= stop and GetTime() < job.metadataDeadline do
+    while job.retryIndex <= stop
+        and (fallback or GetTime() < job.metadataDeadline) do
         local index = job.pending[job.retryIndex]
         job.retryIndex = job.retryIndex + 1
-        local ok, id = TakeListing(job, index)
-        if ok then
-            CountReadable(job, id)
-            job.metadataProgressAt = GetTime()
-            job.pendingIDs[index] = nil
-        else
-            job.retryPending[#job.retryPending + 1] = index
-            if id then job.pendingIDs[index] = id end
+        -- A switch to fallback may occur halfway through a retry
+        -- round. Its input still includes already resolved indices.
+        if job.pendingIDs[index] ~= nil then
+            local ok, id, result = TakeListing(job, index, fallback)
+            if ok then
+                CountReadable(job, id)
+                job.pendingIDs[index] = nil
+                if fallback then
+                    if result == "incomplete" then
+                        job.fallbackIncomplete = job.fallbackIncomplete + 1
+                    else
+                        job.fallbackComplete = job.fallbackComplete + 1
+                    end
+                    job.fallbackReasons[index] = nil
+                end
+            else
+                job.retryPending[#job.retryPending + 1] = index
+                if id then job.pendingIDs[index] = id end
+                if fallback then job.fallbackReasons[index] = result end
+            end
         end
         if job.retryIndex % 25 == 0
             and Clock() - started >= FULL_CHUNK_SECONDS then break end
@@ -1163,13 +1231,60 @@ local function StartRetry(job, pending, round)
     if round == 1 then
         job.metadataDeadline = math.min(job.readDeadline,
             now + FULL_METADATA_TIMEOUT)
-        job.metadataProgressAt = now
+        job.progressHistory = { { at = now, readable = job.readable } }
+        job.nextProgressSample = now + 1
     end
     -- Give item cache events a chance to arrive between complete rounds.
     job.retryAfter = now + 0.25
     FullPhase(job, now)
-    FullTrace(job, string.format("metadata retry round %d: %d pending; %.1fs left",
-        round, #pending, math.max(0, job.metadataDeadline - now)))
+    if round == 1 or round % 10 == 0 then
+        FullTrace(job, string.format(
+            "metadata retry round %d: %d pending; %.1fs left",
+            round, #pending, math.max(0, job.metadataDeadline - now)))
+    end
+end
+
+local function RetryStopReason(job, now)
+    if job.readable == job.count then return "all listings readable" end
+    if now >= job.metadataDeadline then return "metadata time limit" end
+    if now < job.nextProgressSample then return end
+    job.nextProgressSample = now + 1
+    local samples = job.progressHistory
+    samples[#samples + 1] = { at = now, readable = job.readable }
+    -- Keep the most recent sample at or before the rolling window.
+    -- Normalize the threshold for the actual elapsed sample interval.
+    while #samples > 1 and samples[2].at <= now - FULL_PROGRESS_WINDOW do
+        table.remove(samples, 1)
+    end
+    local first = samples[1]
+    local elapsed = now - first.at
+    if elapsed < FULL_PROGRESS_WINDOW then return end
+    local gained = job.readable - first.readable
+    local minimum = math.ceil(job.count * FULL_PROGRESS_FRACTION
+        * elapsed / FULL_PROGRESS_WINDOW)
+    if gained < minimum then
+        return string.format("slow progress: %d/%d listings in %.1fs",
+            gained, minimum, elapsed)
+    end
+end
+
+local function StartFallback(job, pending, round, reason)
+    local now = GetTime()
+    job.phase = "fallback"
+    job.pending, job.retryPending, job.retryIndex = pending, {}, 1
+    job.fallbackRound = round
+    job.retryAfter = now + (round == 1 and 0 or 0.25)
+    if round == 1 then
+        job.fallbackInitial = job.count - job.readable
+        job.fallbackReasons = {}
+        job.progressHistory = nil
+        FullPhase(job, now)
+        FullTrace(job, "metadata retry ended: " .. reason
+            .. "; unresolved=" .. job.fallbackInitial
+            .. "; strict recovery=" .. (job.initialPending - job.fallbackInitial))
+    end
+    FullTrace(job, string.format("fallback pass %d/%d: %d unresolved",
+        round, FULL_FALLBACK_PASSES, job.count - job.readable))
 end
 
 -- Only unresolved indices remain in this map. Successful retries
@@ -1190,9 +1305,19 @@ local function FinishMetadata(job, reason)
     end
     FullTrace(job, string.format(
         "metadata finished: %d unresolved; %d distinct missing item IDs; "
-        .. "%d unknown IDs; %d rounds; %s",
+        .. "%d unknown IDs; %d strict retry rounds; %s",
         job.unread, distinct, unknown, job.retryRound or 0, reason))
+    if job.fallbackRound then
+        local failures = {}
+        for index in pairs(job.pendingIDs) do
+            local why = job.fallbackReasons[index] or "not checked"
+            failures[why] = (failures[why] or 0) + 1
+        end
+        FullTrace(job, "remaining fallback rejection reasons: "
+            .. FullCounters(failures))
+    end
     job.pending, job.pendingIDs, job.retryPending = nil, nil, nil
+    job.fallbackReasons = nil
 end
 
 local function FullCount()
@@ -1214,7 +1339,11 @@ local function BeginHarvest(job, count, now)
     job.samples = {}
     job.sampleStride = math.max(1, math.ceil(count / FULL_SAMPLE_LIMIT))
     job.nextSampleCheck = now + FULL_SAMPLE_INTERVAL
-    job.metadataDeadline, job.metadataProgressAt = nil, nil
+    job.metadataDeadline, job.progressHistory = nil, nil
+    job.initialIncomplete, job.initialPending = 0, nil
+    job.fallbackInitial, job.fallbackRound = nil, nil
+    job.fallbackComplete, job.fallbackIncomplete = 0, 0
+    job.fallbackReasons, job.retryRound = nil, nil
     job.unknownUnread = nil
     job.observedAt = Module:Now()
     job.deadline = job.readDeadline
@@ -1232,6 +1361,11 @@ local function KeepBestPass(job)
     if job.bestPass and job.bestPass.readable >= job.readable then return end
     job.bestPass = {
         readable = job.readable, count = job.count, observedAt = job.observedAt,
+        initialIncomplete = job.initialIncomplete,
+        initialPending = job.initialPending,
+        fallbackInitial = job.fallbackInitial,
+        fallbackComplete = job.fallbackComplete,
+        fallbackIncomplete = job.fallbackIncomplete,
         groups = job.groups, keys = job.keys,
         catalogue = job.catalogue, catalogueKeys = job.catalogueKeys,
     }
@@ -1260,6 +1394,10 @@ local function SavePartial(job, reason)
     end
     job.readable, job.count = best.readable, best.count
     job.observedAt = best.observedAt
+    job.initialIncomplete, job.initialPending =
+        best.initialIncomplete, best.initialPending
+    job.fallbackInitial, job.fallbackComplete, job.fallbackIncomplete =
+        best.fallbackInitial, best.fallbackComplete, best.fallbackIncomplete
     job.groups, job.keys = best.groups, best.keys
     job.catalogue, job.catalogueKeys = best.catalogue, best.catalogueKeys
     job.unread = math.max(0, job.count - job.readable)
@@ -1290,6 +1428,8 @@ local function BufferChanged(job, now, count, reason)
     -- The prior pass is frozen in bestPass. Clear active progress;
     -- a later restart/timeout must not relabel it with a new count.
     job.readable, job.index = nil, nil
+    job.initialIncomplete, job.initialPending, job.fallbackInitial = nil, nil, nil
+    job.fallbackComplete, job.fallbackIncomplete = nil, nil
     job.groups, job.keys, job.catalogue, job.catalogueKeys = nil, nil, nil, nil
 end
 
@@ -1325,6 +1465,11 @@ function Module:GetFullScanStatus()
             "Item data retry %d: %d pending, %d readable (%s left)",
             job.retryRound, job.count - job.readable, job.readable,
             DurationText(job.metadataDeadline - now)) .. restart
+    elseif job.phase == "fallback" then
+        return prefix .. string.format(
+            "Fallback %d/%d: %d pending, %d recovered",
+            job.fallbackRound, FULL_FALLBACK_PASSES, job.count - job.readable,
+            job.fallbackComplete + job.fallbackIncomplete) .. restart
     elseif job.phase == "commit" then
         local partial = job.partialReason and "partial " or ""
         if job.commitIndex <= #job.keys then
@@ -1358,7 +1503,7 @@ function Module:Pump(job)
                 .. tostring(job.nativeSent) .. "; ack="
                 .. tostring(job.acknowledged) .. "; dirty=" .. tostring(job.dirty))
             if job.phase == "settle" or job.phase == "harvest"
-                or job.phase == "retry" then
+                or job.phase == "retry" or job.phase == "fallback" then
                 SavePartial(job, "local " .. job.phase .. " timeout")
                 if self.job == job then self:Wake(job) end
             else
@@ -1540,7 +1685,8 @@ function Module:Pump(job)
                 BeginHarvest(job, count, now)
             end
         end
-    elseif job.phase == "harvest" or job.phase == "retry" then
+    elseif job.phase == "harvest" or job.phase == "retry"
+        or job.phase == "fallback" then
         local count = FullCount()
         if count == nil then
             -- Do not advance indices against an unreadable buffer.
@@ -1552,7 +1698,7 @@ function Module:Pump(job)
             if job.phase == "harvest" then
                 Harvest(job)
             elseif now >= job.retryAfter then
-                RetryListings(job)
+                RetryListings(job, job.phase == "fallback")
             end
             -- A replicate event can be a cache update, not a new
             -- snapshot. Count and a bounded raw-row sample are the
@@ -1566,19 +1712,14 @@ function Module:Pump(job)
             else
                 now = GetTime()
                 local harvested = job.phase == "harvest" and job.index == job.count
-                local retryReason
-                if job.phase == "retry" then
-                    if job.readable == job.count then
-                        retryReason = "all listings readable"
-                    elseif now >= job.metadataDeadline then
-                        retryReason = "metadata time limit"
-                    elseif now - job.metadataProgressAt >= FULL_METADATA_STALL then
-                        retryReason = "no progress for " .. FULL_METADATA_STALL .. "s"
-                    end
-                end
-                local retried = retryReason ~= nil
+                local retryReason = job.phase == "retry"
+                    and RetryStopReason(job, now) or nil
+                local fallbackDone = job.phase == "fallback"
+                    and (job.readable == job.count
+                        or job.retryIndex > #job.pending)
                 local reason
-                if harvested or retried or now >= job.nextSampleCheck then
+                if harvested or retryReason or fallbackDone
+                    or now >= job.nextSampleCheck then
                     reason = CheckSamples(job)
                     job.nextSampleCheck = now + FULL_SAMPLE_INTERVAL
                 end
@@ -1590,14 +1731,36 @@ function Module:Pump(job)
                 elseif count ~= job.count or reason then
                     BufferChanged(job, now, count, reason)
                 elseif harvested then
+                    job.initialPending = #job.pending
+                    FullTrace(job, string.format(
+                        "initial harvest finished: %d readable; %d pending; "
+                        .. "hasAllInfo not true=%d",
+                        job.readable, job.initialPending, job.initialIncomplete))
                     if #job.pending > 0 then
                         StartRetry(job, job.pending, 1)
                     else
                         BeginCommit(job)
                     end
-                elseif retried then
-                    FinishMetadata(job, retryReason)
-                    BeginCommit(job)
+                elseif retryReason then
+                    if job.readable == job.count then
+                        FinishMetadata(job, retryReason)
+                        BeginCommit(job)
+                    else
+                        StartFallback(job, job.pending, 1, retryReason)
+                    end
+                elseif fallbackDone then
+                    FullTrace(job, string.format(
+                        "fallback pass %d finished: %d pending; "
+                        .. "late complete=%d; usable despite incomplete=%d",
+                        job.fallbackRound, job.count - job.readable,
+                        job.fallbackComplete, job.fallbackIncomplete))
+                    if job.readable < job.count
+                        and job.fallbackRound < FULL_FALLBACK_PASSES then
+                        StartFallback(job, job.retryPending, job.fallbackRound + 1)
+                    else
+                        FinishMetadata(job, "fallback finished")
+                        BeginCommit(job)
+                    end
                 elseif job.phase == "retry" and job.retryIndex > #job.pending then
                     StartRetry(job, job.retryPending, job.retryRound + 1)
                 end
@@ -1675,7 +1838,8 @@ function Module:Pump(job)
     end
 
     local immediate = job.phase == "harvest" or job.phase == "commit"
-        or (job.phase == "retry" and GetTime() >= job.retryAfter)
+        or ((job.phase == "retry" or job.phase == "fallback")
+            and GetTime() >= job.retryAfter)
     self:Wake(job, immediate and 0 or (job.sniper and 0.05 or 0.2))
 end
 
