@@ -562,12 +562,23 @@ local function CreateEquipmentSlot(parent, definition)
     button:HookScript("PostClick", function(self, mouseButton)
         local _, _, isCurrent = Module:GetViewedCharacter()
 
-        if not isCurrent or not self.slotID then
-            return
+        if not self.slotID then return end
+        if mouseButton == "LeftButton" then
+            if isCurrent and ShiftEnchantEquipmentSlot(self.slotID) then
+                return
+            end
+            if UI:CanAuctionItemSearch(mouseButton) then
+                local link = self.cachedLink
+                if isCurrent then
+                    link = UI:SafeCall(GetInventoryItemLink,
+                        "player", self.slotID)
+                end
+                if UI:TryAuctionItemSearch(mouseButton, link) then return end
+            end
         end
+        if not isCurrent then return end
 
         if mouseButton == "LeftButton" then
-            if ShiftEnchantEquipmentSlot(self.slotID) then return end
 
             -- Let Blizzard/addons (e.g. ItemDB Alt+Click) handle modified
             -- item clicks before the normal pickup/equipment flyout path.

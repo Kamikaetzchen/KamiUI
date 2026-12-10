@@ -378,7 +378,8 @@ local function RowItem(row, entry)
     end
     row.itemLevel:SetText(entry.isBank and "Bank" or tostring(entry.level))
     row.itemEntry = entry
-    row:SetScript("OnClick", function()
+    row:SetScript("OnClick", function(_, mouseButton)
+        if UI:TryAuctionItemSearch(mouseButton, entry.link) then return end
         SelectItem(entry)
     end)
     row:Show()

@@ -808,9 +808,9 @@ function Module:CreateFrame()
     UI:ApplyFramePosition(frame, self:GetDatabase(), "position", 210, 0)
 end
 
--- Shared entry point for AH result/history rows and live inventory.
--- Only the visible KamiUI AH owns plain right clicks. Hiding it leaves
--- native posting available. Do not disturb an in-flight query/purchase.
+-- Shared entry point for AH right clicks and external Shift-left
+-- clicks. Hiding the AH leaves native inventory interactions available.
+-- Do not disturb an in-flight query/purchase.
 function Module:SearchClickedItem(link, name)
     if not self.ahOpen or not self.frame or not self.frame:IsShown()
         or (InCombatLockdown and InCombatLockdown()) then
@@ -827,7 +827,9 @@ function Module:SearchClickedItem(link, name)
         return false
     end
     if self.purchase or self.job or self.queryUncertain then
-        self:SetStatus("Auction house busy. Right-click again when ready.")
+        self:SetStatus(self.queryUncertain
+            and "Reopen the auction house before searching again."
+            or "Auction house busy. Click again when ready.")
         return true
     end
     if self.sniper then

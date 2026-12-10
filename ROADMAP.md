@@ -55,11 +55,13 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
-- [ ] Verify 0.7.0 right-click exact search from live Bags and Browse/
-  History rows, including tab switch, random suffixes, ambiguous names,
-  empty slots, busy queries/purchases, modified clicks, cursor/drag
-  and native posting when the KamiUI AH window is hidden. No global
-  native bag hook; cached/offline inventory is unchanged.
+- [ ] Verify 0.7.1 right-click exact search only in Auctions rows
+  (Browse/History) and Shift-left-click in live/cached Bags and Bank,
+  Account Items, Professions output/reagent icons, live/cached
+  Character equipment and flyout. Check tab switch, random suffixes,
+  ambiguous names, empty slots, busy queries/purchases, focused chat,
+  other modifiers, enchant targeting, cursor/drag, combat and ordinary
+  native right-click posting/use. No global native item hook.
 - [ ] Verify 0.6.9 quiet idle searches with debug on, clicked purchase
   diagnostics and query-error reporting. Test Strict default/lock,
   non-strict higher aggregate quote within the frozen quantity cap,

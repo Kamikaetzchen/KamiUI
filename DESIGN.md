@@ -22,10 +22,10 @@ subdued gold top/bottom list dividers, without side borders.
 Inline completion always selects the untyped part of known full names
 in the final semicolon term. Acceptance appends /exact, Escape cancels;
 bare terms use free-text Browse. No Exact checkbox. Plain right-click
-on a live bag item or Auctions row switches to Browse and starts an
-exact-name search with the AH open and visible. Preserve native bag
-actions when the window is hidden and leave left-click row selection
-unchanged. Combined searches
+only on Auctions rows switches to Browse and starts an exact-name
+search with the AH open and visible. Other KamiUI item slots use
+Shift-left-click, preserving ordinary right-click and left-click
+actions, active chat and spell/cursor targeting. Combined searches
 show deduplicated selectable summary rows. Exact names with
 one validated known ItemKey bypass Browse for commodities and gear;
 unknown or ambiguous exact names filter Browse by full name. Duplicate

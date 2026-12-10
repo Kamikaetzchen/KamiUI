@@ -735,6 +735,45 @@ function Components:CreateItemSlot(parent, options)
     return button
 end
 
+-- Shared optional Auctions shortcut. Only plain Shift-left-click while
+-- our AH is visible; never take over active chat, spell/cursor targeting
+-- or combat interactions. Resolve the module at click time.
+function UI:CanAuctionItemSearch(mouseButton)
+    local auctions = self:GetModule("Auctions")
+    if mouseButton ~= "LeftButton" or not auctions
+        or not auctions.SearchClickedItem or not auctions.ahOpen
+        or not auctions.frame or not auctions.frame:IsShown()
+        or not IsShiftKeyDown()
+        or IsControlKeyDown() or IsAltKeyDown()
+        or InCombatLockdown()
+        or SpellIsTargeting() then
+        return false
+    end
+    local cursor = self:SafeCall(GetCursorInfo)
+    if not self:CanAccessValue(cursor) or cursor then return false end
+    local chat = ChatFrameUtil and ChatFrameUtil.GetActiveWindow
+        and ChatFrameUtil.GetActiveWindow()
+        or (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow())
+    if chat and chat.HasFocus and chat:HasFocus() then return false end
+    return true
+end
+
+function UI:TryAuctionItemSearch(mouseButton, link, itemID)
+    if not self:CanAuctionItemSearch(mouseButton) then return false end
+    local auctions = self:GetModule("Auctions")
+    if auctions:IsString(link) then
+        return auctions:SearchClickedItem(link)
+    end
+    if auctions:IsNumber(itemID) and itemID > 0 then
+        local name = self:SafeCall(GetItemInfo, itemID)
+        if not auctions:IsString(name) and C_Item then
+            name = self:SafeCall(C_Item.GetItemNameByID, itemID)
+        end
+        return auctions:SearchClickedItem(nil, name)
+    end
+    return false
+end
+
 function Components:CreateContainerItemButton(parent, options)
     options = options or {}
 
@@ -754,6 +793,20 @@ function Components:CreateContainerItemButton(parent, options)
     if options.onDragStart then
         button:HookScript("OnDragStart", options.onDragStart)
     end
+
+    -- Keep native behavior for all other clicks. Read the actual
+    -- bound slot rather than recycled visual item metadata.
+    local nativeClick = button:GetScript("OnClick")
+    button:SetScript("OnClick", function(slot, mouseButton, ...)
+        if UI:CanAuctionItemSearch(mouseButton)
+            and C_Container and C_Container.GetContainerItemLink
+            and slot.KamiBoundBagID ~= nil and slot.KamiBoundSlotID then
+            local link = UI:SafeCall(C_Container.GetContainerItemLink,
+                slot.KamiBoundBagID, slot.KamiBoundSlotID)
+            if UI:TryAuctionItemSearch(mouseButton, link) then return end
+        end
+        if nativeClick then nativeClick(slot, mouseButton, ...) end
+    end)
 
     button.KamiContainerTooltipAnchor =
         options.tooltipAnchor or "ANCHOR_CURSOR_RIGHT"
@@ -793,6 +846,12 @@ function Components:CreateItemDisplayButton(parent, options)
     options.createIcon = true
 
     local button = self:CreateItemSlot(parent, options)
+    if button.RegisterForClicks then
+        button:RegisterForClicks("LeftButtonUp")
+        button:SetScript("OnClick", function(slot, mouseButton)
+            UI:TryAuctionItemSearch(mouseButton, slot.itemLink, slot.itemID)
+        end)
+    end
 
     button:SetScript("OnEnter", function(self)
         if not self.itemTooltip

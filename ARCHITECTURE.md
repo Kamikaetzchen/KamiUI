@@ -143,12 +143,17 @@ names with one known ItemKey can skip Browse after local validation,
 including random-suffix equipment. Exact mode resolves unknown or
 ambiguous names via Browse with full-name filtering and a bounded base
 name fallback; never guess suffix IDs. Free-text Browse bypasses the
-key cache and leaves summary rows selectable. Right-click search from
-live KamiUI Bags and Auctions rows uses the same exact-name dispatcher.
-The shortcut owns only plain clicks with the KamiUI AH visible and
-open, outside combat. It cannot interrupt active queries/purchases or
-bypass uncertainty guards; ordinary native inventory interactions
-remain available when the KamiUI AH is hidden. Semicolon expressions
+key cache and leaves summary rows selectable. Plain right-click in
+Auctions rows and Shift-left-click on external KamiUI item slots share
+the exact-name dispatcher. The core item components resolve Auctions
+optionally at click time; live container buttons delegate all other
+clicks to the original native handler. Character slots retain their
+native action handler and check the shortcut in PostClick after
+enchant targeting. Preserve focused chat, extra modifiers, cursor/
+spell targeting, combat and ordinary right-click use/posting. The
+shortcut requires the visible, open KamiUI AH and cannot interrupt
+active queries/purchases or bypass uncertainty guards. No global
+native item click hook. Semicolon expressions
 with per-term /exact are serialized through the same query manager.
 Batch confirmed known keys with SearchForItemKeys, validate returned
 key membership, merge summary results by full signature and retain

@@ -125,8 +125,11 @@ calling the protected `UseInventoryItem()` from addon Lua. This deliberately
 keeps the character window unprotected and its navigation operational in
 combat. **Use combat trinkets via the action bar or a `/use 13` / `/use 14`
 macro**. Left-click pickup, modifier-link and middle-click equipment-set
-ignore controls are unchanged. Right-click is disabled when viewing an
-alt's cached gear.
+ignore controls are unchanged outside the AH. With KamiUI Auctions open
+and visible, Shift-left-click searches live or cached equipment and
+equipment flyout items. Active enchant targeting and focused chat
+retain priority. Right-click is disabled when viewing an alt's cached
+gear.
 
 ### Combat weapon and relic switching
 
