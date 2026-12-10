@@ -21,6 +21,16 @@ remain unimplemented.
   Browse; /exact explicitly requests a full name. No checkbox, dropdown
   or additional server requests while typing. The catalogue is learned,
   not exhaustive. Up to 50 distinct terms per expression.
+- Plain right-click a live KamiUI Bags item or an Auctions result/
+  History row with the KamiUI auction window visible at an auctioneer
+  to switch to Browse and immediately search its English name/exact.
+  Use the full item link name for bag items; existing exact resolution
+  handles ambiguity. A busy query/purchase or uncertain query is not
+  interrupted; click again when ready (reopen AH if uncertain).
+  Left clicks, modified bag clicks, drag, cursor/spell targeting,
+  cached inventory, and native bag actions outside the visible
+  auction window are unchanged. Hide KamiUI Auctions for native posting.
+  No purchase is initiated by the shortcut.
 - Combined searches group confirmed known exact keys into one
   SearchForItemKeys request; unresolved exact and free-text terms use
   serialized Browse jobs. Batch replies must contain only requested

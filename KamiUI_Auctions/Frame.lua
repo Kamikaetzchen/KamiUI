@@ -60,7 +60,14 @@ local function MakeRow(parent, index)
         text:SetWordWrap(false)
         row.cells[column.key] = text
     end
-    row:SetScript("OnClick", function(self)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnClick", function(self, mouseButton)
+        if mouseButton == "RightButton" then
+            if self.data and not IsModifiedClick() then
+                Module:SearchClickedItem(self.data.link, self.data.name)
+            end
+            return
+        end
         if Module.purchase then return end
         if Module.page == "Browse" and not Module.detailItem
             and self.data and self.data.itemKey then
@@ -799,6 +806,42 @@ function Module:CreateFrame()
     end)
     Components:RegisterEscapeClose(frame)
     UI:ApplyFramePosition(frame, self:GetDatabase(), "position", 210, 0)
+end
+
+-- Shared entry point for AH result/history rows and live inventory.
+-- Only the visible KamiUI AH owns plain right clicks. Hiding it leaves
+-- native posting available. Do not disturb an in-flight query/purchase.
+function Module:SearchClickedItem(link, name)
+    if not self.ahOpen or not self.frame or not self.frame:IsShown()
+        or (InCombatLockdown and InCombatLockdown()) then
+        return false
+    end
+    if not self:IsString(name) and self:IsString(link) then
+        name = link:match("|Hitem:[^|]+|h%[(.-)%]|h")
+        if not self:IsString(name) then
+            name = UI:SafeCall(GetItemInfo, link)
+        end
+    end
+    if not self:IsString(name) or name:find("[;/]")
+        or #name + 6 > 1024 then
+        return false
+    end
+    if self.purchase or self.job or self.queryUncertain then
+        self:SetStatus("Auction house busy. Right-click again when ready.")
+        return true
+    end
+    if self.sniper then
+        self:StopSniping("Sniping stopped: Manual search.")
+    end
+    local expression = name .. "/exact"
+    self.frame.CancelCompletion()
+    if self.page ~= "Browse" then self:SetPage("Browse") end
+    self.searchText = expression
+    self.frame.search:SetText(expression)
+    self.frame.search:ClearFocus()
+    self.frame.search:HighlightText(0, 0)
+    self:Search(expression)
+    return true
 end
 
 function Module:Show(page)

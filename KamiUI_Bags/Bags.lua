@@ -2092,6 +2092,31 @@ function Module:Rebuild()
                                 end,
                             }
                         )
+                        -- Intercept only plain right clicks for the
+                        -- visible KamiUI auction browser. Preserve native
+                        -- item actions, modified clicks and drag behavior.
+                        local nativeClick = button:GetScript("OnClick")
+                        button:SetScript("OnClick", function(slot, mouse, ...)
+                            local auctions = UI:GetModule("Auctions")
+                            if mouse == "RightButton" and auctions
+                                and auctions.ahOpen and auctions.frame
+                                and auctions.frame:IsShown()
+                                and auctions.SearchClickedItem
+                                and not IsModifiedClick()
+                                and not InCombatLockdown()
+                                and not GetCursorInfo()
+                                and not SpellIsTargeting() then
+                                local link = UI:SafeCall(
+                                    C_Container.GetContainerItemLink,
+                                    slot.KamiBoundBagID, slot.KamiBoundSlotID)
+                                if auctions:SearchClickedItem(link) then
+                                    return
+                                end
+                            end
+                            if nativeClick then
+                                nativeClick(slot, mouse, ...)
+                            end
+                        end)
                         bySlot[slotID] = button
                     end
 
