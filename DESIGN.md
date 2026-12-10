@@ -238,7 +238,8 @@ popup surfaces and native bank purchases remain separate work.
 
 Inventory retains its combined bag grid with a collapsible Utility
 section (formerly Utility Gear / Riding Gear). Match AutoEquipment mount and Argent
-Dawn items and permanent profession enchants by ID, plus fishing poles
+Dawn items, Drakefire Amulet (16309) and permanent profession enchants
+by ID, plus fishing poles
 and explicit passive profession, mount, underwater breathing and
 reputation bonuses from native English/German item tooltips. Cache
 classification per full hyperlink; do not scan tooltips in combat or

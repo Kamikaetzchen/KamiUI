@@ -449,11 +449,12 @@ local function IsProfessionTool(button)
     return PROFESSION_TOOLS[id] == true
 end
 
--- Explicit IDs cover the AutoEquipment items and known permanent
+-- Explicit IDs cover AutoEquipment, attunement gear and known permanent
 -- profession enchants, independently of locale or item cache state.
 local UTILITY_ITEMS = {
     [11122] = true, -- Carrot on a Stick
     [12846] = true, -- Argent Dawn Commission
+    [16309] = true, -- Drakefire Amulet
     [13209] = true, -- Seal of the Dawn
     [19812] = true, -- Rune of the Dawn
     [23206] = true, -- Mark of the Champion (attack power)
