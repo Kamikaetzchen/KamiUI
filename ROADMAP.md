@@ -69,16 +69,18 @@ and query-error diagnostics. No purchase or scheduling changes.
   Check partial gold highlights and manual quantity changes.
 - [x] Owner confirmed Characters 0.5.8 Stats scrollbar now works
   in both directions. Wider shared hit areas were already confirmed.
-- [ ] Verify 0.11.1 full scan diagnostics on success and failures:
-  native event counts, count changes, phase timings, readable/unread
-  listing reasons, progress and saved reference/partial counts.
-  Temporary trace is enabled for every manual full scan. Owner saw
-  a buffer-change discard at
-  about 70s and an earlier timeout. Check separate 300s reply/read
-  budgets, time-budgeted harvest, progress/status, two bounded local
-  rereads on replicate updates/count changes, partial fallback without
-  reference prices, no duplicate quantities across passes, stable
-  commit, cooldown and normal search after timeout. Do not retry
+- [ ] Verify 0.11.2 full scan: 0.11.1 trace showed a 76.53s reply
+  containing 340520 listings, 179 replicate events at unchanged count,
+  and increasing readable fractions on three prematurely stopped
+  passes (107/225, 342/400, 522/550). Only 522 listings were saved,
+  correctly without reference prices. Likely cache metadata updates,
+  not a structural replacement. Stabilize by count, continue through
+  same-count events, check up to 16 raw-row samples periodically and
+  before commit, and retry unresolved indices for up to 30s.
+  Verify 600s reply / 300s local read budgets, bounded local rereads
+  on count/sample changes, partial fallback, per-item unread guards,
+  no duplicate quantities, stable commit and unchanged 900s cooldown.
+  Keep temporary diagnostics on success and failure. Never retry
   ReplicateItems or mix incomplete generations.
 - [ ] Verify 0.10.0 Sell eligibility: owner saw an empty inventory and
   generic failure even for Runecloth. Correct native token truthiness,

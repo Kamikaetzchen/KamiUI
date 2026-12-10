@@ -166,11 +166,16 @@ buyout posting; owned auctions and cancellation remain unimplemented.
 - Full scan requests ReplicateItems manually, waits for the buffer to
   settle, reads it in time-budgeted chunks (about 6ms, up to 1500
   listings per chunk) and aggregates buyout tiers. Collect distinct
-  item-key candidates independently of price groups. Retry unreadable
-  rows locally up to twice, requesting missing item metadata.
-  If a replicate update or count change occurs during reading, settle
-  and reread the existing client buffer up to twice, with no additional
-  server request. Never combine quantities across buffer generations.
+  item-key candidates independently of price groups. Stabilize by
+  count only: same-count replicate events may be item-cache updates
+  and must not interrupt reading. Collect unreadable indices and
+  retry only those in time-budgeted rounds for up to 30 seconds,
+  requesting missing item metadata once per ID per pass. Never
+  aggregate an index twice. A changed count or a mismatch in sampled
+  raw item ID, stack count or buyout triggers a bounded local reread
+  (up to two) of the existing client buffer, never a new server request.
+  Samples are bounded (16) and cannot prove snapshot immutability.
+  Never combine quantities across buffer generations.
   On repeated changes or local processing timeout, save the most
   readable single pass as partial observations with no daily reference
   prices; its quantity represents only observed listings. A successful
@@ -205,7 +210,7 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   unconfirmed nonempty browse fallback must match the requested name.
   Do not accept an empty cache as a result without a receive signal or
   server acknowledgement and an update.
-  A full scan may wait up to 300 seconds for its first reply, plus a
+  A full scan may wait up to 600 seconds for its first reply, plus a
   separate 300-second local read budget (up to 90 seconds per settle
   stage within that budget). Commit of captured data runs in finite
   local batches independent of subsequent buffer changes. Its

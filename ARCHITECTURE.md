@@ -139,19 +139,25 @@ request cap of 100 attempts per minute, without a fixed inter-request
 interval. A full scan uses the native 15-minute account-wide
 cooldown, reads the 0-based replicate buffer in time-budgeted chunks,
 and records local observations separately from complete-depth daily
-references. Replicate updates or count changes trigger at most two
-local rereads, never new ReplicateItems requests. No unique auction IDs
+references. Same-count replicate updates can indicate item metadata
+loading, not structural changes; do not interrupt harvest or reset
+the count-settle timer. A changed count or raw-row sample mismatch
+triggers at most two local rereads, never new ReplicateItems requests.
+Keep up to 16 distributed samples (item ID, stack count, raw buyout);
+check periodically and before commit. Sampling is not proof of
+immutability. Retry unresolved indices only for up to 30s; remove a
+successful index from the pending map once. No unique auction IDs
 are exposed; never merge different passes' quantities. On repeated
 changes or local timeout, retain the most readable single pass as
 partial observations without daily references. Stable captured data
 can be committed independently of subsequent native updates. A full
-scan has separate 300s reply and 300s read budgets; settling is bounded
+scan has separate 600s reply and 300s read budgets; settling is bounded
 within the read budget. Render phase and progress at the normal UI
 update cadence rather than refreshing the whole UI per chunk.
 Temporary manual-full-scan traces report elapsed phases, native event
 counts, buffer changes, bounded failure samples/totals and commit
 counts; never infer request identity or server download progress.
-Diagnostics do not alter scan requests, timeouts or purchase handling.
+Diagnostics include raw sample check counts; purchase handling is unchanged.
 Persist full native ItemKeys in a separate market-scoped catalogue;
 do not collapse variants into historical price identities. Replicate
 snapshots stage candidates from actual item links and local item levels

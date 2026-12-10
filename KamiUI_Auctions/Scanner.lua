@@ -3,8 +3,11 @@ local Module = UI:GetModule("Auctions")
 local Clock = GetTimePreciseSec or GetTime
 
 local COOLDOWN = 900
-local FULL_REPLY_TIMEOUT = 300
+local FULL_REPLY_TIMEOUT = 600
 local FULL_READ_TIMEOUT = 300
+local FULL_METADATA_TIMEOUT = 30
+local FULL_SAMPLE_LIMIT = 16
+local FULL_SAMPLE_INTERVAL = 2
 local FULL_SETTLE_TIMEOUT = 90
 local FULL_RESTART_LIMIT = 2
 local FULL_CHUNK_LIMIT = 1500
@@ -52,7 +55,8 @@ local function FullReport(job, message)
     FullTrace(job, message)
     FullTrace(job, "phase times: " .. FullCounters(durations)
         .. "; rereads=" .. (job.restarts or 0))
-    FullTrace(job, "native events: " .. FullCounters(job.debugEvents))
+    FullTrace(job, "native events: " .. FullCounters(job.debugEvents)
+        .. "; raw sample checks=" .. (job.debugSampleChecks or 0))
     FullTrace(job, "read attempt failures (including retries/rereads): "
         .. FullCounters(job.debugFailures))
     FullTrace(job, string.format(
@@ -258,6 +262,7 @@ function Module:StartJob(kind, query, delay)
         FullTrace(job, "manual request; reply/read limits="
             .. FULL_REPLY_TIMEOUT .. "/" .. FULL_READ_TIMEOUT
             .. "s; settle limit=" .. FULL_SETTLE_TIMEOUT
+            .. "s; metadata limit=" .. FULL_METADATA_TIMEOUT
             .. "s; native ready=" .. tostring(self:GetNativeRequestReady()))
     end
     self.purchaseSnapshot = nil
@@ -921,6 +926,7 @@ local function ReadListing(index)
         icon = Module:IsNumber(icon) and icon or nil,
         quality = Module:IsNumber(quality) and quality or nil,
         price = math.ceil(buyout / count), quantity = count,
+        replicateBuyout = buyout,
     }
 end
 
@@ -1011,9 +1017,39 @@ local function Collect(job, row)
     return true
 end
 
+-- Sample at most one readable row per evenly spaced index bucket.
+-- Raw buyout, item ID and stack size must remain stable; metadata
+-- (including names and links) may legitimately become available later.
+local function RememberSample(job, index, row)
+    local bucket = math.floor(index / job.sampleStride)
+    if job.samples[bucket] then return end
+    job.samples[bucket] = {
+        index = index, id = row.itemID, count = row.quantity,
+        buyout = row.replicateBuyout,
+    }
+end
+
+local function CheckSamples(job)
+    for _, sample in pairs(job.samples) do
+        local ok, _, _, count, _, _, _, _, _, _, buyout,
+            _, _, _, _, _, _, id, complete =
+            pcall(C_AuctionHouse.GetReplicateItemInfo, sample.index)
+        if ok and UI:CanAccessValue(complete) and complete == true
+            and Module:IsNumber(id) and Module:IsNumber(count)
+            and Module:IsNumber(buyout) then
+            job.debugSampleChecks = (job.debugSampleChecks or 0) + 1
+            if id ~= sample.id or count ~= sample.count
+                or buyout ~= sample.buyout then
+                return string.format("sample index %d changed", sample.index)
+            end
+        end
+    end
+end
+
 local function TakeListing(job, index)
     local row, id, reason = ReadListing(index)
     if row then
+        RememberSample(job, index, row)
         CaptureSnapshotKey(job, row)
         if row.price == 0 then return true end -- no buyout observation
         local price, qty = row.price, row.quantity
@@ -1049,53 +1085,68 @@ local function Harvest(job)
     while job.index < stop do
         local index = job.index
         job.index = job.index + 1
-        local ok = TakeListing(job, index)
+        local ok, id = TakeListing(job, index)
         if ok then
             job.readable = job.readable + 1
         else
             job.pending[#job.pending + 1] = index
+            job.pendingIDs[index] = id or false
         end
-        if job.dirty or (job.index % 25 == 0
-            and Clock() - started >= FULL_CHUNK_SECONDS) then break end
+        if job.index % 25 == 0
+            and Clock() - started >= FULL_CHUNK_SECONDS then break end
     end
 end
 
 local function RetryListings(job)
     local stop = math.min(#job.pending, job.retryIndex + FULL_CHUNK_LIMIT - 1)
     local started = Clock()
-    while job.retryIndex <= stop do
+    while job.retryIndex <= stop and GetTime() < job.metadataDeadline do
         local index = job.pending[job.retryIndex]
         job.retryIndex = job.retryIndex + 1
         local ok, id = TakeListing(job, index)
         if ok then
             job.readable = job.readable + 1
+            job.pendingIDs[index] = nil
         else
-            if job.retryRound < 2 then
-                job.retryPending[#job.retryPending + 1] = index
-            else
-                job.unread = job.unread + 1
-                if id then
-                    job.unreadIDs[id] = true
-                else
-                    job.unknownUnread = true
-                end
-            end
+            job.retryPending[#job.retryPending + 1] = index
+            if id then job.pendingIDs[index] = id end
         end
-        if job.dirty or (job.retryIndex % 25 == 0
-            and Clock() - started >= FULL_CHUNK_SECONDS) then break end
+        if job.retryIndex % 25 == 0
+            and Clock() - started >= FULL_CHUNK_SECONDS then break end
     end
 end
 
 local function StartRetry(job, pending, round)
+    local now = GetTime()
     job.phase = "retry"
     job.pending = pending
     job.retryPending = {}
     job.retryIndex = 1
     job.retryRound = round
-    job.retryAfter = GetTime() + 1
-    FullPhase(job, GetTime())
-    FullTrace(job, string.format("metadata retry %d/2: %d pending",
-        round, #pending))
+    if round == 1 then
+        job.metadataDeadline = math.min(job.readDeadline,
+            now + FULL_METADATA_TIMEOUT)
+    end
+    -- Give item cache events a chance to arrive between complete rounds.
+    job.retryAfter = now + 0.25
+    FullPhase(job, now)
+    FullTrace(job, string.format("metadata retry round %d: %d pending; %.1fs left",
+        round, #pending, math.max(0, job.metadataDeadline - now)))
+end
+
+-- Only unresolved indices remain in this map. Successful retries
+-- remove their index exactly once, so repeated rounds cannot double
+-- count quantities. Unknown IDs still disqualify all references.
+local function FinishMetadata(job)
+    job.unread = 0
+    for _, id in pairs(job.pendingIDs) do
+        job.unread = job.unread + 1
+        if id then job.unreadIDs[id] = true
+        else job.unknownUnread = true end
+    end
+    FullTrace(job, string.format("metadata finished: %d unresolved after %d rounds",
+        job.unread, job.retryRound or 0))
+    job.pending, job.pendingIDs, job.retryPending = nil, nil, nil
 end
 
 local function FullCount()
@@ -1111,7 +1162,12 @@ local function BeginHarvest(job, count, now)
     job.groups, job.keys = {}, {}
     job.catalogue, job.catalogueKeys, job.itemClasses = {}, {}, {}
     job.catalogueIndex, job.learnedKeys = 1, 0
-    job.pending, job.requestedItems, job.unreadIDs = {}, {}, {}
+    job.pending, job.pendingIDs, job.requestedItems, job.unreadIDs =
+        {}, {}, {}, {}
+    job.samples = {}
+    job.sampleStride = math.max(1, math.ceil(count / FULL_SAMPLE_LIMIT))
+    job.nextSampleCheck = now + FULL_SAMPLE_INTERVAL
+    job.metadataDeadline = nil
     job.unknownUnread = nil
     job.observedAt = Module:Now()
     job.deadline = job.readDeadline
@@ -1167,10 +1223,10 @@ local function SavePartial(job, reason)
     BeginCommit(job)
 end
 
-local function BufferChanged(job, now, count)
+local function BufferChanged(job, now, count, reason)
     FullTrace(job, string.format(
-        "buffer changed: event=%s; count=%s -> %s; index=%s; readable=%s",
-        tostring(job.dirty), tostring(job.count), tostring(count),
+        "buffer changed: %s; count=%s -> %s; index=%s; readable=%s",
+        reason or "count changed", tostring(job.count), tostring(count),
         tostring(job.index), tostring(job.readable)))
     KeepBestPass(job)
     if (job.restarts or 0) >= FULL_RESTART_LIMIT
@@ -1217,8 +1273,10 @@ function Module:GetFullScanStatus()
             job.index, job.count, math.floor(job.index * 100 / job.count),
             #job.pending) .. restart
     elseif job.phase == "retry" then
-        return prefix .. string.format("Item data retry %d/2: %d/%d, %d readable",
-            job.retryRound, job.retryIndex - 1, #job.pending, job.readable) .. restart
+        return prefix .. string.format(
+            "Item data retry %d: %d pending, %d readable (%s left)",
+            job.retryRound, job.count - job.readable, job.readable,
+            DurationText(job.metadataDeadline - now)) .. restart
     elseif job.phase == "commit" then
         local partial = job.partialReason and "partial " or ""
         if job.commitIndex <= #job.keys then
@@ -1415,11 +1473,11 @@ function Module:Pump(job)
             -- not a failed query. Keep waiting within the settle limit.
             job.count, job.quietUntil = -1, now + 2
             job.dirty = false
-        elseif count ~= job.count or job.dirty then
+        elseif count ~= job.count then
             if not job.debugSettleAt or now - job.debugSettleAt >= 2 then
                 job.debugSettleAt = now
                 FullTrace(job, "settling count " .. tostring(job.count)
-                    .. " -> " .. count .. "; update=" .. tostring(job.dirty))
+                    .. " -> " .. count)
             end
             job.count, job.quietUntil = count, now + 2
             job.dirty = false
@@ -1436,7 +1494,11 @@ function Module:Pump(job)
         end
     elseif job.phase == "harvest" or job.phase == "retry" then
         local count = FullCount()
-        if job.dirty or count ~= job.count then
+        if count == nil then
+            -- Do not advance indices against an unreadable buffer.
+            self:Wake(job, 0.2)
+            return
+        elseif count ~= job.count then
             BufferChanged(job, now, count)
         else
             if job.phase == "harvest" then
@@ -1444,22 +1506,43 @@ function Module:Pump(job)
             elseif now >= job.retryAfter then
                 RetryListings(job)
             end
-            -- Synchronous events can arrive during the last chunk.
-            -- Check before accepting a complete pass, including retries.
+            -- A replicate event can be a cache update, not a new
+            -- snapshot. Count and a bounded raw-row sample are the
+            -- structural checks; same-count events never reset progress.
             count = FullCount()
-            if job.dirty or count ~= job.count then
+            if count == nil then
+                self:Wake(job, 0.2)
+                return
+            elseif count ~= job.count then
                 BufferChanged(job, GetTime(), count)
-            elseif job.phase == "harvest" and job.index == job.count then
-                if #job.pending > 0 then
-                    StartRetry(job, job.pending, 1)
-                else
-                    BeginCommit(job)
+            else
+                now = GetTime()
+                local harvested = job.phase == "harvest" and job.index == job.count
+                local retried = job.phase == "retry"
+                    and (job.readable == job.count or now >= job.metadataDeadline)
+                local reason
+                if harvested or retried or now >= job.nextSampleCheck then
+                    reason = CheckSamples(job)
+                    job.nextSampleCheck = now + FULL_SAMPLE_INTERVAL
                 end
-            elseif job.phase == "retry" and job.retryIndex > #job.pending then
-                if #job.retryPending > 0 then
-                    StartRetry(job, job.retryPending, job.retryRound + 1)
-                else
+                -- Sample calls can themselves trigger cache events.
+                count = FullCount()
+                if count == nil then
+                    self:Wake(job, 0.2)
+                    return
+                elseif count ~= job.count or reason then
+                    BufferChanged(job, now, count, reason)
+                elseif harvested then
+                    if #job.pending > 0 then
+                        StartRetry(job, job.pending, 1)
+                    else
+                        BeginCommit(job)
+                    end
+                elseif retried then
+                    FinishMetadata(job)
                     BeginCommit(job)
+                elseif job.phase == "retry" and job.retryIndex > #job.pending then
+                    StartRetry(job, job.retryPending, job.retryRound + 1)
                 end
             end
         end
@@ -1524,7 +1607,9 @@ local function Signal(kind, received)
     -- The explicit new-results signal is allowed to be synchronous.
     if job.sending and kind ~= "full" and not received then return end
     if kind ~= "full" and job.phase ~= "reply" then return end
-    if kind == "full" and job.phase == "commit" then return end
+    -- Full-scan events after the initial response are metadata/update
+    -- diagnostics only. The pump independently checks count and samples.
+    if kind == "full" and job.phase ~= "reply" then return end
     if received then job.received = true end
     job.dirty = true
     job.changedAt = GetTime()
