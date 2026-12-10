@@ -22,7 +22,9 @@ an open Pet page to Character.
 The live, read-only page uses the shared metallic model frame, sections,
 and class tint. Show the pet model, name, level, family, XP, happiness
 and damage percentage, loyalty, available/total training points, diet,
-combat stats, primary attributes and resistances. Hunter-specific data
+combat stats, primary attributes and resistances. The Stats scrollbar
+maps its slider value inversely to the content offset so dragging down
+scrolls down; preserve the visible offset on range changes. Hunter-specific data
 may be unavailable for other pet classes. No pet snapshots are saved.
 Use Forever's C_PetInfo APIs and GetPetExperience; display unavailable
 or restricted values as -- rather than estimating them. Refresh on pet

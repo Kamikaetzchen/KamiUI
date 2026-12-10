@@ -55,6 +55,17 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
+- [ ] Verify 0.10.0 Sell eligibility: owner saw an empty inventory and
+  generic failure even for Runecloth. Correct native token truthiness,
+  documented key defaults and item-info fallback; check diagnostic
+  rejection counts and explicit failure reason if still empty.
+  Confirm 2/8/24h labels and deposit, then post a low-value item.
+- [ ] Verify 0.10.0 Browse search history: replay free-text, /exact and
+  combined expressions, toggle bookmarks, deduplicate repeated searches,
+  persist across reload, retain favorites beyond the recent cap, leave
+  item-price History unchanged, and do not record background scans.
+- [ ] Verify expanded shared scrollbar hit rectangles and Characters
+  Stats drag direction, wheel direction and retained scroll on resize.
 - [ ] Verify 0.9.1 X/Escape ends the active AH interaction (native
   window closes and normal close sound plays); reopening works,
   offline History hides locally, walking away does not double-close,
@@ -67,7 +78,7 @@ and query-error diagnostics. No purchase or scheduling changes.
   Native handler restored; verify PostClick shortcut and slot-owned
   stack-split dismissal, and parked right-button shield passthrough
   (especially normal left click, targeting, tooltip and drag).
-- [ ] Verify 0.9.0 Sell: Shift-left-click selection, scrollable carried
+- [ ] Verify 0.10.0 Sell: Shift-left-click selection, scrollable carried
   inventory (commodity grouping, exact gear slots, native quantities,
   bank exclusion, inventory changes), commodity quantity/
   Max and single-item buyout, exact-key queries and complete price tiers,

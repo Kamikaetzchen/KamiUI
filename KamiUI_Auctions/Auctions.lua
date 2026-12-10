@@ -10,6 +10,7 @@ function Module:GetDatabase()
         schemaVersion = 1,
         markets = {},
         lastFullRequest = 0,
+        searchHistory = {},
     })
 end
 
@@ -89,4 +90,59 @@ function Module:Money(value)
         return string.format("%d%s %02d%s", s, silver, c, copper)
     end
     return c .. copper
+end
+
+-- Account-wide explicit search expressions, separate from market prices.
+-- Keep bookmarks even when pruning the bounded recent-search history.
+local RECENT_SEARCH_LIMIT = 100
+
+function Module:RememberSearch(expression, signature)
+    if not self:IsString(expression) or #expression > 1024
+        or not self:IsString(signature) then return end
+    local history = self:GetDatabase().searchHistory
+    local entry = history[signature] or {}
+    entry.expression = expression
+    entry.lastUsed = self:Now()
+    history[signature] = entry
+    local recent = {}
+    for key, item in pairs(history) do
+        if type(item) == "table" and not item.bookmarked then
+            recent[#recent + 1] = { key = key, lastUsed = item.lastUsed or 0 }
+        end
+    end
+    table.sort(recent, function(a, b)
+        if a.lastUsed ~= b.lastUsed then return a.lastUsed > b.lastUsed end
+        if a.key == b.key then return false end
+        if a.key == signature then return true end
+        if b.key == signature then return false end
+        return a.key < b.key
+    end)
+    for i = RECENT_SEARCH_LIMIT + 1, #recent do
+        history[recent[i].key] = nil
+    end
+end
+
+function Module:ToggleSearchBookmark(signature)
+    local entry = self:GetDatabase().searchHistory[signature]
+    if type(entry) ~= "table" then return end
+    entry.bookmarked = not entry.bookmarked or nil
+end
+
+function Module:GetSearchHistoryRows()
+    local rows = {}
+    for signature, entry in pairs(self:GetDatabase().searchHistory) do
+        if type(entry) == "table" and self:IsString(entry.expression) then
+            rows[#rows + 1] = {
+                signature = signature, expression = entry.expression,
+                lastUsed = entry.lastUsed or 0,
+                bookmarked = entry.bookmarked == true,
+            }
+        end
+    end
+    table.sort(rows, function(a, b)
+        if a.bookmarked ~= b.bookmarked then return a.bookmarked end
+        if a.lastUsed ~= b.lastUsed then return a.lastUsed > b.lastUsed end
+        return a.expression:lower() < b.expression:lower()
+    end)
+    return rows
 end

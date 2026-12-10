@@ -4023,8 +4023,11 @@ local function CreateSidebar(frame)
 
     local _, scrollThumb = Components:StyleScrollBar(statsScrollbar)
 
-    statsScrollbar:SetScript("OnValueChanged", function(_, value)
-        statsPane:SetVerticalScroll(value or 0)
+    -- Stats' native vertical slider increases in the opposite direction
+    -- to ScrollFrame content offsets. Invert only this mapping.
+    statsScrollbar:SetScript("OnValueChanged", function(self, value)
+        local _, maximum = self:GetMinMaxValues()
+        statsPane:SetVerticalScroll(math.max(0, maximum - (value or 0)))
     end)
     statsScrollbar:Hide()
     statsPane.scrollbar = statsScrollbar
@@ -4034,14 +4037,15 @@ local function CreateSidebar(frame)
         local contentHeight = statsContent:GetHeight() or 0
         local maxScroll = math.max(0, contentHeight - viewportHeight)
 
+        local previousScroll = statsPane:GetVerticalScroll() or 0
         statsScrollbar:SetMinMaxValues(0, maxScroll)
 
         local paneWidth = statsPane:GetWidth() or 0
 
         if maxScroll > 0 then
-            statsContent:SetWidth(math.max(1, paneWidth - 9))
-            local current = math.min(statsScrollbar:GetValue() or 0, maxScroll)
-            statsScrollbar:SetValue(current)
+            statsContent:SetWidth(math.max(1, paneWidth - 11))
+            local current = math.min(previousScroll, maxScroll)
+            statsScrollbar:SetValue(maxScroll - current)
             statsPane:SetVerticalScroll(current)
 
             if scrollThumb then
@@ -4074,7 +4078,7 @@ local function CreateSidebar(frame)
                 0,
                 math.min(
                     maxScroll,
-                    (statsScrollbar:GetValue() or 0) - delta * 28
+                    (statsScrollbar:GetValue() or 0) + delta * 28
                 )
             )
         )

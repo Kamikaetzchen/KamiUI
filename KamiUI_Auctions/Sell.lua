@@ -33,45 +33,106 @@ local function CarriedBagIDs()
 end
 
 local function ReadSlot(bag, slot)
-    if not ItemLocation or not C_Container then return end
+    if not ItemLocation or not C_Container then
+        return nil, "Inventory API unavailable."
+    end
     local _, carried = CarriedBagIDs()
-    if not carried[bag] or not Integer(slot, 1) then return end
+    if not carried[bag] or not Integer(slot, 1) then
+        return nil, "Select a carried bag item."
+    end
     local info = UI:SafeCall(C_Container.GetContainerItemInfo, bag, slot)
-    if not UI:CanAccessValue(info) or type(info) ~= "table"
-        or not UI:CanAccessValue(info.isLocked) or info.isLocked
-        or not Module:IsString(info.hyperlink) or not Integer(info.itemID, 1)
-        or not Integer(info.stackCount, 1) then return end
+    if not UI:CanAccessValue(info) or type(info) ~= "table" then
+        return nil, "Empty or unreadable slot."
+    end
+    if not UI:CanAccessValue(info.isLocked) or info.isLocked then
+        return nil, "Item is locked."
+    end
+    if not Integer(info.itemID, 1) or not Integer(info.stackCount, 1) then
+        return nil, "Item ID or stack count unavailable."
+    end
     local location = ItemLocation:CreateFromBagAndSlot(bag, slot)
-    if not location:IsValid() or API("IsSellItemValid", location, false) ~= true
-        then return end
+    if not location:IsValid() then return nil, "Invalid item location." end
+    local valid = API("IsSellItemValid", location, false)
+    if not UI:CanAccessValue(valid) then
+        return nil, "IsSellItemValid returned unreadable data."
+    end
+    if valid ~= true then
+        return nil, valid == false and "Item is not auctionable."
+            or "IsSellItemValid returned no readable result."
+    end
     local status = API("GetItemCommodityStatus", location)
     local kinds = Enum and Enum.ItemCommodityStatus
     if not kinds or not UI:CanAccessValue(status)
-        or (status ~= kinds.Commodity and status ~= kinds.Item) then return end
-    if C_WowTokenPublic and C_WowTokenPublic.IsAuctionableWowToken
-        and UI:SafeCall(C_WowTokenPublic.IsAuctionableWowToken, info.itemID)
-            ~= false then return end
-    local key, signature = Module:CopyItemKey(API("GetItemKeyFromItem", location))
-    if not key or key.itemID ~= info.itemID or key.battlePetSpeciesID ~= 0
-        then return end
+        or (status ~= kinds.Commodity and status ~= kinds.Item) then
+        return nil, "GetItemCommodityStatus unavailable or unknown."
+    end
+    -- Match Blizzard's truthiness test: nil is not an auctionable token.
+    if C_WowTokenPublic and C_WowTokenPublic.IsAuctionableWowToken then
+        local ok, token = pcall(
+            C_WowTokenPublic.IsAuctionableWowToken, info.itemID)
+        if not ok or not UI:CanAccessValue(token) then
+            return nil, "Token eligibility unavailable."
+        end
+        if token then return nil, "Use Native AH for tokens." end
+    end
+    local raw = API("GetItemKeyFromItem", location)
+    if not UI:CanAccessValue(raw) or type(raw) ~= "table" then
+        return nil, "GetItemKeyFromItem returned no readable key."
+    end
+    -- Native ItemKey documents zero defaults for these three fields.
+    -- Normalize only absent readable fields, not invalid/secret values.
+    local normalized = { itemID = raw.itemID }
+    for _, field in ipairs({
+        "itemLevel", "itemSuffix", "battlePetSpeciesID",
+    }) do
+        local value = raw[field]
+        if not UI:CanAccessValue(value) then
+            return nil, "Unreadable item key: " .. field
+        end
+        normalized[field] = value == nil and 0 or value
+    end
+    local key, signature = Module:CopyItemKey(normalized)
+    if not key or key.itemID ~= info.itemID then
+        return nil, "Invalid native item key."
+    end
+    if key.battlePetSpeciesID ~= 0 then
+        return nil, "Use Native AH for battle pets."
+    end
     local count = API("GetAvailablePostCount", location)
-    if not Integer(count, 1) then return end
+    if not Integer(count, 1) then
+        return nil, "GetAvailablePostCount returned no sellable quantity."
+    end
     local commodity = status == kinds.Commodity
     count = commodity and math.min(count, 999999) or 1
-    local name = info.hyperlink:match("|Hitem:[^|]+|h%[(.-)%]|h")
-    -- Vendor value is return 11; UI:SafeCall only preserves eight.
+    local link = info.hyperlink
+    if not Module:IsString(link) then
+        link = UI:SafeCall(C_Container.GetContainerItemLink, bag, slot)
+    end
+    if not Module:IsString(link) then return nil, "Item link unavailable." end
+    local name = link:match("|h%[(.-)%]|h")
+    -- Prefer the modern namespaced API. A cache miss or unavailable
+    -- vendor value must not exclude an otherwise valid carried item.
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     local ok, itemName, _, quality, _, _, _, _, _, _, icon, vendor =
-        pcall(GetItemInfo, info.hyperlink)
+        pcall(getInfo, link)
+    if not ok then
+        itemName, quality, icon, vendor = nil, nil, nil, nil
+    end
     if not Module:IsString(name) then name = itemName end
-    if not ok or not Module:IsString(name) then return end
+    if not Module:IsString(name) then
+        name = C_Item and UI:SafeCall(C_Item.GetItemNameByID, info.itemID)
+    end
+    if not Module:IsString(name) then return nil, "Item name unavailable." end
     if not Integer(vendor, 0) then vendor = nil end
+    if not Module:IsNumber(icon) then icon = info.iconFileID end
+    if not Module:IsNumber(quality) then quality = info.quality end
     local guid = C_Item and UI:SafeCall(C_Item.GetItemGUID, location)
     if not Module:IsString(guid) then guid = nil end
     return {
         bag = bag, slot = slot, location = location, itemID = info.itemID,
-        itemKey = key, signature = signature, link = info.hyperlink,
-        guid = guid, name = name, icon = UI:CanAccessValue(icon) and icon or nil,
-        quality = UI:CanAccessValue(quality) and quality or nil,
+        itemKey = key, signature = signature, link = link,
+        guid = guid, name = name, icon = Module:IsNumber(icon) and icon or nil,
+        quality = Module:IsNumber(quality) and quality or nil,
         commodity = commodity, vendor = vendor, max = count,
         stack = math.min(info.stackCount, count),
     }
@@ -152,9 +213,9 @@ function Module:SelectSellSlot(bag, slot)
         self:SetStatus("Finish the current operation before selecting an item.")
         return true
     end
-    local selection = ReadSlot(bag, slot)
+    local selection, reason = ReadSlot(bag, slot)
     if not selection then
-        self:SetStatus("Item cannot be posted here. Use Native AH if needed.")
+        self:SetStatus(reason or "Item cannot be posted here.")
         return true
     end
     self:ClearSellSelection()
@@ -179,13 +240,13 @@ function Module:RefreshSellInventory()
     if not panel or not panel.inventoryRows or self.page ~= "Sell"
         or not self.ahOpen or self.nativeMode or InCombatLockdown()
         or self.sellPost then return end
-    local items, byKey = {}, {}
+    local items, byKey, rejected = {}, {}, {}
     local bags = CarriedBagIDs()
     for _, bag in ipairs(bags) do
         local count = UI:SafeCall(C_Container.GetContainerNumSlots, bag)
         if Integer(count, 0) then
             for slot = 1, count do
-                local item = ReadSlot(bag, slot)
+                local item, reason = ReadSlot(bag, slot)
                 if item then
                     local identity = InventoryIdentity(item)
                     local existing = byKey[identity]
@@ -196,6 +257,8 @@ function Module:RefreshSellInventory()
                     elseif item.max > existing.max then
                         existing.max = item.max
                     end
+                elseif reason and reason ~= "Empty or unreadable slot." then
+                    rejected[reason] = (rejected[reason] or 0) + 1
                 end
             end
         end
@@ -208,6 +271,7 @@ function Module:RefreshSellInventory()
         return a.slot < b.slot
     end)
     panel.inventory = items
+    panel.inventoryRejected = rejected
     self.sellInventoryDirty = false
     self:RenderSellInventory()
 end
@@ -519,8 +583,8 @@ local function Input(parent, x, y, width, numeric)
 end
 
 local DURATIONS = {
-    AUCTION_DURATION_ONE or "12h", AUCTION_DURATION_TWO or "24h",
-    AUCTION_DURATION_THREE or "48h",
+    AUCTION_DURATION_ONE or "2 Hours", AUCTION_DURATION_TWO or "8 Hours",
+    AUCTION_DURATION_THREE or "24 Hours",
 }
 
 local function ScrollInventory(delta)
@@ -652,6 +716,19 @@ local function CreateInventory(panel)
     end)
     panel.inventoryScroll = slider
     panel.inventoryCount = Label(panel, 0, -438, 225, "", 10, Palette.muted)
+    -- Explain the local eligibility filters without spamming chat.
+    local diagnostic = CreateFrame("Frame", nil, panel)
+    diagnostic:SetAllPoints(panel.inventoryCount)
+    diagnostic:EnableMouse(true)
+    diagnostic:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
+        GameTooltip:SetText("Inventory eligibility")
+        for reason, count in pairs(panel.inventoryRejected or {}) do
+            GameTooltip:AddLine(count .. " - " .. reason, 1, 1, 1, true)
+        end
+        GameTooltip:Show()
+    end)
+    diagnostic:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 function Module:CreateSellPanel(frame)

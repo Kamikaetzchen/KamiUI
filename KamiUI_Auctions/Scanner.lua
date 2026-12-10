@@ -244,14 +244,18 @@ function Module:Search(expression)
         self:SetStatus("Use at most 50 different search terms.")
         return
     end
-    if #terms > 0 and self.ahOpen and not self.job
+    local signature, recordedExpression
+    if #terms > 0 and self.ahOpen and not self.closingAH and not self.job
         and not self.purchase and not self.queryUncertain then
-        local parts = {}
+        local parts, names = {}, {}
         for _, term in ipairs(terms) do
             parts[#parts + 1] = term.name:lower()
                 .. (term.exact and "/exact" or "")
+            names[#names + 1] = term.name .. (term.exact and "/exact" or "")
         end
-        local signature = table.concat(parts, ";")
+        signature = table.concat(parts, ";")
+        recordedExpression = table.concat(names, "; ")
+        if self.SetSearchHistoryVisible then self:SetSearchHistoryVisible(false) end
         if signature ~= self.purchaseSearchSignature then
             self.purchaseSearchSignature = signature
             self.purchaseItemSignature = nil
@@ -265,6 +269,9 @@ function Module:Search(expression)
         self:SearchSingle(terms[1].name, terms[1].exact)
     else
         self:SetStatus("Enter an item name.")
+    end
+    if signature and self.job then
+        self:RememberSearch(recordedExpression, signature)
     end
 end
 

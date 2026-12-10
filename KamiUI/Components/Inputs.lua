@@ -155,6 +155,13 @@ function Components:StyleScrollBar(scrollbar, options)
     options = options or {}
 
     local width = options.width or Palette.scrollbar.width
+    local hitPadding = Palette.scrollbar.hitPadding or 2
+    local function ExpandHitRect(target)
+        if target and target.SetHitRectInsets and not InCombatLockdown()
+            and not (target.IsForbidden and target:IsForbidden()) then
+            target:SetHitRectInsets(-hitPadding, -hitPadding, 0, 0)
+        end
+    end
     local trackColor = options.trackColor
         or Palette.scrollbar.track
     local thumb
@@ -163,8 +170,11 @@ function Components:StyleScrollBar(scrollbar, options)
         scrollbar:SetWidth(width)
     end
 
+    ExpandHitRect(scrollbar)
     local nativeTrack = scrollbar.Track
     local nativeThumb = nativeTrack and nativeTrack.Thumb
+    ExpandHitRect(nativeTrack)
+    ExpandHitRect(nativeThumb)
 
     if nativeTrack and nativeThumb then
         -- MinimalScrollBar's thumb mixin reads the current atlas in

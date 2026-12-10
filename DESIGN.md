@@ -29,7 +29,11 @@ Use shared item-slot quality decoration in result rows and one-unit
 subdued gold top/bottom list dividers, without side borders.
 Inline completion always selects the untyped part of known full names
 in the final semicolon term. Acceptance appends /exact, Escape cancels;
-bare terms use free-text Browse. No Exact checkbox. Plain right-click
+bare terms use free-text Browse. No Exact checkbox. Browse has a Search history / Results toggle beside
+the search controls. The alternate list shows bookmarked expressions
+first, then recent searches; left-click repeats, right-click toggles
+the gold bookmark marker. The item-price History tab is unchanged.
+Plain right-click
 only on Auctions rows switches to Browse and starts an exact-name
 search with the AH open and visible. Other KamiUI item slots use
 Shift-left-click, preserving ordinary right-click and left-click
@@ -67,7 +71,9 @@ with verbose purchase/error diagnostics available on demand.
 
 Sell shows a scrollable sellable carried-inventory list on the left
 with icons, names, native available quantities and selection highlight.
-Group commodity stacks and keep individual gear slots. In the middle,
+Group commodity stacks and keep individual gear slots. Hover the
+inventory count to inspect eligibility rejection counts; selecting a
+rejected bag item gives the specific failure stage. In the middle,
 show the selected item and up to eight clickable market price tiers.
 The right column contains quantity, price per unit, duration, vendor,
 Usual Price, suggested price, total and deposit. Select with a normal
@@ -118,7 +124,8 @@ frames: outer window, model, equipment slots, all tabs and text buttons.
 Keep window and slot fills, text, opacity and rarity/quest glows independent.
 Raised text-button faces inherit a gentler tint from their frames.
 Use one central class tint strength (RGB blend with white, not alpha).
-Shared scrollbars use a four-unit width and a neutral gray track.
+Shared scrollbars use four-unit artwork and a neutral gray track.
+Extend their click/drag rectangle two units on either side.
 Multiply the neutral gray thumb RGB by the owning window's frame tint
 (gold for Auctions, viewed character class for Characters, neutral gray
 without a colored window), retaining 65% opacity. Do not tint the track

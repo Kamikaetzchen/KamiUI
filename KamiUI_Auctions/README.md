@@ -5,7 +5,7 @@ No external service or Aux dependency. Single-commodity sniping is
 integrated into Browse. Sell supports manual commodity and single-item
 buyout posting; owned auctions and cancellation remain unimplemented.
 
-## Current iteration (0.9.x)
+## Current iteration (0.10.x)
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
@@ -13,7 +13,8 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   The shared dark-metallic frame, buttons, tabs and search input
   use a class-independent gold tint (#FFD700),
   matching the gold currency suffix. The shared four-unit scrollbar
-  inherits that tint with reduced brightness.
+  inherits that tint with reduced brightness; its clickable rectangle
+  extends two units on each side without widening the artwork.
 - Native AH button beside the header close glyph reveals the original
   Blizzard window; Hide AH returns to KamiUI. Default on a new AH
   visit is parked offscreen with zero alpha, not Hide(): Forever's
@@ -41,7 +42,13 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   slots separate. Only supported postable carried items appear; bank,
   cached inventory, tokens and special unsupported items are excluded.
   Refresh local inventory on bag/lock/item-data changes; selection alone
-  starts an exact-key market query, never enumeration. Shift-click in
+  starts an exact-key market query, never enumeration. Normalize
+  documented absent ItemKey fields to zero, accept the native non-token
+  nil/false result, prefer C_Item.GetItemInfo and use the container
+  hyperlink/name even if vendor metadata is not cached. Keep native
+  sell validity, identity and available quantity checks. Failed selection
+  reports the precise eligibility stage; hover the inventory counter for
+  rejection counts. Missing vendor price still requires explicit override. Shift-click in
   read-only displays can select an unambiguous matching carried item.
   Materials support native available quantity and Max; non-commodities
   are one item with buyout only. Choose quantity, price per unit and
@@ -65,7 +72,17 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   check owned auctions before reopening, no automatic retry.
   Clear selection on outcome or leaving Sell. Native AH remains
   available for bids, special items, multisell and cancellation.
-  First implementation is untested in game.
+  Initial posting remains unverified in game. The Forever duration
+  labels are 2, 8 and 24 hours (default 8).
+- Browse's Search history / Results button switches between results and
+  recorded search expressions. Left-click reruns a search, right-click
+  toggles its bookmark. Bookmarks sort first; recent searches sort by
+  last use. Store the last 100 non-bookmarked unique expressions and
+  retain bookmarks across reloads. Preserve /exact and combined terms.
+  Only accepted manual searches are recorded, not typing, sniper scans,
+  full scans or Sell price checks. No request until replay or Search.
+  History of observed item prices remains a separate unchanged tab.
+  Earlier searches cannot be reconstructed from price observations.
 - Enter English item names, separated by semicolons. Inline completion
   is always active for the final term from two typed characters.
   Tab/Enter/Search accept the selected suffix and append /exact;

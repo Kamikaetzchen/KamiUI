@@ -488,9 +488,16 @@ function Module:UpdateControls()
             math.floor(remaining / 60), remaining % 60) or "Full scan")
     frame.scanButton:SetEnabled(ready == true and remaining == 0
         and self:GetMarketKey() ~= nil)
-    frame.back:SetShown(self.page == "Browse" and self.detailItem ~= nil)
+    frame.back:SetShown(self.page == "Browse" and self.detailItem ~= nil
+        and not self.showSearchHistory)
     frame.back:SetEnabled(not self.nativeMode and not self.job
         and not self.purchase)
+    if frame.searchHistoryButton then
+        Components:SetButtonText(frame.searchHistoryButton,
+            self.showSearchHistory and "Results" or "Search history")
+        frame.searchHistoryButton:SetEnabled(not self.job
+            and not self.purchase and not self.sellPost and not self.sniper)
+    end
     self:UpdateColumnLabels()
     self:UpdatePurchaseControls()
     self:UpdateSellControls()
@@ -507,7 +514,7 @@ function Module:UpdatePurchaseControls()
     if not frame or not frame.buyBar or not frame.snipeButton then return end
     local plan = self.purchase
     local sniper = self.sniper
-    local visible = self.page == "Browse"
+    local visible = self.page == "Browse" and not self.showSearchHistory
     frame.buyBar:SetShown(visible)
     if not visible then return end
     Components:SetButtonText(frame.snipeButton, sniper and "Stop" or "Start")
@@ -585,6 +592,9 @@ function Module:SetPage(page)
     local frame = self.frame
     frame.CancelCompletion()
     self.page = page
+    self.showSearchHistory = false
+    frame.searchHistoryPanel:Hide()
+    frame.searchHistoryButton:SetShown(page == "Browse")
     if page == "Sell" then self.sellInventoryDirty = true end
     local list = page == "Browse" or page == "History"
     frame.list:SetShown(list)
@@ -603,6 +613,160 @@ function Module:SetPage(page)
         Components:SetTabState(tab, tab.page == page, true)
     end
     self:Refresh()
+end
+
+local SEARCH_HISTORY_ROWS = 15
+local SEARCH_HISTORY_HEIGHT = 23
+
+function Module:RenderSearchHistory()
+    local panel = self.frame and self.frame.searchHistoryPanel
+    if not panel or not panel:IsShown() then return end
+    local items = self:GetSearchHistoryRows()
+    local maximum = math.max(0, #items - SEARCH_HISTORY_ROWS)
+    local offset = math.max(0, math.min(panel.offset or 0, maximum))
+    panel.offset = offset
+    for i, row in ipairs(panel.rows) do
+        local data = items[offset + i]
+        row.data = data
+        row:SetShown(data ~= nil)
+        if data then
+            row.star:SetText(data.bookmarked and "*" or "")
+            row.expression:SetText(data.expression)
+            row.used:SetText(data.lastUsed > 0
+                and date("%d.%m. %H:%M", data.lastUsed) or "-")
+        end
+    end
+    panel.count:SetText(#items == 0 and "No searches recorded yet."
+        or string.format("%d-%d / %d", offset + 1,
+            math.min(#items, offset + SEARCH_HISTORY_ROWS), #items))
+    panel.syncing = true
+    local slider = panel.scrollbar
+    slider:SetMinMaxValues(0, math.max(1, maximum))
+    slider:SetValue(offset)
+    slider:EnableMouse(maximum > 0)
+    slider:SetAlpha(maximum > 0 and 1 or 0.45)
+    local thumb = slider:GetThumbTexture()
+    if thumb then
+        thumb:SetHeight(math.max(18, slider:GetHeight()
+            * math.min(1, SEARCH_HISTORY_ROWS / math.max(1, #items))))
+    end
+    panel.syncing = false
+end
+
+function Module:SetSearchHistoryVisible(show)
+    local frame = self.frame
+    if not frame or not frame.searchHistoryPanel or self.page ~= "Browse"
+        then return end
+    if show and (self.job or self.purchase or self.sellPost or self.sniper)
+        then return end
+    self.showSearchHistory = show == true
+    frame.list:SetShown(not self.showSearchHistory)
+    frame.counter:SetShown(not self.showSearchHistory)
+    frame.details:SetShown(not self.showSearchHistory)
+    frame.searchHistoryPanel:SetShown(self.showSearchHistory)
+    if show then
+        frame.CancelCompletion()
+        frame.search:ClearFocus()
+        self:RenderSearchHistory()
+    end
+    self:UpdateControls()
+end
+
+function Module:CreateSearchHistoryPanel(frame)
+    local panel = CreateFrame("Frame", nil, frame)
+    panel:SetAllPoints(frame.list)
+    frame.searchHistoryPanel = panel
+    local title = Label(panel, 12, Palette.gold)
+    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -1)
+    title:SetText("Recent searches and bookmarks")
+    local help = Label(panel, 10, Palette.muted)
+    help:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -2)
+    help:SetText("Left-click: search   |   Right-click: bookmark")
+    panel.rows = {}
+    local list = CreateFrame("Frame", nil, panel)
+    list:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -22)
+    list:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 0)
+    local function Scroll(delta)
+        panel.offset = (panel.offset or 0) - delta * 3
+        Module:RenderSearchHistory()
+    end
+    list:EnableMouse(true)
+    list:EnableMouseWheel(true)
+    list:SetScript("OnMouseWheel", function(_, delta) Scroll(delta) end)
+    for i = 1, SEARCH_HISTORY_ROWS do
+        local row = CreateFrame("Button", nil, list)
+        row:SetPoint("TOPLEFT", list, "TOPLEFT", 0,
+            -(i - 1) * SEARCH_HISTORY_HEIGHT)
+        row:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0,
+            -(i - 1) * SEARCH_HISTORY_HEIGHT)
+        row:SetHeight(SEARCH_HISTORY_HEIGHT)
+        local highlight = row:CreateTexture(nil, "HIGHLIGHT")
+        highlight:SetAllPoints()
+        highlight:SetColorTexture(1, 1, 1, 0.10)
+        row.star = Label(row, 14, Palette.gold)
+        row.star:SetPoint("LEFT", row, "LEFT", 5, 0)
+        row.expression = Label(row, 11)
+        row.expression:SetPoint("LEFT", row, "LEFT", 24, 0)
+        row.expression:SetPoint("RIGHT", row, "RIGHT", -125, 0)
+        row.expression:SetJustifyH("LEFT")
+        row.expression:SetWordWrap(false)
+        row.used = Label(row, 10, Palette.muted)
+        row.used:SetPoint("RIGHT", row, "RIGHT", -5, 0)
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row:SetScript("OnClick", function(self, mouse)
+            local data = self.data
+            if not data or IsModifiedClick() then return end
+            if mouse == "RightButton" then
+                Module:ToggleSearchBookmark(data.signature)
+                Module:RenderSearchHistory()
+                return
+            end
+            if not Module.ahOpen or Module.nativeMode or Module.closingAH
+                or Module.job or Module.purchase or Module.sellPost
+                or Module.queryUncertain then
+                Module:SetStatus("Auction house is not ready for a new search.")
+                return
+            end
+            frame.CancelCompletion()
+            Module.searchText = data.expression
+            frame.search:SetText(data.expression)
+            frame.search:ClearFocus()
+            frame.search:HighlightText(0, 0)
+            Module:Search(data.expression)
+        end)
+        row:SetScript("OnEnter", function(self)
+            if not self.data then return end
+            GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
+            GameTooltip:SetText(self.data.expression)
+            GameTooltip:AddLine(self.data.bookmarked
+                and "Right-click to remove bookmark." or "Right-click to bookmark.")
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row:EnableMouseWheel(true)
+        row:SetScript("OnMouseWheel", function(_, delta) Scroll(delta) end)
+        row:Hide()
+        panel.rows[i] = row
+    end
+    local scrollbar = CreateFrame("Slider", nil, panel)
+    scrollbar:SetOrientation("VERTICAL")
+    scrollbar:SetPoint("TOPRIGHT", list, "TOPRIGHT", 12, 0)
+    scrollbar:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 12, 0)
+    scrollbar:SetMinMaxValues(0, 1)
+    scrollbar:SetValueStep(1)
+    if scrollbar.SetObeyStepOnDrag then scrollbar:SetObeyStepOnDrag(true) end
+    Components:StyleScrollBar(scrollbar)
+    scrollbar:SetScript("OnValueChanged", function(_, value)
+        if panel.syncing then return end
+        panel.offset = math.floor(value + 0.5)
+        Module:RenderSearchHistory()
+    end)
+    scrollbar:EnableMouseWheel(true)
+    scrollbar:SetScript("OnMouseWheel", function(_, delta) Scroll(delta) end)
+    panel.scrollbar = scrollbar
+    panel.count = Label(panel, 10, Palette.muted)
+    panel.count:SetPoint("TOPRIGHT", panel, "BOTTOMRIGHT", 0, -6)
+    panel:Hide()
 end
 
 function Module:CreateFrame()
@@ -651,7 +815,7 @@ function Module:CreateFrame()
 
     local search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
     search:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET, -40)
-    search:SetSize(390, 24)
+    search:SetSize(280, 24)
     search:SetAutoFocus(false)
     search:SetMaxLetters(1024)
     search:SetTextInsets(7, 7, 0, 0)
@@ -740,6 +904,10 @@ function Module:CreateFrame()
         function() Module:BackToBrowse() end)
     frame.back:SetPoint("LEFT", frame.scanButton, "RIGHT", 5, 0)
     frame.back:Hide()
+    frame.searchHistoryButton = Button(frame, "Search history", 105, function()
+        Module:SetSearchHistoryVisible(not Module.showSearchHistory)
+    end)
+    frame.searchHistoryButton:SetPoint("LEFT", frame.back, "RIGHT", 5, 0)
 
     frame.status = Label(frame, 10, Palette.muted)
     frame.status:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET, -70)
@@ -934,6 +1102,7 @@ function Module:CreateFrame()
     frame.placeholder:SetWidth(WIDTH - 2 * INSET)
     frame.placeholder:SetJustifyH("CENTER")
     self:CreateSellPanel(frame)
+    self:CreateSearchHistoryPanel(frame)
 
     local elapsed, buyElapsed = 0, 0
     frame:SetScript("OnUpdate", function(_, delta)

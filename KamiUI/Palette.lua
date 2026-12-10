@@ -158,6 +158,7 @@ end
 
 Palette.scrollbar = {
     width = 4,
+    hitPadding = 2,
     track = HexColor(0xFFFFFF, 0.05),
     -- Neutral gray base multiplied by the window's RGB tint.
     thumb = HexColor(0x73737A, 0.65),

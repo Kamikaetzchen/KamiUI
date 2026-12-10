@@ -120,7 +120,10 @@ hide realm names and restrict API values.
 
 Components:StyleScrollBar resolves the owning metallic window through
 the parent chain, with the nearest standalone metallic panel as fallback.
-The shared palette owns default width and thumb brightness. Panel tint
+The shared palette owns default width, hit padding and thumb brightness.
+Keep four-unit artwork and extend the hit rectangle two units per side.
+Character Stats maps its reversed vertical slider to max minus value;
+preserve the actual content offset during range changes. Panel tint
 changes refresh registered scrollbar thumb colors only; do not rebuild
 their layout or change scroll positions. OnShow restyling resolves the
 current parent again, including reparented native pages.
@@ -163,7 +166,15 @@ bypass uncertainty guards. No global native item click hook.
 Sell enumerates only actual carried slots with native sell eligibility;
 deduplicate commodities by native key, retain separate gear locations,
 use native available post counts, and revalidate the row identity on
-selection. Local enumeration issues no search requests. Semicolon expressions
+selection. Local enumeration issues no search requests. Normalize
+documented absent native key defaults, use the native token truthiness
+check, and never require cached vendor metadata for item selection.
+Expose eligibility failure reasons without relaxing native validity,
+identity or quantity checks. Search history is account-wide user input
+in the existing Auctions database, separate from market observations;
+deduplicate normalized expressions, retain bookmarks and 100 recent
+non-bookmarks. Replay through Search and its existing request guards.
+Semicolon expressions
 with per-term /exact are serialized through the same query manager.
 Batch confirmed known keys with SearchForItemKeys, validate returned
 key membership, merge summary results by full signature and retain
