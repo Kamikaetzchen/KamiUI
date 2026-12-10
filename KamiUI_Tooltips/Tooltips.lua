@@ -1954,6 +1954,94 @@ function Module:AppendItemLevel(tooltip, data)
     )
 end
 
+-- Only a concrete bag/bank slot supplies a stack count. Never use the
+-- player's total item count or the quantity of a market result bucket.
+local function SameTooltipItem(a, b)
+    if not UI:CanAccessValue(a) or type(a) ~= "string"
+        or not UI:CanAccessValue(b) or type(b) ~= "string" then return false end
+    local id, name = a:match("|Hitem:(%d+)[^|]*|h%[(.-)%]|h")
+    local otherID, otherName = b:match("|Hitem:(%d+)[^|]*|h%[(.-)%]|h")
+    return id ~= nil and id == otherID and name == otherName
+end
+
+local function GetTooltipStackCount(owner, link)
+    if not UI:CanAccessValue(owner) or not owner then return 1 end
+    local count, slotLink
+    local bag, slot = owner.KamiBoundBagID, owner.KamiBoundSlotID
+    if UI:CanAccessValue(bag) and type(bag) == "number"
+        and UI:CanAccessValue(slot) and type(slot) == "number" then
+        local info = UI:SafeCall(UI.GetContainerItemInfo, UI, bag, slot)
+        if not UI:CanAccessValue(info) or type(info) ~= "table"
+            or (issecrettable and issecrettable(info)) then return 1 end
+        count, slotLink = info.stackCount, info.hyperlink
+    else
+        -- Both cached Bags and cached Bank retain the original slot.
+        local cached = owner.KamiCachedSlot
+        if not UI:CanAccessValue(cached) or type(cached) ~= "table"
+            or (issecrettable and issecrettable(cached)) then return 1 end
+        count, slotLink = cached.count, cached.link
+    end
+    if not UI:CanAccessValue(count) or type(count) ~= "number"
+        or count <= 1 or count % 1 ~= 0
+        or not SameTooltipItem(slotLink, link) then return 1 end
+    return count
+end
+
+local auctionPriceLines = setmetatable({}, { __mode = "k" })
+
+local function AuctionMoney(auctions, value)
+    return (auctions:Money(value):gsub("%s+", ""))
+end
+
+local function FormatAuctionPrice(auctions, latest, usual, count)
+    local label = count > 1 and ("AH Price (" .. count .. "x):")
+        or "AH Price:"
+    local text = Colorize(label, Palette.gold) .. " "
+        .. AuctionMoney(auctions, latest * count)
+    if auctions:IsNumber(usual) and usual > 0 then
+        local percent = math.floor(latest / usual * 100 + 0.5)
+        local color = percent < 100 and Palette.success
+            or percent > 100 and Palette.difficulty.veryHard or Palette.text
+        text = text .. " (" .. Colorize(percent .. "%", color)
+            .. " of " .. AuctionMoney(auctions, usual * count) .. ")"
+    end
+    return text
+end
+
+-- Only edit our own currently displayed font string. Do not rebuild
+-- the tooltip or trigger other addons' item callbacks on modifier changes.
+local function RefreshAuctionStackPrices()
+    local auctions = UI:GetModule("Auctions")
+    if not auctions then return end
+    for tooltip, entry in pairs(auctionPriceLines) do
+        if tooltip.IsForbidden and tooltip:IsForbidden() then
+            auctionPriceLines[tooltip] = nil
+        else
+            local owner = tooltip.GetOwner
+                and UI:SafeCall(tooltip.GetOwner, tooltip)
+            local line = GetTooltipLine(tooltip, "left", entry.index)
+            local text = line and line.GetText
+                and UI:SafeCall(line.GetText, line)
+            local _, link = UI:SafeCall(tooltip.GetItem, tooltip)
+            if not tooltip:IsShown() or not UI:CanAccessValue(owner)
+                or owner ~= entry.owner or not SameTooltipItem(link, entry.link)
+                or not UI:CanAccessValue(text) or text ~= entry.text then
+                auctionPriceLines[tooltip] = nil
+            else
+                local count = IsShiftKeyDown() and
+                    GetTooltipStackCount(owner, entry.link) or 1
+                local updated = FormatAuctionPrice(auctions,
+                    entry.latest, entry.usual, count)
+                if updated ~= text then
+                    line:SetText(updated)
+                    entry.text = updated
+                    FitUpdatedTooltipLine(tooltip, line)
+                end
+            end
+        end
+    end
+end
+
 function Module:AppendAuctionPrice(tooltip, data)
     local auctions = UI:GetModule("Auctions")
     if not auctions or not auctions.GetItemPrices or not tooltip
@@ -1980,29 +2068,33 @@ function Module:AppendAuctionPrice(tooltip, data)
         local value = line and line.GetText and UI:SafeCall(line.GetText, line)
         if UI:CanAccessValue(value) and type(value) == "string" then
             local plain = StripColorCodes(value)
-            if plain:match("^AH Price:") then hasAH = true end
+            if plain:match("^AH Price:")
+                or plain:match("^AH Price %(%d+x%):") then hasAH = true end
             if plain:match("^Disenchant Value:") then hasDE = true end
         end
     end
-    local function Money(value)
-        return (auctions:Money(value):gsub("%s+", ""))
-    end
     if hasPrice and not hasAH then
-        local text = Colorize("AH Price:", Palette.gold) .. " " .. Money(latest)
-        if auctions:IsNumber(usual) and usual > 0 then
-            local percent = math.floor(latest / usual * 100 + 0.5)
-            local color = percent < 100 and Palette.success
-                or percent > 100 and Palette.difficulty.veryHard or Palette.text
-            text = text .. " (" .. Colorize(percent .. "%", color)
-                .. " of " .. Money(usual) .. ")"
-        end
+        local owner = tooltip.GetOwner
+            and UI:SafeCall(tooltip.GetOwner, tooltip)
+        local stack = GetTooltipStackCount(owner, link)
+        local count = IsShiftKeyDown() and stack or 1
+        local text = FormatAuctionPrice(auctions, latest, usual, count)
         tooltip:AddLine(text, 1, 1, 1)
+        if stack > 1 and tooltip.NumLines and tooltip.GetItem then
+            auctionPriceLines[tooltip] = {
+                owner = owner, link = link, index = tooltip:NumLines(),
+                latest = latest, usual = usual, text = text,
+            }
+        else
+            auctionPriceLines[tooltip] = nil
+        end
     end
     if hasDE or not auctions.GetDisenchantInfo then return end
     local value, distribution = auctions:GetDisenchantInfo(link)
     if not distribution then return end
     tooltip:AddLine(Colorize("Disenchant Value:", Palette.gold) .. " "
-        .. (value > 0 and Money(value) or Colorize("0c", Palette.muted)),
+        .. (value > 0 and AuctionMoney(auctions, value)
+            or Colorize("0c", Palette.muted)),
         1, 1, 1)
     for _, event in ipairs(distribution) do
         local quantity = event.minimum == event.maximum
@@ -2208,6 +2300,12 @@ function Module:Initialize()
     InstallInstantUnitTooltipHide()
     InstallUnitTooltipHook()
     InstallItemLevelHook()
+
+    UI:RegisterEvent("MODIFIER_STATE_CHANGED", function(_, key)
+        if key == "LSHIFT" or key == "RSHIFT" then
+            RefreshAuctionStackPrices()
+        end
+    end)
 
     UI:RegisterEvent("INSPECT_READY", function(_, guid)
         HandleInspectReady(guid)

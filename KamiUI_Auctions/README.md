@@ -524,8 +524,11 @@ later estimated reference. The existing EMA ages imported values out.
 No live purchase authorization, catalogue keys or scan cooldown changes.
 `GetItemPrices(item)` accepts full links or plain IDs; `GetLatestPrice(item)`
 returns copper and age in calendar days for Professions. Tooltips show
-`AH Price: 33s39c (155% of 21s50c)` when both prices exist, preferably
-immediately after the native Sell Price. Auctions row tooltips omit the
+`AH Price: 33s39c (155% of 21s50c)` per item when both prices exist,
+preferably immediately after the native Sell Price. Holding Shift over
+an identified live/cached Bags or Bank stack scales both money values
+and labels the count; releasing Shift restores the unit price.
+Unknown counts and AH listing buckets retain the unit price. Auctions row tooltips omit the
 redundant unit/observed price, Usual and Observed lines; the table and
 selected-row details retain their information. No Aux runtime
 dependency after migration. Test import, reload, repeat protection,

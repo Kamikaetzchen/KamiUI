@@ -751,6 +751,12 @@ range of a selected healing or offensive spell.
 ### Auction item prices
 
 Show one item tooltip line: AH Price: 33s39c (155% of 21s50c).
+Hold Shift over a concrete live or cached Bags/Bank stack to show
+AH Price (10x): 3g33s90c (155% of 2g15s), using its actual count.
+Update only the existing AH price font string on Shift transitions;
+never rebuild native or other addon lines. Both money values scale;
+the percentage and disenchant value remain per-unit comparisons.
+Use unit price for unknown counts, single items and AH result buckets.
 Directly beneath, show gold Disenchant Value and indented material
 quantity ranges with rarity-colored material names and right-aligned
 probabilities for estimated eligible

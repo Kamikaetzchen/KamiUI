@@ -8,9 +8,6 @@ A planned test is not a confirmed bug.
 
 ## Dark-metallic design
 
-- [ ] Verify Bags and Bank at shared 80% window opacity with dark purple
-  and green backgrounds. Owner confirmed the neutral 80% background
-  improves readability and should remain unchanged.
 
 - [ ] Design and roll out the remaining HUD modules in focused iterations:
   ActionBars, Minimap, UnitFrames, XPBar, Timers, SwingTimer, Auras,
@@ -192,7 +189,12 @@ and query-error diagnostics. No purchase or scheduling changes.
   initial manual posting, suggestions and warnings. Review broader gear
   comparisons, bids/multisell and special items.
   Retain the native AH fallback.
-- [ ] Verify 0.14.1 Auctions / 0.4.1 Tooltips provisional disenchant
+- [ ] Verify Tooltips 0.4.2 Shift stack AH pricing in live and cached
+  Bags/Bank: hold before hovering, press/release while hovering,
+  both Shift keys, quantity changes and recycled/empty slots, no
+  known Usual, single items and AH result buckets. Check line width,
+  native money frames and other addon lines remain intact.
+- [ ] Verify 0.14.1 Auctions / 0.4.2 Tooltips provisional disenchant
   value and distribution on green/blue/purple equipment, shields,
   non-equipment, bound items and characters without Enchanting.
   Check placement after AH Price, rarity-colored material names, no
