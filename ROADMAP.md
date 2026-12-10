@@ -69,7 +69,15 @@ and query-error diagnostics. No purchase or scheduling changes.
   Check partial gold highlights and manual quantity changes.
 - [x] Owner confirmed Characters 0.5.8 Stats scrollbar now works
   in both directions. Wider shared hit areas were already confirmed.
-- [ ] Verify 0.12.1 full scan fallback and Usual Price. Owner's
+- [ ] Verify 0.12.2 missing ID diagnostics: top 20 by final unresolved
+  listings, current readable counts, whole-set overlap with the
+  previous stable same-market scan, baseline persistence, no overwrite
+  on abandoned passes. Owner's 0.12.1 scan had 349480/358737 readable,
+  9257 unresolved (7160 known IDs), all rejected for missing names.
+  Dynamic retry ended after 40.1s, fallback recovered three late complete
+  rows and zero incomplete ones; total 160.06s. Keep scan behavior
+  unchanged while investigating recurring missing IDs.
+- [ ] Verify remaining full scan fallback and Usual Price guards. Owner's
   0.12.0 trace: 340561/349577 readable in 252.70s, no rereads,
   9016 unresolved across 6996 known IDs, 28104 new references
   (706 complete, 27398 estimated). Strict retry gains became tiny

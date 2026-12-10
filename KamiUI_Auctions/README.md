@@ -210,6 +210,14 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   counts, fallback input and recovery percentage, late complete vs
   usable incomplete rows, final rejection reasons, complete/estimated
   references saved, retained better references, and partial group counts.
+  At stable scan completion, log the top 20 unresolved item IDs by
+  listing count, with current readable and previous missing counts.
+  Report entirely unreadable IDs and overlap/new/absent IDs relative
+  to the preceding same-market stable scan. Keep only the latest
+  known-ID histogram in SavedVariables, not individual auction rows.
+  Abandoned passes and interrupted scans do not replace the baseline.
+  An ID absent from the next missing set may simply be absent from
+  that market snapshot. No new item metadata requests for diagnostics.
   Native events are shared
   observations, not unique request IDs; the API exposes no download
   percentage or auction IDs. No per-listing success logs or additional

@@ -18,6 +18,7 @@ local FULL_CHUNK_LIMIT = 1500
 local FULL_CHUNK_SECONDS = 0.006
 local FULL_TRACE_INTERVAL = 10
 local FULL_LOG_LIMIT = 2000
+local FULL_MISSING_TOP = 20
 
 -- Keep only the latest manual scan. The table is already in
 -- SavedVariables while running, so an interrupted scan is recoverable
@@ -1320,6 +1321,66 @@ local function FinishMetadata(job, reason)
     job.fallbackReasons = nil
 end
 
+-- Compare only final unresolved listing counts from stable, fully
+-- traversed snapshots. Retry attempts are not additional auctions.
+-- Keep just one previous histogram, scoped to the same market.
+local function ReportMissingIDs(job)
+    if job.partialReason then
+        FullTrace(job, "missing ID comparison skipped: unstable/abandoned pass")
+        return
+    end
+    local db = Module:GetDatabase()
+    local previous = db.lastFullMissingIDs
+    local prior = type(previous) == "table" and previous.scope == job.scope
+        and type(previous.counts) == "table" and previous.counts or nil
+    local counts, ranked = {}, {}
+    local repeated, previousDistinct, disappeared = 0, 0, 0
+    local withoutReadable, affectedReadable = 0, 0
+    for id, missing in pairs(job.unreadIDs) do
+        counts[id] = missing
+        local read = job.readableIDs[id] or 0
+        ranked[#ranked + 1] = { id = id, missing = missing, read = read }
+        if read == 0 then withoutReadable = withoutReadable + 1
+        else affectedReadable = affectedReadable + 1 end
+        if prior and prior[id] then repeated = repeated + 1 end
+    end
+    table.sort(ranked, function(a, b)
+        if a.missing ~= b.missing then return a.missing > b.missing end
+        return a.id < b.id
+    end)
+    FullTrace(job, string.format(
+        "missing ID distribution: %d known IDs; %d entirely unreadable; "
+        .. "%d with readable and unreadable listings",
+        #ranked, withoutReadable, affectedReadable))
+    if prior then
+        for id in pairs(prior) do
+            previousDistinct = previousDistinct + 1
+            if not counts[id] then disappeared = disappeared + 1 end
+        end
+        FullTrace(job, string.format(
+            "missing IDs vs previous scan: %d previous; %d repeated (%.2f%% "
+            .. "of current); %d newly missing; %d no longer missing",
+            previousDistinct, repeated,
+            #ranked > 0 and repeated * 100 / #ranked or 0,
+            #ranked - repeated, disappeared))
+        -- No longer missing does not prove the item was present/readable.
+    else
+        FullTrace(job, "missing IDs: no previous same-market baseline")
+    end
+    local limit = math.min(FULL_MISSING_TOP, #ranked)
+    FullTrace(job, string.format("top %d missing item IDs "
+        .. "(final unresolved listings; current readable; previous missing):",
+        limit))
+    for i = 1, limit do
+        local row = ranked[i]
+        FullTrace(job, string.format(
+            "  %02d. itemID=%d; missing=%d; readable=%d; previous=%s",
+            i, row.id, row.missing, row.read,
+            prior and tostring(prior[row.id] or 0) or "-"))
+    end
+    db.lastFullMissingIDs = { scope = job.scope, counts = counts }
+end
+
 local function FullCount()
     local count = API("GetNumReplicateItems")
     if Module:IsNumber(count) and count >= 0 and count % 1 == 0 then
@@ -1819,6 +1880,7 @@ function Module:Pump(job)
                 local market = self:GetMarket(job.scope, true)
                 market.lastScan = job.observedAt
                 market.lastScanComplete = not job.partialReason and job.unread == 0
+                ReportMissingIDs(job)
                 local elapsed = DurationText(GetTime() - job.createdAt)
                 if job.partialReason then
                     self:FinishJob(job, string.format(

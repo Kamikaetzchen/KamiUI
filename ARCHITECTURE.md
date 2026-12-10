@@ -169,8 +169,12 @@ Temporary manual-full-scan traces report elapsed phases, native event
 counts, buffer changes, bounded failure samples/totals and commit
 counts; never infer request identity or server download progress.
 Diagnostics include raw sample checks, initial incomplete counts,
-fallback recovery counts/percentage and final rejection reasons;
-purchase handling is unchanged.
+fallback recovery counts/percentage and final rejection reasons.
+At stable full-scan completion, log top 20 missing item IDs, their
+readable and unresolved listing counts, and compare the entire missing
+ID histogram with the previous same-market stable scan. Keep one
+histogram only; do not replace it on interrupted/abandoned scans or
+issue additional metadata requests. Purchase handling is unchanged.
 Store the latest manual full-scan log in the existing account-wide
 Auctions SavedVariables while running, bounded to 2000 lines. Finalize
 on success, failure, AH close or logout/reload. Capture full-scan
