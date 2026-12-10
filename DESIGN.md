@@ -98,11 +98,13 @@ Group commodity stacks and keep individual gear slots. Hover the
 inventory count to inspect eligibility rejection counts; selecting a
 rejected bag item gives the specific failure stage. In the middle,
 show the selected item and a flat scrollable market table (ten visible
-rows) with Price, Qty and % Usual; clicking a tier copies its price.
-Highlight the price currently in the input; avoid raised button faces.
-Pin the historical 100% Usual price below the actual market tiers.
-Match Price copies the filtered suggested price; Undercut subtracts
-one copper for commodities or one silver for other items. The
+rows) with Price, Qty and % Usual. Pin the historical 100% Usual price
+below the actual market tiers. A single Match Price / Undercut toggle
+between Refresh and Clear sets the active pricing mode (default Match).
+Clicking a market or Usual row copies its price or subtracts one copper
+for commodities / one silver otherwise. Highlight the source row even
+when undercutting. Switching modes recalculates from the same base;
+manual input clears that base. Refuse nonpositive results. The
 selected duration retains the existing pressed metallic texture
 through mouse leave/up via a separate persistent selection flag.
 The right column contains quantity, price per unit, duration, vendor,
@@ -110,8 +112,8 @@ Usual Price, suggested price, total and deposit. Select with a normal
 left-click on an inventory row or Shift-left-click on a live bag item
 while on Sell. External Shift-click is tab-aware; native container
 OnClick is untouched. The recommendation
-matches the first tier that passes vendor and tiny-tier filters; never
-automatically undercut. Red Vendor pays more and orange possible bait
+matches the first tier that passes vendor and tiny-tier filters; only
+apply an undercut when the owner has selected that pricing mode. Red Vendor pays more and orange possible bait
 warnings protect the price choice. Risky or unknown-vendor prices require
 a deliberate second click; native confirmation also requires a click.
 A possible bait warning is not evidence of a seller's intent.

@@ -56,10 +56,12 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
-- [ ] Verify 0.11.1 Sell pinned 100% Usual row, match/undercut from
-  filtered suggestion (1c/1s), missing/low price cases and persistent
-  pressed duration state. Owner confirmed flat market list and
-  sellable inventory work.
+- [ ] Verify 0.14.2 Sell Match Price / Undercut toggle between Refresh
+  and Clear, selected market and pinned Usual row as source (1c/1s),
+  noncompounding toggles, retained highlights, manual price edits,
+  refreshed tiers, nonpositive results and persistent duration state.
+  Owner confirmed flat market list, sellable inventory and the pinned
+  100% Usual row layout.
 - [ ] Verify 0.11.0 commodity cumulative tier selection, manual quantity
   highlight, average/total, own-item exclusion, UI sorting independence,
   unchanged sniper target and purchase/quote guards. Matches appears

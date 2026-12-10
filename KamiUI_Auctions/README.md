@@ -54,19 +54,21 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   are one item with buyout only. Choose quantity, price per unit and
   native duration (default middle duration). Show a scrollable flat
   market table with ten visible rows, Price, Qty and % Usual columns,
-  alternating backgrounds and a selected-price highlight. Click a row
-  to copy its price; all tiers are reachable. A pinned Usual row
-  offers the 100% historical reference (no fabricated quantity);
-  unavailable references are disabled. Match Price uses the filtered
-  suggested price; Undercut subtracts 1c for commodities or 1s for
-  non-commodities and is disabled if the result is nonpositive.
-  Both change only the price input, retaining posting warnings.
+  alternating backgrounds and a selected-source highlight. All tiers
+  are reachable. A pinned Usual row offers the 100% historical reference
+  (no fabricated quantity); unavailable references are disabled.
+  One Match Price / Undercut toggle sits between Refresh and Clear.
+  Click a market or Usual row to match its price or subtract 1c for
+  commodities / 1s otherwise. Toggle recalculates the same base price;
+  manual edits detach the source. Never produce a nonpositive price.
+  Both modes change only the price input, retaining posting warnings.
   Show vendor value,
   historical Usual Price, suggested
   matching price, gross total and native deposit. Suggest the first
   tier not below vendor and not a tiny commodity tier (at most two
-  units with the next tier at least 50% higher). Do not auto-undercut
-  or autofill without known vendor value; no recommendation when all
+  units with the next tier at least 50% higher). Autofill the filtered
+  suggestion using the selected pricing mode only when the input is
+  empty and vendor value is known; no recommendation when all
   tiers are filtered. A possible bait flag is a heuristic, not proof.
   Vendor pays more, below-filtered-price or unknown-vendor warnings
   require a second click on the unchanged plan. Require a complete

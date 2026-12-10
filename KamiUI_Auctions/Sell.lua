@@ -144,8 +144,8 @@ local function SameSelection(saved, live)
         and (not saved.guid or saved.guid == live.guid)
 end
 
--- Heuristic, not evidence of intent. Match a viable tier, never
--- automatically undercut, and skip sub-vendor or isolated tiny tiers.
+-- Heuristic, not evidence of intent. Find a viable tier and skip
+-- sub-vendor or isolated tiny tiers; pricing mode is applied separately.
 local function PriceMarket(selection, rows)
     local tiers = {}
     for _, row in ipairs(rows) do
@@ -168,10 +168,33 @@ local function PriceMarket(selection, rows)
     return tiers, suggested, bait
 end
 
+local function ModePrice(selection, panel, base)
+    if not selection or not Integer(base, 1) then return nil end
+    local step = panel.undercutMode and (selection.commodity and 1 or 100)
+        or 0
+    return base > step and base - step or nil
+end
+
+-- Keep the source price separate from the editable output so toggling
+-- never compounds an undercut or accidentally chooses another tier.
+local function ApplySellPrice(panel, base, source)
+    local price = ModePrice(Module.sellSelection, panel, base)
+    if not price then
+        Module:SetStatus("Selected price is too low to undercut.")
+        return false
+    end
+    panel.priceBase, panel.priceSource = base, source
+    Module.sellArmed = nil
+    panel.price:SetText(Module:FormatSnipePrice(price))
+    Module:UpdateSellControls()
+    return true
+end
+
 function Module:ClearSellSelection()
     self.sellSelection, self.sellArmed = nil, nil
     local panel = self.frame and self.frame.sellPanel
     if panel then
+        panel.priceBase, panel.priceSource = nil, nil
         panel.quantity:SetText("1")
         panel.price:SetText("")
         panel.quantity:ClearFocus()
@@ -193,6 +216,7 @@ function Module:RefreshSellMarket()
     selection.vendor = live.vendor
     selection.tiers, selection.suggested, selection.bait = nil, nil, nil
     self.frame.sellPanel.tierOffset = 0
+    self.frame.sellPanel.priceBase, self.frame.sellPanel.priceSource = nil, nil
     selection.marketComplete, self.sellArmed = nil, nil
     local row = {
         itemID = selection.itemID, itemKey = selection.itemKey,
@@ -335,7 +359,7 @@ function Module:OnSellQueryFinished(job, message, uncertain)
         local panel = self.frame and self.frame.sellPanel
         if panel and selection.suggested and selection.vendor ~= nil
             and panel.price:GetText() == "" then
-            panel.price:SetText(self:FormatSnipePrice(selection.suggested))
+            ApplySellPrice(panel, selection.suggested, "tier")
         end
     else
         selection.marketComplete = nil
@@ -750,10 +774,32 @@ function Module:CreateSellPanel(frame)
     panel.name = Label(panel, 292, -30, 410, "No item selected", 14)
     panel.name:SetWordWrap(false)
     panel.stock = Label(panel, 292, -51, 410, "", 10, Palette.muted)
-    panel.refresh = Button(panel, 240, -82, 98, "Refresh", function()
+    panel.refresh = Button(panel, 240, -82, 62, "Refresh", function()
         Module:RefreshSellMarket()
     end)
-    panel.clear = Button(panel, 345, -82, 70, "Clear", function()
+    panel.undercutMode = false
+    panel.priceMode = Button(panel, 307, -82, 82, "Match Price", function()
+        local base, source = panel.priceBase, panel.priceSource
+        panel.undercutMode = not panel.undercutMode
+        Module.sellArmed = nil
+        if base and not ApplySellPrice(panel, base, source) then
+            -- Never leave a stale price armed after an impossible undercut.
+            panel.price:SetText("")
+        end
+        Module:UpdateSellControls()
+    end)
+    panel.priceMode:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(panel.undercutMode and "Undercut" or "Match Price")
+        GameTooltip:AddLine("Click to switch pricing mode.", 1, 1, 1, true)
+        GameTooltip:AddLine("Applies to the selected market or Usual row.",
+            1, 1, 1, true)
+        GameTooltip:AddLine("Undercut: 1 copper for commodities; 1 silver otherwise.",
+            1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    panel.priceMode:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    panel.clear = Button(panel, 394, -82, 50, "Clear", function()
         Module:ClearSellSelection()
         Module:UpdateSellControls()
     end)
@@ -797,7 +843,7 @@ function Module:CreateSellPanel(frame)
         row:RegisterForClicks("LeftButtonUp")
         row:SetScript("OnClick", function(self)
             if self.price and not Module.sellPost then
-                panel.price:SetText(Module:FormatSnipePrice(self.price))
+                ApplySellPrice(panel, self.price, "tier")
             end
         end)
         row:EnableMouseWheel(true)
@@ -841,7 +887,7 @@ function Module:CreateSellPanel(frame)
     reference:RegisterForClicks("LeftButtonUp")
     reference:SetScript("OnClick", function(self)
         if self.price and not Module.sellPost then
-            panel.price:SetText(Module:FormatSnipePrice(self.price))
+            ApplySellPrice(panel, self.price, "usual")
         end
     end)
     panel.usualRow = reference
@@ -858,35 +904,12 @@ function Module:CreateSellPanel(frame)
     end)
     Label(panel, 450, -147, 90, "Price / unit")
     panel.price = Input(panel, 545, -142, 144, false)
-    panel.matchPrice = Button(panel, 545, -170, 70, "Match Price", function()
-        local selection = Module.sellSelection
-        if selection and selection.suggested then
-            panel.price:SetText(Module:FormatSnipePrice(selection.suggested))
+    panel.price:HookScript("OnTextChanged", function(_, userInput)
+        if userInput then
+            panel.priceBase, panel.priceSource = nil, nil
+            Module:UpdateSellControls()
         end
     end)
-    panel.undercut = Button(panel, 619, -170, 70, "Undercut", function()
-        local selection = Module.sellSelection
-        local step = selection and (selection.commodity and 1 or 100)
-        if step and selection.suggested and selection.suggested > step then
-            panel.price:SetText(Module:FormatSnipePrice(selection.suggested - step))
-        end
-    end)
-    local function PriceTooltip(button, undercut)
-        button:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:SetText(undercut and "Undercut" or "Match Price")
-            GameTooltip:AddLine("Uses the filtered suggested market price.",
-                1, 1, 1, true)
-            if undercut then
-                GameTooltip:AddLine("1 copper for commodities; 1 silver for gear.",
-                    1, 1, 1, true)
-            end
-            GameTooltip:Show()
-        end)
-        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
-    PriceTooltip(panel.matchPrice, false)
-    PriceTooltip(panel.undercut, true)
     Label(panel, 450, -201, 100, "Duration")
     panel.duration, panel.durations = 2, {}
     for i, name in ipairs(DURATIONS) do
@@ -955,7 +978,10 @@ function Module:UpdateSellControls()
         row:SetShown(tier ~= nil)
         if tier then
             self:SetListRowStripe(row, offset + i)
-            row.selected:SetShown(chosen == tier.price)
+            local selected = panel.priceBase and panel.priceSource == "tier"
+                and panel.priceBase == tier.price
+                or not panel.priceBase and chosen == tier.price
+            row.selected:SetShown(selected == true)
             row.cells.price:SetText(self:Money(tier.price))
             row.cells.quantity:SetText(tostring(tier.quantity))
             local percent = usual and usual > 0
@@ -988,16 +1014,18 @@ function Module:UpdateSellControls()
     panel.price:SetEnabled(editable == true and live ~= nil)
     panel.max:SetEnabled(editable == true and live ~= nil)
     local priceEditable = editable == true and live ~= nil
-    local match = selection and selection.suggested
-    local step = selection and (selection.commodity and 1 or 100)
-    panel.matchPrice:SetEnabled(priceEditable and match ~= nil)
-    panel.undercut:SetEnabled(priceEditable and match ~= nil and match > step)
+    Components:SetButtonText(panel.priceMode,
+        panel.undercutMode and "Undercut" or "Match Price")
+    Components:SetButtonSelected(panel.priceMode, panel.undercutMode)
+    panel.priceMode:SetEnabled(editable == true)
     local reference = panel.usualRow
     reference.price = usual and usual > 0 and usual or nil
     reference.priceLabel:SetText(self:Money(reference.price))
     reference.percent:SetText(reference.price and "100%" or "-")
     reference.selected:SetShown(reference.price ~= nil
-        and chosen == reference.price)
+        and (panel.priceBase and panel.priceSource == "usual"
+            and panel.priceBase == reference.price
+            or not panel.priceBase and chosen == reference.price))
     reference:SetEnabled(priceEditable and reference.price ~= nil)
     for i, button in ipairs(panel.durations) do
         Components:SetButtonSelected(button, i == panel.duration)
