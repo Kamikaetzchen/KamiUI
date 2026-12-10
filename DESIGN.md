@@ -154,7 +154,7 @@ frames: outer window, model, equipment slots, all tabs and text buttons.
 Keep window and slot fills, text, opacity and rarity/quest glows independent.
 Use the shared Palette.windowAlpha (80%) for neutral, Bags and Bank
 window backgrounds. The owner confirmed improved readability at 80%.
-Keep Bags purple (#420056), Bank green (#003C00), and neutral
+Keep Bags purple (#2C0039), Bank green (#002800), and neutral
 black. Chat retains its separate 85% opacity. Metallic rim tints are
 independent of background colors and opacity.
 Raised text-button faces inherit a gentler tint from their frames.
