@@ -742,6 +742,7 @@ function UI:CanAuctionItemSearch(mouseButton)
     local auctions = self:GetModule("Auctions")
     if mouseButton ~= "LeftButton" or not auctions
         or not auctions.SearchClickedItem or not auctions.ahOpen
+        or auctions.nativeMode
         or not auctions.frame or not auctions.frame:IsShown()
         or not IsShiftKeyDown()
         or IsControlKeyDown() or IsAltKeyDown()
@@ -761,6 +762,9 @@ end
 function UI:TryAuctionItemSearch(mouseButton, link, itemID)
     if not self:CanAuctionItemSearch(mouseButton) then return false end
     local auctions = self:GetModule("Auctions")
+    if auctions.page == "Sell" and auctions.SelectSellItem then
+        return auctions:SelectSellItem(link, itemID)
+    end
     if auctions:IsString(link) then
         return auctions:SearchClickedItem(link)
     end
@@ -772,6 +776,54 @@ function UI:TryAuctionItemSearch(mouseButton, link, itemID)
         return auctions:SearchClickedItem(nil, name)
     end
     return false
+end
+
+-- Separate right-button shield only while the original AH is parked.
+-- Blizzard regards that frame as shown and would otherwise issue a
+-- hidden native sell query. Left clicks and mouse motion pass through
+-- to the untouched native ItemButton (including spell targeting).
+local auctionContainerButtons = setmetatable({}, { __mode = "k" })
+local auctionContainerGuards = setmetatable({}, { __mode = "k" })
+
+local function RefreshAuctionContainerGuard(button)
+    local auctions = UI:GetModule("Auctions")
+    local active = auctions and auctions.ahOpen and auctions.nativeParking
+        and not auctions.nativeMode
+    local guard = auctionContainerGuards[button]
+    if active and guard == nil and not InCombatLockdown() then
+        guard = CreateFrame("Button", nil, button)
+        guard:Hide()
+        guard:SetAllPoints(button)
+        guard:SetFrameLevel(button:GetFrameLevel() + 4)
+        guard:RegisterForClicks("RightButtonUp")
+        guard:EnableMouse(true)
+        guard:EnableMouseMotion(false)
+        -- Forever exposes SetPassThroughButtons. If configuration fails,
+        -- leave the overlay hidden, never swallow native left clicks.
+        local ok = guard.SetPassThroughButtons and pcall(
+            guard.SetPassThroughButtons, guard,
+            "LeftButton", "MiddleButton", "Button4", "Button5")
+        if not ok then
+            auctionContainerGuards[button] = false
+            return
+        end
+        guard:SetScript("OnClick", function()
+            local module = UI:GetModule("Auctions")
+            if module and module.ahOpen and not module.nativeMode then
+                module:SetStatus("Shift-click to search/select, or use Native AH.")
+            end
+        end)
+        auctionContainerGuards[button] = guard
+    end
+    if guard then guard:SetShown(active and true or false) end
+end
+
+function Components:RefreshAuctionContainerGuards()
+    UI:RunOutOfCombat("auction-container-guards", function()
+        for button in pairs(auctionContainerButtons) do
+            RefreshAuctionContainerGuard(button)
+        end
+    end)
 end
 
 function Components:CreateContainerItemButton(parent, options)
@@ -794,49 +846,38 @@ function Components:CreateContainerItemButton(parent, options)
         button:HookScript("OnDragStart", options.onDragStart)
     end
 
-    -- Keep native behavior for all other clicks. Read the actual
-    -- bound slot rather than recycled visual item metadata.
-    local nativeClick = button:GetScript("OnClick")
-    button:SetScript("OnClick", function(slot, mouseButton, ...)
-        if UI:CanAuctionItemSearch(mouseButton)
-            and C_Container and C_Container.GetContainerItemLink
-            and slot.KamiBoundBagID ~= nil and slot.KamiBoundSlotID then
+    -- Never replace or call the native OnClick from addon Lua.
+    -- The template must retain its secure spell/item action path.
+    -- PreClick only records eligibility; PostClick handles the AH
+    -- shortcut after Blizzard finishes its original action.
+    local shiftSearch
+    button:HookScript("PreClick", function(slot, mouseButton)
+        shiftSearch = UI:CanAuctionItemSearch(mouseButton)
+            and slot.KamiBoundBagID ~= nil and slot.KamiBoundSlotID ~= nil
+    end)
+    button:HookScript("PostClick", function(slot, mouseButton)
+        local eligible = shiftSearch
+        shiftSearch = nil
+        if not eligible or not UI:CanAuctionItemSearch(mouseButton) then return end
+        local auctions = UI:GetModule("Auctions")
+        local handled
+        if auctions.page == "Sell" and auctions.SelectSellSlot then
+            handled = auctions:SelectSellSlot(
+                slot.KamiBoundBagID, slot.KamiBoundSlotID)
+        else
             local link = UI:SafeCall(C_Container.GetContainerItemLink,
                 slot.KamiBoundBagID, slot.KamiBoundSlotID)
-            if UI:TryAuctionItemSearch(mouseButton, link) then return end
+            handled = UI:TryAuctionItemSearch(mouseButton, link)
         end
-        -- On Sell, right-click selects the actual inventory slot.
-        local sell = UI:GetModule("Auctions")
-        if mouseButton == "RightButton" and sell and sell.SelectSellSlot
-            and sell.ahOpen and not sell.nativeMode and sell.page == "Sell"
-            and sell.frame and sell.frame:IsShown()
-            and not IsModifiedClick() and not InCombatLockdown()
-            and not SpellIsTargeting() and not GetCursorInfo()
-            and slot.KamiBoundBagID ~= nil and slot.KamiBoundSlotID
-            and sell:SelectSellSlot(slot.KamiBoundBagID, slot.KamiBoundSlotID)
-            then return end
-        -- A parked native root is still IsShown() to Blizzard, so
-        -- eligible bag right-clicks would silently open its sell page.
-        -- Require the explicit Native AH button rather than starting
-        -- a competing native price query behind the KamiUI window.
-        local auctions = UI:GetModule("Auctions")
-        if mouseButton == "RightButton" and auctions
-            and auctions.nativeParking and not auctions.nativeMode
-            and not IsModifiedClick() and not InCombatLockdown()
-            and slot.KamiBoundBagID ~= nil and slot.KamiBoundSlotID
-            and ItemLocation and C_AuctionHouse
-            and C_AuctionHouse.IsSellItemValid then
-            local location = ItemLocation:CreateFromBagAndSlot(
-                slot.KamiBoundBagID, slot.KamiBoundSlotID)
-            if location and location:IsValid()
-                and UI:SafeCall(C_AuctionHouse.IsSellItemValid,
-                    location, false) == true then
-                auctions:SetStatus("Use Native AH to post items.")
-                return
-            end
+        -- The native modified click can open StackSplit for this slot.
+        -- Dismiss only its own popup when the AH handled the shortcut.
+        if handled and StackSplitFrame and StackSplitFrame:IsShown()
+            and StackSplitFrame.owner == slot then
+            StackSplitFrame:Hide()
         end
-        if nativeClick then nativeClick(slot, mouseButton, ...) end
     end)
+    auctionContainerButtons[button] = true
+    RefreshAuctionContainerGuard(button)
 
     button.KamiContainerTooltipAnchor =
         options.tooltipAnchor or "ANCHOR_CURSOR_RIGHT"

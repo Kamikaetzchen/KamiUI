@@ -55,7 +55,16 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
-- [ ] Verify 0.8.0 Sell: bag right-click selection, commodity quantity/
+- [ ] Verify 0.9.0 native bag click regression: Comprehend Scroll,
+  disenchanting/enchant targeting, native item use, drag/split, chat
+  links and combat swaps with AH closed. The 0.8.0 OnClick wrapper
+  triggered ADDON_ACTION_FORBIDDEN in protected UseContainerItem.
+  Native handler restored; verify PostClick shortcut and slot-owned
+  stack-split dismissal, and parked right-button shield passthrough
+  (especially normal left click, targeting, tooltip and drag).
+- [ ] Verify 0.9.0 Sell: Shift-left-click selection, scrollable carried
+  inventory (commodity grouping, exact gear slots, native quantities,
+  bank exclusion, inventory changes), commodity quantity/
   Max and single-item buyout, exact-key queries and complete price tiers,
   vendor/Usual/suggested prices, low-tier heuristic, manual override,
   60s refresh, native duration and deposit, changed slot/GUID/quantity,
@@ -66,10 +75,10 @@ and query-error diagnostics. No purchase or scheduling changes.
 - [ ] Verify 0.7.2 native AH header toggle: default invisible and
   non-interactive, native won notifications, native posting/cancel,
   no competing KamiUI requests, fresh search after return, native
-  panel reanchors, bag right-click posting guard, combat restore,
+  panel reanchors, separate bag right-click shield and passthrough, combat restore,
   KamiUI hide/escape, AH close/reopen and native close button.
   Forever's native OnHide closes the session; parking must not fire it.
-- [ ] Verify 0.7.1 right-click exact search only in Auctions rows
+- [ ] Verify 0.9.0 right-click exact search only in Auctions rows
   (Browse/History) and Shift-left-click in live/cached Bags and Bank,
   Account Items, Professions output/reagent icons, live/cached
   Character equipment and flyout. Check tab switch, random suffixes,

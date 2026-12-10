@@ -372,9 +372,11 @@ function Module:ParkNativeWindow()
     native:SetClampedToScreen(false)
     native:ClearAllPoints()
     native:SetPoint("LEFT", UIParent, "RIGHT", PARK_OFFSET, 0)
+    Components:RefreshAuctionContainerGuards()
 end
 
 function Module:RestoreNativeWindow()
+    Components:RefreshAuctionContainerGuards()
     UI:RunOutOfCombat("auctions-native-window", function()
         local saved = Module.nativeParking
         if not saved then return end
@@ -389,6 +391,7 @@ function Module:RestoreNativeWindow()
         end
         native:SetClampedToScreen(saved.clamped)
         native:SetAlpha(saved.alpha)
+        Components:RefreshAuctionContainerGuards()
     end)
 end
 
@@ -563,6 +566,7 @@ function Module:SetPage(page)
     local frame = self.frame
     frame.CancelCompletion()
     self.page = page
+    if page == "Sell" then self.sellInventoryDirty = true end
     local list = page == "Browse" or page == "History"
     frame.list:SetShown(list)
     frame.sellPanel:SetShown(page == "Sell")

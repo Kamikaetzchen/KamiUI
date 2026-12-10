@@ -2,6 +2,8 @@ local UI = KamiUI
 local Module = UI:GetModule("Auctions")
 local Components, Styles, Palette = UI.Components, UI.Styles, UI.Palette
 local GOLD = Palette.metallicTint.auctions
+local INVENTORY_ROWS = 15
+local INVENTORY_ROW_HEIGHT = 26
 
 local function API(name, ...)
     return UI:SafeCall(C_AuctionHouse and C_AuctionHouse[name], ...)
@@ -11,8 +13,29 @@ local function Integer(value, minimum)
     return Module:IsNumber(value) and value >= minimum and value % 1 == 0
 end
 
+local function CarriedBagIDs()
+    local bags, seen = {}, {}
+    local function Add(id)
+        if Module:IsNumber(id) and not seen[id] then
+            seen[id] = true
+            bags[#bags + 1] = id
+        end
+    end
+    Add(BACKPACK_CONTAINER or 0)
+    for bag = 1, (NUM_BAG_SLOTS or 4) do Add(bag) end
+    local index = Enum and Enum.BagIndex
+    Add(index and index.ReagentBag
+        or (NUM_TOTAL_EQUIPPED_BAG_SLOTS
+            and NUM_TOTAL_EQUIPPED_BAG_SLOTS > (NUM_BAG_SLOTS or 4)
+            and NUM_TOTAL_EQUIPPED_BAG_SLOTS))
+    Add(KEYRING_CONTAINER or (index and index.Keyring))
+    return bags, seen
+end
+
 local function ReadSlot(bag, slot)
     if not ItemLocation or not C_Container then return end
+    local _, carried = CarriedBagIDs()
+    if not carried[bag] or not Integer(slot, 1) then return end
     local info = UI:SafeCall(C_Container.GetContainerItemInfo, bag, slot)
     if not UI:CanAccessValue(info) or type(info) ~= "table"
         or not UI:CanAccessValue(info.isLocked) or info.isLocked
@@ -137,8 +160,103 @@ function Module:SelectSellSlot(bag, slot)
     self:ClearSellSelection()
     self.sellSelection = selection
     self.purchaseSnapshot = nil
+    self:FocusSellInventory(selection)
     self.frame.sellPanel.quantity:SetText(tostring(selection.stack))
     self:RefreshSellMarket()
+    return true
+end
+
+-- Inventory enumeration is local; selecting a row is the only action
+-- that starts a market query. Group commodities by native identity,
+-- never sum GetAvailablePostCount (it is already the native post limit).
+local function InventoryIdentity(item)
+    return item.commodity and ("commodity:" .. item.signature)
+        or ("slot:" .. item.bag .. ":" .. item.slot)
+end
+
+function Module:RefreshSellInventory()
+    local panel = self.frame and self.frame.sellPanel
+    if not panel or not panel.inventoryRows or self.page ~= "Sell"
+        or not self.ahOpen or self.nativeMode or InCombatLockdown()
+        or self.sellPost then return end
+    local items, byKey = {}, {}
+    local bags = CarriedBagIDs()
+    for _, bag in ipairs(bags) do
+        local count = UI:SafeCall(C_Container.GetContainerNumSlots, bag)
+        if Integer(count, 0) then
+            for slot = 1, count do
+                local item = ReadSlot(bag, slot)
+                if item then
+                    local identity = InventoryIdentity(item)
+                    local existing = byKey[identity]
+                    if not existing then
+                        item.inventoryKey = identity
+                        byKey[identity] = item
+                        items[#items + 1] = item
+                    elseif item.max > existing.max then
+                        existing.max = item.max
+                    end
+                end
+            end
+        end
+    end
+    table.sort(items, function(a, b)
+        local left, right = a.name:lower(), b.name:lower()
+        if left ~= right then return left < right end
+        if a.signature ~= b.signature then return a.signature < b.signature end
+        if a.bag ~= b.bag then return a.bag < b.bag end
+        return a.slot < b.slot
+    end)
+    panel.inventory = items
+    self.sellInventoryDirty = false
+    self:RenderSellInventory()
+end
+
+function Module:FocusSellInventory(selection)
+    local panel = self.frame and self.frame.sellPanel
+    if not panel then return end
+    if self.sellInventoryDirty or not panel.inventory then
+        self:RefreshSellInventory()
+    end
+    local key = InventoryIdentity(selection)
+    for i, item in ipairs(panel.inventory or {}) do
+        if item.inventoryKey == key then
+            local offset = panel.inventoryOffset or 0
+            if i <= offset then panel.inventoryOffset = i - 1
+            elseif i > offset + INVENTORY_ROWS then
+                panel.inventoryOffset = i - INVENTORY_ROWS
+            end
+            break
+        end
+    end
+    self:RenderSellInventory()
+end
+
+-- Read-only displays (Professions, cached Bags, equipment) can select
+-- a corresponding carried item, but never invent a posting location.
+function Module:SelectSellItem(link, itemID)
+    if self.page ~= "Sell" then return false end
+    if self.job or self.purchase or self.sellPost or self.queryUncertain then
+        self:SetStatus("Finish the current operation before selecting an item.")
+        return true
+    end
+    self:RefreshSellInventory()
+    local panel = self.frame and self.frame.sellPanel
+    local match
+    for _, item in ipairs(panel and panel.inventory or {}) do
+        local same = self:IsString(link) and link == item.link
+            or not self:IsString(link) and self:IsNumber(itemID)
+                and itemID == item.itemID
+        if same then
+            if match then
+                self:SetStatus("Multiple matching bag items. Select a row.")
+                return true
+            end
+            match = item
+        end
+    end
+    if match then return self:SelectSellSlot(match.bag, match.slot) end
+    self:SetStatus("No matching sellable item in your carried inventory.")
     return true
 end
 
@@ -224,6 +342,7 @@ local function FinishPost(plan, message, uncertain)
     print("|cffffd700KamiUI Sell|r " .. plan.live.name .. " x"
         .. plan.quantity .. " - " .. message)
     Module:ClearSellSelection()
+    Module.sellInventoryDirty = true
     Module:SetStatus(message)
     if Module.ahOpen and Module.frame and not Module.frame:IsShown() then
         Module.nativeMode = true
@@ -343,6 +462,21 @@ end
 function Module:OnSellAHClosed()
     if self.sellPost then FinishPost(self.sellPost, "AH closed during posting.", true) end
     self:ClearSellSelection()
+    self.sellInventoryDirty = true
+    if self.frame and self.frame.sellPanel then
+        self.frame.sellPanel.inventory = nil
+        self.frame.sellPanel.inventoryOffset = 0
+    end
+end
+
+for _, event in ipairs({
+    "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "GET_ITEM_INFO_RECEIVED",
+    "PLAYER_REGEN_ENABLED",
+}) do
+    UI:RegisterEvent(event, function()
+        -- Coalesce bursts; the visible Sell update consumes this flag.
+        Module.sellInventoryDirty = true
+    end)
 end
 
 local function Label(parent, x, y, width, text, size, color)
@@ -388,6 +522,137 @@ local DURATIONS = {
     AUCTION_DURATION_THREE or "48h",
 }
 
+local function ScrollInventory(delta)
+    local panel = Module.frame and Module.frame.sellPanel
+    if not panel then return end
+    panel.inventoryOffset = (panel.inventoryOffset or 0) + delta
+    Module:RenderSellInventory()
+end
+
+function Module:RenderSellInventory()
+    local panel = self.frame and self.frame.sellPanel
+    if not panel or not panel.inventoryRows then return end
+    local items = panel.inventory or {}
+    local maximum = math.max(0, #items - INVENTORY_ROWS)
+    local offset = math.min(maximum, math.max(0, panel.inventoryOffset or 0))
+    panel.inventoryOffset = offset
+    local selection = self.sellSelection and InventoryIdentity(self.sellSelection)
+    local enabled = self.ahOpen and not self.nativeMode and not self.job
+        and not self.purchase and not self.sellPost and not self.queryUncertain
+        and not InCombatLockdown()
+    for index, row in ipairs(panel.inventoryRows) do
+        local item = items[offset + index]
+        row.item = item
+        row:SetShown(item ~= nil)
+        if item then
+            Components:SetItemSlotData(row.icon, {
+                itemID = item.itemID, link = item.link, icon = item.icon,
+                quality = item.quality,
+            })
+            row.name:SetText(item.name)
+            row.count:SetText(tostring(item.max))
+            row.selected:SetShown(selection == item.inventoryKey)
+            row:SetEnabled(enabled == true)
+        end
+    end
+    panel.inventoryCount:SetText(#items == 0 and "No sellable items"
+        or string.format("%d-%d / %d", offset + 1,
+            math.min(#items, offset + INVENTORY_ROWS), #items))
+    panel.syncingInventoryScroll = true
+    local slider = panel.inventoryScroll
+    slider:SetMinMaxValues(0, math.max(1, maximum))
+    slider:SetValue(offset)
+    slider:EnableMouse(maximum > 0)
+    slider:SetAlpha(maximum > 0 and 1 or 0.45)
+    local thumb = slider:GetThumbTexture()
+    if thumb then
+        thumb:SetHeight(math.max(18, slider:GetHeight()
+            * math.min(1, INVENTORY_ROWS / math.max(1, #items))))
+    end
+    panel.syncingInventoryScroll = false
+end
+
+local function CreateInventory(panel)
+    Label(panel, 0, 0, 220, "Sellable inventory", 12, Palette.gold)
+    Label(panel, 0, -22, 185, "Item", 10, Palette.muted)
+    local heading = Label(panel, 178, -22, 35, "Qty", 10, Palette.muted)
+    heading:SetJustifyH("RIGHT")
+    local list = CreateFrame("Frame", nil, panel)
+    list:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -40)
+    list:SetSize(216, INVENTORY_ROWS * INVENTORY_ROW_HEIGHT)
+    list:EnableMouse(true)
+    list:EnableMouseWheel(true)
+    list:SetScript("OnMouseWheel", function(_, delta) ScrollInventory(-3 * delta) end)
+    panel.inventoryRows = {}
+    for i = 1, INVENTORY_ROWS do
+        local row = CreateFrame("Button", nil, list)
+        row:SetPoint("TOPLEFT", list, "TOPLEFT", 0,
+            -(i - 1) * INVENTORY_ROW_HEIGHT)
+        row:SetSize(216, INVENTORY_ROW_HEIGHT)
+        row.selected = row:CreateTexture(nil, "BACKGROUND")
+        row.selected:SetAllPoints()
+        row.selected:SetColorTexture(1, 0.84, 0, 0.12)
+        row.selected:Hide()
+        local hover = row:CreateTexture(nil, "HIGHLIGHT")
+        hover:SetAllPoints()
+        hover:SetColorTexture(1, 1, 1, 0.08)
+        row.icon = Components:CreateItemSlot(row, {
+            frameType = "Frame", size = 22, metallic = true,
+            highlight = false, count = false,
+        })
+        row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
+        row.icon:EnableMouse(false)
+        row.name = Label(row, 29, -7, 147, "", 10)
+        row.name:SetWordWrap(false)
+        row.count = Label(row, 178, -7, 35, "", 10)
+        row.count:SetJustifyH("RIGHT")
+        row:RegisterForClicks("LeftButtonUp")
+        row:SetScript("OnClick", function(self)
+            local item = self.item
+            if not item then return end
+            local live = ReadSlot(item.bag, item.slot)
+            if not SameSelection(item, live) then
+                Module.sellInventoryDirty = true
+                Module:SetStatus("Inventory changed. Select the item again.")
+                return
+            end
+            Module:SelectSellSlot(item.bag, item.slot)
+        end)
+        row:SetScript("OnEnter", function(self)
+            if not self.item then return end
+            GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
+            GameTooltip:SetHyperlink(self.item.link)
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row:EnableMouseWheel(true)
+        row:SetScript("OnMouseWheel", function(_, delta)
+            ScrollInventory(-3 * delta)
+        end)
+        row:Hide()
+        panel.inventoryRows[i] = row
+    end
+    local slider = CreateFrame("Slider", nil, panel)
+    slider:SetOrientation("VERTICAL")
+    slider:SetPoint("TOPLEFT", list, "TOPRIGHT", 3, 0)
+    slider:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", 3, 0)
+    slider:SetMinMaxValues(0, 1)
+    slider:SetValueStep(1)
+    if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+    Components:StyleScrollBar(slider)
+    slider:SetScript("OnValueChanged", function(_, value)
+        if panel.syncingInventoryScroll then return end
+        panel.inventoryOffset = math.floor(value + 0.5)
+        Module:RenderSellInventory()
+    end)
+    slider:EnableMouseWheel(true)
+    slider:SetScript("OnMouseWheel", function(_, delta)
+        ScrollInventory(-3 * delta)
+    end)
+    panel.inventoryScroll = slider
+    panel.inventoryCount = Label(panel, 0, -438, 225, "", 10, Palette.muted)
+end
+
 function Module:CreateSellPanel(frame)
     local panel = CreateFrame("Frame", nil, frame)
     local inset = Styles.Metrics.windowContentInset
@@ -395,71 +660,73 @@ function Module:CreateSellPanel(frame)
     panel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, 12)
     panel.building = true
     frame.sellPanel = panel
-    Label(panel, 0, 0, 700,
-        "Right-click an item in your bags to select it for sale.", 11, Palette.muted)
+    CreateInventory(panel)
+    Label(panel, 240, 0, 475,
+        "Shift-click a bag item or select one from the list.", 11, Palette.muted)
     panel.icon = Components:CreateItemDisplayButton(panel, {
         metallic = true, size = 42, frameColor = GOLD,
     })
-    panel.icon:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -26)
-    panel.name = Label(panel, 52, -30, 580, "No item selected", 14)
-    panel.stock = Label(panel, 52, -51, 580, "", 10, Palette.muted)
-    panel.refresh = Button(panel, 0, -82, 100, "Refresh", function()
+    panel.icon:SetPoint("TOPLEFT", panel, "TOPLEFT", 240, -26)
+    panel.name = Label(panel, 292, -30, 410, "No item selected", 14)
+    panel.name:SetWordWrap(false)
+    panel.stock = Label(panel, 292, -51, 410, "", 10, Palette.muted)
+    panel.refresh = Button(panel, 240, -82, 98, "Refresh", function()
         Module:RefreshSellMarket()
     end)
-    panel.clear = Button(panel, 108, -82, 70, "Clear", function()
+    panel.clear = Button(panel, 345, -82, 70, "Clear", function()
         Module:ClearSellSelection()
         Module:UpdateSellControls()
     end)
-    Label(panel, 0, -124, 300, "Market prices / unit", 12, Palette.gold)
-    Label(panel, 0, -146, 275, "Price                 |       Quantity", 10, Palette.muted)
+    Label(panel, 240, -124, 195, "Market prices / unit", 12, Palette.gold)
+    Label(panel, 240, -146, 195, "Price             |      Qty", 10, Palette.muted)
     panel.tiers = {}
     for i = 1, 8 do
-        panel.tiers[i] = Button(panel, 0, -163 - (i - 1) * 23, 275, "",
+        panel.tiers[i] = Button(panel, 240, -163 - (i - 1) * 23, 194, "",
             function(self)
                 if self.price and not Module.sellPost then
                     panel.price:SetText(Module:FormatSnipePrice(self.price))
                 end
             end)
     end
-    panel.extra = Label(panel, 0, -351, 295, "", 10, Palette.muted)
-    Label(panel, 310, -82, 390, "Create auction", 12, Palette.gold)
-    Label(panel, 310, -113, 100, "Quantity")
-    panel.quantity = Input(panel, 420, -108, 80, true)
+    panel.extra = Label(panel, 240, -351, 194, "", 10, Palette.muted)
+    Label(panel, 450, -82, 250, "Create auction", 12, Palette.gold)
+    Label(panel, 450, -113, 90, "Quantity")
+    panel.quantity = Input(panel, 545, -108, 72, true)
     panel.quantity:SetText("1")
-    panel.max = Button(panel, 508, -108, 65, "Max", function()
+    panel.max = Button(panel, 624, -108, 65, "Max", function()
         local selection = Module.sellSelection
         local live = selection and ReadSlot(selection.bag, selection.slot)
         if selection and SameSelection(selection, live) then
             panel.quantity:SetText(tostring(live.max))
         end
     end)
-    Label(panel, 310, -147, 100, "Price / unit")
-    panel.price = Input(panel, 420, -142, 145, false)
-    panel.useSuggested = Button(panel, 573, -142, 120, "Use suggested", function()
+    Label(panel, 450, -147, 90, "Price / unit")
+    panel.price = Input(panel, 545, -142, 144, false)
+    panel.useSuggested = Button(panel, 545, -170, 144, "Use suggested", function()
         local selection = Module.sellSelection
         if selection and selection.suggested then
             panel.price:SetText(Module:FormatSnipePrice(selection.suggested))
         end
     end)
-    Label(panel, 310, -183, 100, "Duration")
+    Label(panel, 450, -201, 100, "Duration")
     panel.duration, panel.durations = 2, {}
     for i, name in ipairs(DURATIONS) do
         local index = i
-        panel.durations[i] = Button(panel, 420 + (i - 1) * 90,
-            -178, 84, name, function()
+        panel.durations[i] = Button(panel, 450 + (i - 1) * 81,
+            -218, 77, name, function()
                 panel.duration = index
                 Module.sellArmed = nil
                 Module:UpdateSellControls()
             end)
     end
-    panel.vendor = Label(panel, 310, -224, 390, "")
-    panel.usual = Label(panel, 310, -245, 390, "")
-    panel.suggested = Label(panel, 310, -266, 390, "")
-    panel.total = Label(panel, 310, -300, 390, "")
-    panel.deposit = Label(panel, 310, -321, 390, "")
-    panel.warning = Label(panel, 310, -349, 390, "", 11, Palette.gold)
+    panel.vendor = Label(panel, 450, -254, 250, "")
+    panel.usual = Label(panel, 450, -275, 250, "")
+    panel.suggested = Label(panel, 450, -296, 250, "")
+    panel.total = Label(panel, 450, -322, 250, "")
+    panel.deposit = Label(panel, 450, -343, 250, "")
+    panel.warning = Label(panel, 450, -365, 250, "", 11, Palette.gold)
     panel.warning:SetWordWrap(true)
-    panel.reason = Label(panel, 0, -407, 520, "", 10, Palette.muted)
+    panel.reason = Label(panel, 240, -407, 310, "", 10, Palette.muted)
     panel.reason:SetWordWrap(true)
     panel.post = Button(panel, 565, -407, 128, "Post", function()
         Module:BeginSell()
@@ -471,6 +738,10 @@ end
 function Module:UpdateSellControls()
     local panel = self.frame and self.frame.sellPanel
     if not panel or panel.building or self.page ~= "Sell" then return end
+    if self.sellInventoryDirty or not panel.inventory then
+        self:RefreshSellInventory()
+    end
+    self:RenderSellInventory()
     local selection, pending = self.sellSelection, self.sellPost
     local editable = self.ahOpen and not self.nativeMode and not self.job
         and not self.purchase and not pending and not self.queryUncertain

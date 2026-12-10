@@ -61,10 +61,15 @@ values separate from exact live listing/quote data. Successful search
 cycles stay silent; normal chat shows compact purchase outcomes,
 with verbose purchase/error diagnostics available on demand.
 
-Sell shows the selected inventory item, up to eight clickable market
-price tiers on the left, and quantity, price per unit, duration, vendor,
-Usual Price, suggested price, total and deposit on the right. Right-
-click a live bag item to select it while on Sell. The recommendation
+Sell shows a scrollable sellable carried-inventory list on the left
+with icons, names, native available quantities and selection highlight.
+Group commodity stacks and keep individual gear slots. In the middle,
+show the selected item and up to eight clickable market price tiers.
+The right column contains quantity, price per unit, duration, vendor,
+Usual Price, suggested price, total and deposit. Select with a normal
+left-click on an inventory row or Shift-left-click on a live bag item
+while on Sell. External Shift-click is tab-aware; native container
+OnClick is untouched. The recommendation
 matches the first tier that passes vendor and tiny-tier filters; never
 automatically undercut. Red Vendor pays more and orange possible bait
 warnings protect the price choice. Risky or unknown-vendor prices require

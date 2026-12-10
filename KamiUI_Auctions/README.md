@@ -5,7 +5,7 @@ No external service or Aux dependency. Single-commodity sniping is
 integrated into Browse. Sell supports manual commodity and single-item
 buyout posting; owned auctions and cancellation remain unimplemented.
 
-## Current iteration (0.8.x)
+## Current iteration (0.9.x)
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
@@ -26,12 +26,19 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   buys and discards stale live results on mode switches. The native
   close button still closes the actual AH. This is not a replacement
   for all native selling or cancellation cases, and events remain shared.
-- Sell: right-click an eligible live bag item while on Sell to select
-  its actual ItemLocation and load exact-key market prices. Materials
-  support native available quantity and Max; non-commodities are one
-  item with buyout only. Choose quantity, price per unit and native
-  duration (default middle duration). Show up to eight clickable
-  live price tiers, vendor value, historical Usual Price, suggested
+- Sell: select an item in the scrollable carried-inventory list on
+  the left, or Shift-left-click an eligible live bag slot while on Sell.
+  The list uses native sell eligibility and available post quantity,
+  groups commodities by native ItemKey and keeps individual equipment
+  slots separate. Only supported postable carried items appear; bank,
+  cached inventory, tokens and special unsupported items are excluded.
+  Refresh local inventory on bag/lock/item-data changes; selection alone
+  starts an exact-key market query, never enumeration. Shift-click in
+  read-only displays can select an unambiguous matching carried item.
+  Materials support native available quantity and Max; non-commodities
+  are one item with buyout only. Choose quantity, price per unit and
+  native duration (default middle duration). Show up to eight clickable
+  live price tiers in the middle, vendor value, historical Usual Price, suggested
   matching price, gross total and native deposit. Suggest the first
   tier not below vendor and not a tiny commodity tier (at most two
   units with the next tier at least 50% higher). Do not auto-undercut
@@ -69,12 +76,18 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   or uncertain query is not interrupted; click again when ready
   (reopen AH if uncertain). Outside the visible AH, in combat, with
   focused chat, extra modifiers or cursor/spell targeting, keep
-  existing item interactions. Plain bag right-click retains native
-  posting/use when the original AH is visible; on Sell a plain
-  right-click selects a live bag item without posting. Otherwise
-  eligible native posting clicks are blocked while parked,
-  with a hint to use Native AH. No global native or chat hyperlink
-  hook. No purchase is initiated by the shortcut.
+  existing item interactions. Shift-left-click selects for sale while
+  on Sell; otherwise it searches. Native container OnClick is never
+  replaced or invoked from addon Lua. Read-only PreClick eligibility
+  and PostClick hooks run the shortcut after native dispatch and dismiss
+  only the clicked slot's stack-split popup when handled. A separate
+  right-click shield while native AH is parked prevents hidden native
+  post queries and passes left clicks/mouse motion through. No right
+  click search or selection in bags. If passthrough setup fails, leave
+  the shield hidden; avoid native bag right-clicks while parked in
+  that case. Native mode restores normal inventory actions. No global
+  native or chat hyperlink hook. No purchase or post is initiated
+  by the shortcut. In-game taint and passthrough tests are pending.
 - Combined searches group confirmed known exact keys into one
   SearchForItemKeys request; unresolved exact and free-text terms use
   serialized Browse jobs. Batch replies must contain only requested

@@ -144,19 +144,26 @@ including random-suffix equipment. Exact mode resolves unknown or
 ambiguous names via Browse with full-name filtering and a bounded base
 name fallback; never guess suffix IDs. Free-text Browse bypasses the
 key cache and leaves summary rows selectable. Plain right-click in
-Auctions rows and Shift-left-click on external KamiUI item slots share
-the exact-name dispatcher. The core item components resolve Auctions
-optionally at click time; live container buttons delegate all other
-clicks to the original native handler. Character slots retain their
-native action handler and check the shortcut in PostClick after
-enchant targeting. Preserve focused chat, extra modifiers, cursor/
-spell targeting, combat and ordinary right-click use/posting when
-native AH is visible. Block eligible native posting clicks in shared
-container slots while the native AH is parked, except that Sell
-selects a live inventory location on plain right-click. The
-shortcut requires the visible, open KamiUI AH and cannot interrupt
-active queries/purchases or bypass uncertainty guards. No global
-native item click hook. Semicolon expressions
+Auctions rows and Shift-left-click on external KamiUI item slots
+dispatch to search, except Shift-left-click on Sell selects a carried
+item. The core resolves Auctions optionally at click time. Never
+replace native container OnClick or directly invoke its saved handler:
+the former wrapper tainted protected UseContainerItem during Comprehend
+Scroll. Preserve the native click stack. PreClick records eligibility
+and PostClick handles the AH shortcut after native execution, dismissing
+only the slot's own stack-split popup. Character slots keep native
+action handlers and enchant targeting priority. Preserve focused chat,
+extra modifiers, cursor/spell targeting and combat. An independent
+right-button shield is active only while native AH is parked; it uses
+native mouse passthrough for left clicks and does not replace OnClick.
+If passthrough fails, hide the shield; the hidden native right-click
+query risk remains until native mode is restored. The shortcut requires
+the visible, open KamiUI AH and cannot interrupt active operations or
+bypass uncertainty guards. No global native item click hook.
+Sell enumerates only actual carried slots with native sell eligibility;
+deduplicate commodities by native key, retain separate gear locations,
+use native available post counts, and revalidate the row identity on
+selection. Local enumeration issues no search requests. Semicolon expressions
 with per-term /exact are serialized through the same query manager.
 Batch confirmed known keys with SearchForItemKeys, validate returned
 key membership, merge summary results by full signature and retain
