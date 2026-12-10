@@ -20,9 +20,8 @@ local FULL_TRACE_INTERVAL = 10
 local FULL_LOG_LIMIT = 2000
 local FULL_MISSING_TOP = 20
 
--- Keep only the latest manual scan. The table is already in
--- SavedVariables while running, so an interrupted scan is recoverable
--- on the next normal logout/reload. Never serialize raw auction rows.
+-- Keep only the latest manual scan in session memory.
+-- Never persist diagnostics or raw auction rows in SavedVariables.
 local function FullTrace(job, message)
     if not job or job.kind ~= "full" or not job.debugLog
         or job.debugLog.finished then return end
@@ -300,7 +299,12 @@ function Module:StartJob(kind, query, delay)
             finished = false,
         }
         job.debugLog = log
-        self:GetDatabase().lastFullScanLog = log
+        self.lastFullScanLog = log
+        -- A visible copy of the previous log must not outlive it.
+        if self.fullScanLogFrame then
+            self.fullScanLogFrame:Hide()
+            self.fullScanLogFrame.edit:SetText("")
+        end
         job.debugPhaseTimes, job.debugEvents, job.debugFailures = {}, {}, {}
         job.debugNextProgress = now + FULL_TRACE_INTERVAL
         FullPhase(job, now)
@@ -1324,14 +1328,14 @@ end
 
 -- Compare only final unresolved listing counts from stable, fully
 -- traversed snapshots. Retry attempts are not additional auctions.
--- Keep just one previous histogram, scoped to the same market.
+-- Keep just one previous histogram in session memory, scoped to the
+-- same market.
 local function ReportMissingIDs(job)
     if job.partialReason then
         FullTrace(job, "missing ID comparison skipped: unstable/abandoned pass")
         return
     end
-    local db = Module:GetDatabase()
-    local previous = db.lastFullMissingIDs
+    local previous = Module.lastFullMissingIDs
     local prior = type(previous) == "table" and previous.scope == job.scope
         and type(previous.counts) == "table" and previous.counts or nil
     local counts, ranked = {}, {}
@@ -1379,7 +1383,7 @@ local function ReportMissingIDs(job)
             i, row.id, row.missing, row.read,
             prior and tostring(prior[row.id] or 0) or "-"))
     end
-    db.lastFullMissingIDs = { scope = job.scope, counts = counts }
+    Module.lastFullMissingIDs = { scope = job.scope, counts = counts }
 end
 
 local function FullCount()
@@ -2162,8 +2166,11 @@ UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     if Module.frame then Module.frame:Hide() end
 end)
 
-UI:RegisterEvent("PLAYER_LOGOUT", function()
-    FullReport(Module.job, "Logout/reload interrupted full scan.")
+UI:RegisterEvent("PLAYER_LOGIN", function()
+    -- Remove diagnostics persisted by older versions. Leave market
+    -- prices, key catalogue, history and cooldown data untouched.
+    local db = Module:GetDatabase()
+    db.lastFullScanLog = nil
+    db.lastFullMissingIDs = nil
+    Module:PrunePrices()
 end)
-
-UI:RegisterEvent("PLAYER_LOGIN", function() Module:PrunePrices() end)

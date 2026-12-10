@@ -1293,7 +1293,7 @@ UI:RegisterCommand("auctions", "scan", function() Module:FullScan() end,
 -- Independent, copyable diagnostic window. It does not own the AH
 -- interaction and closing it must not close the auctioneer session.
 function Module:ShowFullScanLog()
-    local log = self:GetDatabase().lastFullScanLog
+    local log = self.lastFullScanLog
     if type(log) ~= "table" or type(log.lines) ~= "table" then
         print("KamiUI: No full scan diagnostics recorded yet.")
         return
@@ -1315,7 +1315,7 @@ function Module:ShowFullScanLog()
         })
         local hint = Label(dialog, 11, Palette.muted)
         hint:SetPoint("TOPLEFT", dialog, "TOPLEFT", 12, -38)
-        hint:SetText("Ctrl+A, Ctrl+C to copy. Reopen to refresh the log.")
+        hint:SetText("Session only. Ctrl+A, Ctrl+C to copy. Reopen to refresh.")
         local scroll = CreateFrame("ScrollFrame", nil, dialog,
             "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", dialog, "TOPLEFT", 12, -61)
@@ -1336,7 +1336,7 @@ function Module:ShowFullScanLog()
     end
     local parts = {}
     if not log.finished then
-        parts[#parts + 1] = "Scan still running or interrupted before completion."
+        parts[#parts + 1] = "Scan still running."
     end
     if (log.omitted or 0) > 0 then
         parts[#parts + 1] = tostring(log.omitted) .. " older log lines omitted."

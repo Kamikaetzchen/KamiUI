@@ -172,17 +172,19 @@ Diagnostics include raw sample checks, initial incomplete counts,
 fallback recovery counts/percentage and final rejection reasons.
 At stable full-scan completion, log top 20 missing item IDs, their
 readable and unresolved listing counts, and compare the entire missing
-ID histogram with the previous same-market stable scan. Keep one
-histogram only; do not replace it on interrupted/abandoned scans or
-issue additional metadata requests. Purchase handling is unchanged.
-Store the latest manual full-scan log in the existing account-wide
-Auctions SavedVariables while running, bounded to 2000 lines. Finalize
-on success, failure, AH close or logout/reload. Capture full-scan
-query errors in the same trace; leave normal query/purchase logging
-unchanged. Only the terminal summary is printed to chat. A separate
-copyable /kami auctions scanlog window reads the current saved log
-without owning or closing the AH interaction. Disk persistence is
-managed by the client on reload/logout.
+ID histogram with the previous same-market stable scan in the current
+UI session. Keep one histogram in memory only; do not replace it on
+interrupted/abandoned scans or issue additional metadata requests.
+Purchase handling is unchanged. Keep the latest manual full-scan log
+in session memory, bounded to 2000 lines. Replace it on the next scan
+and clear any visible copy; finalize on success, failure or AH close.
+Capture full-scan query errors in the same trace; leave normal query/
+purchase logging unchanged. Only the terminal summary is printed to
+chat. A separate copyable /kami auctions scanlog window reads the
+current session log without owning or closing the AH interaction.
+Reload/logout discard both diagnostic tables. On login remove legacy
+lastFullScanLog and lastFullMissingIDs SavedVariables fields; preserve
+all price, catalogue, history and cooldown data.
 Persist full native ItemKeys in a separate market-scoped catalogue;
 do not collapse variants into historical price identities. Replicate
 snapshots stage candidates from actual item links and local item levels

@@ -69,14 +69,15 @@ and query-error diagnostics. No purchase or scheduling changes.
   Check partial gold highlights and manual quantity changes.
 - [x] Owner confirmed Characters 0.5.8 Stats scrollbar now works
   in both directions. Wider shared hit areas were already confirmed.
-- [ ] Verify 0.12.2 missing ID diagnostics: top 20 by final unresolved
-  listings, current readable counts, whole-set overlap with the
-  previous stable same-market scan, baseline persistence, no overwrite
-  on abandoned passes. Owner's 0.12.1 scan had 349480/358737 readable,
-  9257 unresolved (7160 known IDs), all rejected for missing names.
-  Dynamic retry ended after 40.1s, fallback recovered three late complete
-  rows and zero incomplete ones; total 160.06s. Keep scan behavior
-  unchanged while investigating recurring missing IDs.
+- [ ] Verify session-only missing ID diagnostics: top 20 by final
+  unresolved listings, current readable counts, overlap with the previous
+  stable same-market scan in the same session, no overwrite on abandoned
+  passes. Owner's 0.12.3 scan had 357798/365728 readable in 157.09s,
+  7930 unresolved across 5964 known IDs (243 entirely unreadable).
+  All final rejections were missing names; fallback recovered 1264 late
+  complete rows and zero incomplete ones. Broad distribution does not
+  establish random failures or cross-scan recurrence. Keep the scan
+  algorithm unchanged for now.
 - [ ] Verify remaining full scan fallback and Usual Price guards. Owner's
   0.12.0 trace: 340561/349577 readable in 252.70s, no rereads,
   9016 unresolved across 6996 known IDs, 28104 new references
@@ -91,9 +92,11 @@ and query-error diagnostics. No purchase or scheduling changes.
   missing-day handling and legacy reference retention. Preserve
   600s reply / 300s local read budgets, bounded local rereads and
   900s cooldown. Never retry ReplicateItems.
-- [ ] Owner confirmed /kami auctions scanlog copy works. Verify
-  persistence after reload, error/close/logout finalization and
-  bounded retention.
+- [ ] Verify 0.12.4 session-only /kami auctions scanlog: copy works after
+  closing the AH; a new accepted scan replaces the old log and clears
+  its visible copy. Reload/logout discard log and missing-ID baseline.
+  Legacy diagnostic fields are removed on login; verify price history,
+  key catalogue, search history and cooldown remain intact.
 - [ ] Verify 0.10.0 Sell eligibility: owner saw an empty inventory and
   generic failure even for Runecloth. Correct native token truthiness,
   documented key defaults and item-info fallback; check diagnostic

@@ -23,7 +23,8 @@ field shows elapsed time, server wait, settling, reading percentage,
 metadata retry/fallback/reread and saving progress; do not invent a server
 download percentage. Detailed scan diagnostics are available through
 /kami auctions scanlog in an independent selectable text window,
-with only the terminal summary in chat. Single-item sniping lives in Browse. The first read-only iteration shows
+session-only and replaced on the next scan, with only the terminal
+summary in chat. Single-item sniping lives in Browse. The first read-only iteration shows
 lowest unit price, quantity, usual and percent in Browse/History.
 Usual uses a 25% EMA of earlier daily lower-quartile references.
 History marks estimated references with ~ and observed lows with *.

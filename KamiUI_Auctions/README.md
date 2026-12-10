@@ -196,12 +196,13 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   line shows elapsed time, server wait, settling count, reading
   progress, metadata retry, fallback, local reread and saving stages.
   Full-scan diagnostics are collected automatically for manual scans
-  in KamiUIDB.auctions.lastFullScanLog (latest scan only, bounded to
-  2000 lines). Open /kami auctions scanlog to select and copy the log
-  immediately, even after closing the AH. The chat shows only one
-  terminal summary with the command; periodic status remains in the AH.
-  SavedVariables reach disk on normal reload/logout, not at scan end.
-  A normal logout/reload during a scan records an interrupted outcome.
+  in session memory (latest scan only, bounded to 2000 lines).
+  Open /kami auctions scanlog to select and copy the log immediately,
+  even after closing the AH. The chat shows only one terminal summary
+  with the command; periodic status remains in the AH. A new accepted
+  scan replaces the previous log and clears its visible copy. Reload
+  and logout discard diagnostics. On login remove the two legacy
+  diagnostic SavedVariables fields; normal market data still persists.
   The trace contains:
   elapsed phase transitions, ReplicateItems pcall result, native
   throttle/replicate event counts, buffer count changes, 10s progress,
@@ -213,9 +214,10 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   At stable scan completion, log the top 20 unresolved item IDs by
   listing count, with current readable and previous missing counts.
   Report entirely unreadable IDs and overlap/new/absent IDs relative
-  to the preceding same-market stable scan. Keep only the latest
-  known-ID histogram in SavedVariables, not individual auction rows.
-  Abandoned passes and interrupted scans do not replace the baseline.
+  to the preceding same-market stable scan in the same UI session.
+  Keep only the latest known-ID histogram in memory, not individual
+  auction rows. Abandoned passes and interrupted scans do not replace
+  the baseline; reload/logout discard it.
   An ID absent from the next missing set may simply be absent from
   that market snapshot. No new item metadata requests for diagnostics.
   Native events are shared
