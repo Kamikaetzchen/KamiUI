@@ -10,7 +10,7 @@ additional dependencies, optional integrations and current versions.
 | KamiUI_Account | Account-wide character overview, XP, item level, gold, professions, Bags/Bank shortcuts, item finder and Aux AH valuation |
 | KamiUI_ActionBars | Action bars, pet/stance bars, micro menu and bag bar |
 | KamiUI_Auras | Player/target buffs and debuffs |
-| [KamiUI_Auctions](KamiUI_Auctions/README.md) | AH Browse, item detail and commodity price tiers, player-initiated buyouts, local autocomplete, full-scan observations and price History; integrated single-commodity sniper with Strict toggle and optional purchase debug; Sell and owned auctions planned |
+| [KamiUI_Auctions](KamiUI_Auctions/README.md) | AH Browse, item detail and commodity price tiers, player-initiated buyouts, local autocomplete, full-scan observations and price History; integrated single-commodity sniper with Strict toggle and optional purchase debug; initial manual Sell posting and pricing warnings; owned auctions planned |
 | KamiUI_Bags | Unified inventory and bank, Bagnon-style; 12-column inventory and 16-column bank with 32-unit slots, Consumables above the main grid, separate reagent/keyring rows, fixed Gear and Equipment Sets, compact collapsible categories including Tools |
 | KamiUI_Characters | Character equipment, live pet details, account-wide snapshots and Auto Equip |
 | KamiUI_Chat | Chat frames, tabs and chat styling |

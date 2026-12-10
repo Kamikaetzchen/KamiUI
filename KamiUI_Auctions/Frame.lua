@@ -412,8 +412,8 @@ function Module:ToggleNativeWindow()
     if not self.ahOpen or not AuctionHouseFrame or InCombatLockdown() then
         return
     end
-    if self.job or self.purchase then
-        self:SetStatus("Finish the current query or purchase first.")
+    if self.job or self.purchase or self.sellPost then
+        self:SetStatus("Finish the current query, purchase or posting first.")
         return
     end
     if self.nativeMode then
@@ -438,6 +438,7 @@ function Module:ToggleNativeWindow()
     end
     -- Never authorize a KamiUI purchase from a pre-switch result.
     self.purchaseSnapshot = nil
+    self:ClearSellSelection()
     self.results, self.summaryResults, self.selected = {}, nil, nil
     self.detailItem, self.directQuery = nil, nil
     self:Refresh()
@@ -448,12 +449,14 @@ function Module:UpdateControls()
     if not frame then return end
     frame.status:SetText(self.status)
     local ready = self.ahOpen and not self.nativeMode
-        and not self.job and not self.purchase and not self.queryUncertain
+        and not self.job and not self.purchase and not self.sellPost
+        and not self.queryUncertain
     if frame.nativeButton then
         Components:SetButtonText(frame.nativeButton,
             self.nativeMode and "Hide AH" or "Native AH")
         frame.nativeButton:SetEnabled(self.ahOpen == true
-            and not self.job and not self.purchase and AuctionHouseFrame ~= nil
+            and not self.job and not self.purchase and not self.sellPost
+            and AuctionHouseFrame ~= nil
             and not InCombatLockdown())
     end
     frame.searchButton:SetEnabled(ready == true)
@@ -468,6 +471,7 @@ function Module:UpdateControls()
         and not self.purchase)
     self:UpdateColumnLabels()
     self:UpdatePurchaseControls()
+    self:UpdateSellControls()
 end
 
 function Module:ResetPurchaseQuantity()
@@ -542,14 +546,16 @@ function Module:UpdatePurchaseControls()
 end
 
 local PLACEHOLDERS = {
-    Sell = "Sell\n\nPosting and pricing are planned.\n"
-        .. "Use the native auction house for now.",
     Auctions = "Auctions\n\nOwned auctions and cancellation are planned.\n"
         .. "Use the native auction house for now.",
 }
 
 function Module:SetPage(page)
+    if self.sellPost and page ~= "Sell" then return end
     if self.purchase and self.purchase.phase == "submitted" then return end
+    if self.page == "Sell" and page ~= "Sell" then
+        self:ClearSellSelection()
+    end
     if self.sniper and page ~= "Browse" then
         self:StopSniping("Sniping stopped.")
     end
@@ -559,7 +565,8 @@ function Module:SetPage(page)
     self.page = page
     local list = page == "Browse" or page == "History"
     frame.list:SetShown(list)
-    frame.placeholder:SetShown(not list)
+    frame.sellPanel:SetShown(page == "Sell")
+    frame.placeholder:SetShown(not list and page ~= "Sell")
     frame.placeholder:SetText(PLACEHOLDERS[page] or "")
     frame.search:SetShown(list)
     frame.searchButton:SetShown(page == "Browse")
@@ -903,6 +910,7 @@ function Module:CreateFrame()
     frame.placeholder:SetPoint("CENTER")
     frame.placeholder:SetWidth(WIDTH - 2 * INSET)
     frame.placeholder:SetJustifyH("CENTER")
+    self:CreateSellPanel(frame)
 
     local elapsed, buyElapsed = 0, 0
     frame:SetScript("OnUpdate", function(_, delta)
@@ -935,8 +943,10 @@ function Module:CreateFrame()
         frame.search:ClearFocus()
         CancelCompletion()
         GameTooltip:Hide()
-        if Module.ahOpen then Module.nativeMode = true end
-        Module:RestoreNativeWindow()
+        if not Module.sellPost then
+            if Module.ahOpen then Module.nativeMode = true end
+            Module:RestoreNativeWindow()
+        end
     end)
     Components:RegisterEscapeClose(frame)
     UI:ApplyFramePosition(frame, self:GetDatabase(), "position", 210, 0)
@@ -964,7 +974,7 @@ function Module:SearchClickedItem(link, name)
         self:SetStatus("Hide the native AH before searching with KamiUI.")
         return true
     end
-    if self.purchase or self.job or self.queryUncertain then
+    if self.purchase or self.job or self.sellPost or self.queryUncertain then
         self:SetStatus(self.queryUncertain
             and "Reopen the auction house before searching again."
             or "Auction house busy. Click again when ready.")

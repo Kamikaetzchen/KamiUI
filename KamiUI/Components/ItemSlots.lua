@@ -805,6 +805,16 @@ function Components:CreateContainerItemButton(parent, options)
                 slot.KamiBoundBagID, slot.KamiBoundSlotID)
             if UI:TryAuctionItemSearch(mouseButton, link) then return end
         end
+        -- On Sell, right-click selects the actual inventory slot.
+        local sell = UI:GetModule("Auctions")
+        if mouseButton == "RightButton" and sell and sell.SelectSellSlot
+            and sell.ahOpen and not sell.nativeMode and sell.page == "Sell"
+            and sell.frame and sell.frame:IsShown()
+            and not IsModifiedClick() and not InCombatLockdown()
+            and not SpellIsTargeting() and not GetCursorInfo()
+            and slot.KamiBoundBagID ~= nil and slot.KamiBoundSlotID
+            and sell:SelectSellSlot(slot.KamiBoundBagID, slot.KamiBoundSlotID)
+            then return end
         -- A parked native root is still IsShown() to Blizzard, so
         -- eligible bag right-clicks would silently open its sell page.
         -- Require the explicit Native AH button rather than starting

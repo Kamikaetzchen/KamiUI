@@ -55,6 +55,14 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
+- [ ] Verify 0.8.0 Sell: bag right-click selection, commodity quantity/
+  Max and single-item buyout, exact-key queries and complete price tiers,
+  vendor/Usual/suggested prices, low-tier heuristic, manual override,
+  60s refresh, native duration and deposit, changed slot/GUID/quantity,
+  insufficient funds, restricted posting and server confirmation,
+  explicit success/error and ambiguous outcome lock. Confirm no
+  competing purchases/queries or hidden native Sell query. Test with
+  low-value items first; native fallback remains available.
 - [ ] Verify 0.7.2 native AH header toggle: default invisible and
   non-interactive, native won notifications, native posting/cancel,
   no competing KamiUI requests, fresh search after return, native
@@ -99,11 +107,10 @@ and query-error diagnostics. No purchase or scheduling changes.
   existing one-query manager and shared request budget. Preserve a
   manual click for every purchase. Evaluate UI and scan allocation.
 - [ ] Price history plots; improve historical/reference presentation.
-- [ ] Sell and owned auctions: add native posting/cancellation
-  lifecycle, suggested listing price, vendor-price warning and possible
-  bait-listing warning for tiny unusually cheap tiers. Consider
-  historical Usual Price and live tier quantities; do not blindly
-  match the lowest outlier. Retain the native AH until validated.
+- [ ] Owned auctions and cancellation; extend Sell after validating
+  initial manual posting, suggestions and warnings. Review broader gear
+  comparisons, price-tier scrolling, bids/multisell and special items.
+  Retain the native AH fallback.
 - [ ] Add verified Forever disenchant distribution and expected value,
   vendor prices, crafting costs and Waylaid Crate fill-cost alternatives
   to configurable item tooltips; integrate the core price API with

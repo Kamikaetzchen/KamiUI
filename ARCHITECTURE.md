@@ -152,7 +152,8 @@ native action handler and check the shortcut in PostClick after
 enchant targeting. Preserve focused chat, extra modifiers, cursor/
 spell targeting, combat and ordinary right-click use/posting when
 native AH is visible. Block eligible native posting clicks in shared
-container slots while the native AH is parked. The
+container slots while the native AH is parked, except that Sell
+selects a live inventory location on plain right-click. The
 shortcut requires the visible, open KamiUI AH and cannot interrupt
 active queries/purchases or bypass uncertainty guards. No global
 native item click hook. Semicolon expressions
@@ -237,7 +238,17 @@ panel manager reanchors the root. Native mode excludes KamiUI jobs
 and purchases; require no active KamiUI job/plan before switching,
 check known native dialogs/multisell/readiness on return, and invalidate
 live snapshots on either switch. This does not establish a unique
-native request ID. Retain native selling and cancellation. See
+native request ID. Retain native fallback for unsupported posting and
+cancellation. Sell uses the existing complete exact-key detail query
+manager and records observations without creating a purchase snapshot.
+Only one post plan owns the AH; exclude competing queries, purchases,
+sniping and native reveal. Revalidate actual inventory identity and
+available quantity, price, duration, deposit and gold on each click.
+Native Post and ConfirmPost calls are restricted; keep both in their
+respective hardware-click stacks. A needsConfirmation return is not a
+success. Use AUCTION_HOUSE_AUCTION_CREATED for success, explicit
+POST_ERROR for rejection, and block queries until reopen on ambiguous
+errors/timeouts. No automatic posting or retry. See
 [KamiUI_Auctions/README.md](KamiUI_Auctions/README.md) for the schema,
 known limitations and implementation phases.
 

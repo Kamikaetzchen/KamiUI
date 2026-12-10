@@ -61,7 +61,7 @@ function Module:StartSniping(expression, priceText, quantity, strict)
         self:StopSniping("Sniping stopped: " .. reason, true)
     end
     if not self.ahOpen or self.nativeMode or self.job or self.purchase
-        or self.queryUncertain or self.purchaseBlocked
+        or self.sellPost or self.queryUncertain or self.purchaseBlocked
         or self.page ~= "Browse" then
         Reject("Auction house not ready.")
         return

@@ -61,12 +61,15 @@ values separate from exact live listing/quote data. Successful search
 cycles stay silent; normal chat shows compact purchase outcomes,
 with verbose purchase/error diagnostics available on demand.
 
-For the future Sell tab, show the vendor price, historical Usual Price
-and live price-tier quantities alongside the suggested listing price.
-Warn visibly when the vendor pays more or when a tiny, unusually cheap
-tier may be a bait listing. Do not blindly match or undercut an outlier.
-These are planned safeguards; no Sell UI or pricing algorithm is shipped
-yet. A possible bait warning is not evidence of a seller's intent.
+Sell shows the selected inventory item, up to eight clickable market
+price tiers on the left, and quantity, price per unit, duration, vendor,
+Usual Price, suggested price, total and deposit on the right. Right-
+click a live bag item to select it while on Sell. The recommendation
+matches the first tier that passes vendor and tiny-tier filters; never
+automatically undercut. Red Vendor pays more and orange possible bait
+warnings protect the price choice. Risky or unknown-vendor prices require
+a deliberate second click; native confirmation also requires a click.
+A possible bait warning is not evidence of a seller's intent.
 
 ## Goals
 

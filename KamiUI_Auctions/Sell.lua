@@ -1,0 +1,546 @@
+local UI = KamiUI
+local Module = UI:GetModule("Auctions")
+local Components, Styles, Palette = UI.Components, UI.Styles, UI.Palette
+local GOLD = Palette.metallicTint.auctions
+
+local function API(name, ...)
+    return UI:SafeCall(C_AuctionHouse and C_AuctionHouse[name], ...)
+end
+
+local function Integer(value, minimum)
+    return Module:IsNumber(value) and value >= minimum and value % 1 == 0
+end
+
+local function ReadSlot(bag, slot)
+    if not ItemLocation or not C_Container then return end
+    local info = UI:SafeCall(C_Container.GetContainerItemInfo, bag, slot)
+    if not UI:CanAccessValue(info) or type(info) ~= "table"
+        or not UI:CanAccessValue(info.isLocked) or info.isLocked
+        or not Module:IsString(info.hyperlink) or not Integer(info.itemID, 1)
+        or not Integer(info.stackCount, 1) then return end
+    local location = ItemLocation:CreateFromBagAndSlot(bag, slot)
+    if not location:IsValid() or API("IsSellItemValid", location, false) ~= true
+        then return end
+    local status = API("GetItemCommodityStatus", location)
+    local kinds = Enum and Enum.ItemCommodityStatus
+    if not kinds or not UI:CanAccessValue(status)
+        or (status ~= kinds.Commodity and status ~= kinds.Item) then return end
+    if C_WowTokenPublic and C_WowTokenPublic.IsAuctionableWowToken
+        and UI:SafeCall(C_WowTokenPublic.IsAuctionableWowToken, info.itemID)
+            ~= false then return end
+    local key, signature = Module:CopyItemKey(API("GetItemKeyFromItem", location))
+    if not key or key.itemID ~= info.itemID or key.battlePetSpeciesID ~= 0
+        then return end
+    local count = API("GetAvailablePostCount", location)
+    if not Integer(count, 1) then return end
+    local commodity = status == kinds.Commodity
+    count = commodity and math.min(count, 999999) or 1
+    local name = info.hyperlink:match("|Hitem:[^|]+|h%[(.-)%]|h")
+    -- Vendor value is return 11; UI:SafeCall only preserves eight.
+    local ok, itemName, _, quality, _, _, _, _, _, _, icon, vendor =
+        pcall(GetItemInfo, info.hyperlink)
+    if not Module:IsString(name) then name = itemName end
+    if not ok or not Module:IsString(name) then return end
+    if not Integer(vendor, 0) then vendor = nil end
+    local guid = C_Item and UI:SafeCall(C_Item.GetItemGUID, location)
+    if not Module:IsString(guid) then guid = nil end
+    return {
+        bag = bag, slot = slot, location = location, itemID = info.itemID,
+        itemKey = key, signature = signature, link = info.hyperlink,
+        guid = guid, name = name, icon = UI:CanAccessValue(icon) and icon or nil,
+        quality = UI:CanAccessValue(quality) and quality or nil,
+        commodity = commodity, vendor = vendor, max = count,
+        stack = math.min(info.stackCount, count),
+    }
+end
+
+local function SameSelection(saved, live)
+    return live and saved.signature == live.signature
+        and saved.link == live.link and saved.commodity == live.commodity
+        and (not saved.guid or saved.guid == live.guid)
+end
+
+-- Heuristic, not evidence of intent. Match a viable tier, never
+-- automatically undercut, and skip sub-vendor or isolated tiny tiers.
+local function PriceMarket(selection, rows)
+    local tiers = {}
+    for _, row in ipairs(rows) do
+        local last = tiers[#tiers]
+        if last and last.price == row.price then
+            last.quantity = last.quantity + row.quantity
+        else
+            tiers[#tiers + 1] = { price = row.price, quantity = row.quantity }
+        end
+    end
+    local suggested, bait
+    for i, tier in ipairs(tiers) do
+        local nextTier = tiers[i + 1]
+        local tiny = selection.commodity and nextTier and tier.quantity <= 2
+            and nextTier.price >= tier.price * 1.5
+        local below = selection.vendor and tier.price < selection.vendor
+        if tiny or below then bait = true
+        else suggested = tier.price; break end
+    end
+    return tiers, suggested, bait
+end
+
+function Module:ClearSellSelection()
+    self.sellSelection, self.sellArmed = nil, nil
+    local panel = self.frame and self.frame.sellPanel
+    if panel then
+        panel.quantity:SetText("1")
+        panel.price:SetText("")
+        panel.quantity:ClearFocus()
+        panel.price:ClearFocus()
+    end
+end
+
+function Module:RefreshSellMarket()
+    local selection = self.sellSelection
+    if not selection or self.page ~= "Sell" or self.nativeMode
+        or not self.ahOpen or self.job or self.purchase or self.sellPost
+        or self.queryUncertain or InCombatLockdown() then return end
+    local live = ReadSlot(selection.bag, selection.slot)
+    if not SameSelection(selection, live) then
+        self:ClearSellSelection()
+        self:SetStatus("Item moved or changed. Select it again.")
+        return
+    end
+    selection.vendor = live.vendor
+    selection.tiers, selection.suggested, selection.bait = nil, nil, nil
+    selection.marketComplete, self.sellArmed = nil, nil
+    local row = {
+        itemID = selection.itemID, itemKey = selection.itemKey,
+        name = selection.name, link = selection.link, icon = selection.icon,
+        quality = selection.quality, isCommodity = selection.commodity,
+    }
+    local request = {
+        row = row, key = selection.itemKey, id = selection.itemID,
+        commodity = selection.commodity,
+    }
+    if self:StartJob("detail", request) then self.job.sellSelection = selection end
+end
+
+function Module:SelectSellSlot(bag, slot)
+    if not self.ahOpen or self.nativeMode or self.page ~= "Sell"
+        or not self.frame or not self.frame:IsShown() then return false end
+    if self.job or self.purchase or self.sellPost or self.queryUncertain
+        or InCombatLockdown() then
+        self:SetStatus("Finish the current operation before selecting an item.")
+        return true
+    end
+    local selection = ReadSlot(bag, slot)
+    if not selection then
+        self:SetStatus("Item cannot be posted here. Use Native AH if needed.")
+        return true
+    end
+    self:ClearSellSelection()
+    self.sellSelection = selection
+    self.purchaseSnapshot = nil
+    self.frame.sellPanel.quantity:SetText(tostring(selection.stack))
+    self:RefreshSellMarket()
+    return true
+end
+
+function Module:OnSellQueryFinished(job, message, uncertain)
+    local selection = job.sellSelection
+    if not selection or selection ~= self.sellSelection then return end
+    if not uncertain and job.sellRows then
+        selection.tiers, selection.suggested, selection.bait =
+            PriceMarket(selection, job.sellRows)
+        selection.marketComplete, selection.marketAt = true, GetTime()
+        local panel = self.frame and self.frame.sellPanel
+        if panel and selection.suggested and selection.vendor ~= nil
+            and panel.price:GetText() == "" then
+            panel.price:SetText(self:FormatSnipePrice(selection.suggested))
+        end
+    else
+        selection.marketComplete = nil
+    end
+    self:UpdateSellControls()
+end
+
+local function SellPlan(allowPending)
+    local selection = Module.sellSelection
+    local panel = Module.frame and Module.frame.sellPanel
+    if not selection or not panel then return nil, "Select a bag item." end
+    if not Module.ahOpen or Module.nativeMode or Module.page ~= "Sell"
+        or InCombatLockdown() then return nil, "Auction house unavailable." end
+    if Module.queryUncertain then return nil, "Reopen AH after reconciliation." end
+    if Module.purchase or Module.job or (Module.sellPost and not allowPending)
+        then return nil, "Waiting for current operation." end
+    if not selection.marketComplete then return nil, "Refresh market prices first." end
+    if not allowPending and GetTime() - selection.marketAt > 60 then
+        return nil, "Market prices older than 60s. Refresh first."
+    end
+    local live = ReadSlot(selection.bag, selection.slot)
+    if not SameSelection(selection, live) then
+        return nil, "Item moved, locked or changed. Select again."
+    end
+    local quantity = tonumber(panel.quantity:GetText())
+    local price = Module:ParseSnipePrice(panel.price:GetText())
+    if not Integer(quantity, 1) or quantity > live.max then
+        return nil, "Invalid quantity (available: " .. live.max .. ")."
+    end
+    if not price or price * quantity > 9007199254740991 then
+        return nil, "Enter a valid positive price per unit."
+    end
+    local duration, deposit = panel.duration
+    if live.commodity then
+        deposit = API("CalculateCommodityDeposit", live.itemID, duration, quantity)
+    else
+        deposit = API("CalculateItemDeposit", live.location, duration, quantity)
+    end
+    if not Integer(deposit, 0) then return nil, "Deposit unavailable." end
+    local funds = UI:SafeCall(GetMoney)
+    if not Integer(funds, 0) or funds < deposit then
+        return nil, "Not enough money for the deposit."
+    end
+    return {
+        selection = selection, live = live, quantity = quantity,
+        price = price, total = price * quantity, duration = duration,
+        deposit = deposit, scope = Module:GetMarketKey(),
+        low = live.vendor ~= nil and price < live.vendor,
+        risky = selection.bait and selection.suggested
+            and price < selection.suggested or false,
+        unknownVendor = live.vendor == nil,
+    }
+end
+
+local function SamePlan(a, b)
+    return a and b and a.selection == b.selection and a.scope == b.scope
+        and a.quantity == b.quantity and a.price == b.price
+        and a.duration == b.duration and a.deposit == b.deposit
+        and a.live.vendor == b.live.vendor
+end
+
+local function FinishPost(plan, message, uncertain)
+    if Module.sellPost ~= plan then return end
+    Module.sellPost = nil
+    if uncertain then
+        Module.queryUncertain = true
+        message = message .. " Check owned auctions before reopening the AH."
+    end
+    print("|cffffd700KamiUI Sell|r " .. plan.live.name .. " x"
+        .. plan.quantity .. " - " .. message)
+    Module:ClearSellSelection()
+    Module:SetStatus(message)
+    if Module.ahOpen and Module.frame and not Module.frame:IsShown() then
+        Module.nativeMode = true
+        Module:RestoreNativeWindow()
+    end
+end
+
+local function WatchPost(plan, phase, seconds)
+    -- Separate tokens prevent an initial timeout affecting confirmation.
+    plan.watchToken = (plan.watchToken or 0) + 1
+    local token = plan.watchToken
+    C_Timer.After(seconds, function()
+        if Module.sellPost == plan and plan.phase == phase
+            and plan.watchToken == token then
+            FinishPost(plan, "Posting outcome unknown.", true)
+        end
+    end)
+end
+
+function Module:BeginSell()
+    local pending = self.sellPost
+    if pending and pending.phase ~= "confirm" then return end
+    local plan, reason = SellPlan(pending ~= nil)
+    if not plan then self:SetStatus(reason); return end
+    if not plan.scope then self:SetStatus("Market identity unavailable."); return end
+    if pending then
+        if not SamePlan(pending, plan) then
+            FinishPost(pending, "Posting confirmation changed.", true)
+            return
+        end
+        local confirm = plan.live.commodity and C_AuctionHouse.ConfirmPostCommodity
+            or C_AuctionHouse.ConfirmPostItem
+        if type(confirm) ~= "function" or not self:ReservePurchaseRequest(false)
+            then return end
+        pending.phase = "submitted"
+        self.status = "Waiting for posting result..."
+        WatchPost(pending, "submitted", 20)
+        if plan.live.commodity then
+            C_AuctionHouse.ConfirmPostCommodity(plan.live.location,
+                plan.duration, plan.quantity, plan.price)
+        else
+            C_AuctionHouse.ConfirmPostItem(plan.live.location,
+                plan.duration, 1, nil, plan.price)
+        end
+        self:UpdateControls()
+        return
+    end
+    if (plan.low or plan.risky or plan.unknownVendor)
+        and not SamePlan(self.sellArmed, plan) then
+        self.sellArmed = plan
+        self:SetStatus("Check the price warning; click Post again to accept.")
+        return
+    end
+    local post = plan.live.commodity and C_AuctionHouse.PostCommodity
+        or C_AuctionHouse.PostItem
+    if type(post) ~= "function" or not self:CanRequest(1)
+        or not self:ReservePurchaseRequest(false) then return end
+    self.sellArmed, self.sellPost = nil, plan
+    plan.phase = "submitted"
+    self.purchaseSnapshot = nil
+    self.status = "Waiting for posting result..."
+    WatchPost(plan, "submitted", 20)
+    -- Both restricted APIs must stay on the original hardware click.
+    -- No UI redraw or pcall before invoking them.
+    local needsConfirmation
+    if plan.live.commodity then
+        needsConfirmation = C_AuctionHouse.PostCommodity(plan.live.location,
+            plan.duration, plan.quantity, plan.price)
+    else
+        needsConfirmation = C_AuctionHouse.PostItem(plan.live.location,
+            plan.duration, 1, nil, plan.price)
+    end
+    if self.sellPost ~= plan then return end
+    if UI:CanAccessValue(needsConfirmation) and needsConfirmation == true then
+        plan.phase = "confirm"
+        self.status = "Server requests confirmation. Click Confirm Post."
+        WatchPost(plan, "confirm", 30)
+    end
+    self:UpdateControls()
+end
+
+UI:RegisterEvent("AUCTION_HOUSE_POST_WARNING", function()
+    local plan = Module.sellPost
+    if not plan then return end
+    -- The logically shown native AH opens its own warning, but does
+    -- not have our pending args. Dismiss it only for our own post.
+    C_Timer.After(0, function()
+        if Module.sellPost == plan and not Module.nativeMode
+            and StaticPopup_Visible and StaticPopup_Hide
+            and StaticPopup_Visible("AUCTION_HOUSE_POST_WARNING") then
+            StaticPopup_Hide("AUCTION_HOUSE_POST_WARNING")
+        end
+    end)
+end)
+
+UI:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED", function(_, auctionID)
+    local plan = Module.sellPost
+    if plan and plan.phase == "submitted" and Integer(auctionID, 1) then
+        FinishPost(plan, "Posted for " .. Module:Money(plan.total) .. " total.")
+    end
+end)
+
+UI:RegisterEvent("AUCTION_HOUSE_POST_ERROR", function()
+    if Module.sellPost then FinishPost(Module.sellPost, "Posting rejected.") end
+end)
+
+for _, event in ipairs({
+    "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED",
+}) do
+    UI:RegisterEvent(event, function()
+        if Module.sellPost then
+            FinishPost(Module.sellPost, "Posting outcome unknown.", true)
+        end
+    end)
+end
+
+function Module:OnSellAHClosed()
+    if self.sellPost then FinishPost(self.sellPost, "AH closed during posting.", true) end
+    self:ClearSellSelection()
+end
+
+local function Label(parent, x, y, width, text, size, color)
+    local label = parent:CreateFontString(nil, "OVERLAY")
+    Styles:ApplyText(label, size or 11, color or Palette.text)
+    label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    label:SetWidth(width)
+    label:SetJustifyH("LEFT")
+    label:SetText(text or "")
+    return label
+end
+
+local function Button(parent, x, y, width, text, callback)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(width, 22)
+    button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    Components:StyleButton(button, { metallic = true, frameColor = GOLD, text = text })
+    button:RegisterForClicks("LeftButtonUp")
+    button:SetScript("OnClick", callback)
+    return button
+end
+
+local function Input(parent, x, y, width, numeric)
+    local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    box:SetSize(width, 24)
+    box:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+    box:SetAutoFocus(false)
+    box:SetNumeric(numeric)
+    box:SetMaxLetters(numeric and 6 or 24)
+    box:SetTextInsets(6, 6, 0, 0)
+    Components:StyleInput(box, { metallic = true, frameColor = GOLD })
+    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnTextChanged", function()
+        Module.sellArmed = nil
+        if not parent.building then Module:UpdateSellControls() end
+    end)
+    return box
+end
+
+local DURATIONS = {
+    AUCTION_DURATION_ONE or "12h", AUCTION_DURATION_TWO or "24h",
+    AUCTION_DURATION_THREE or "48h",
+}
+
+function Module:CreateSellPanel(frame)
+    local panel = CreateFrame("Frame", nil, frame)
+    local inset = Styles.Metrics.windowContentInset
+    panel:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -94)
+    panel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, 12)
+    panel.building = true
+    frame.sellPanel = panel
+    Label(panel, 0, 0, 700,
+        "Right-click an item in your bags to select it for sale.", 11, Palette.muted)
+    panel.icon = Components:CreateItemDisplayButton(panel, {
+        metallic = true, size = 42, frameColor = GOLD,
+    })
+    panel.icon:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -26)
+    panel.name = Label(panel, 52, -30, 580, "No item selected", 14)
+    panel.stock = Label(panel, 52, -51, 580, "", 10, Palette.muted)
+    panel.refresh = Button(panel, 0, -82, 100, "Refresh", function()
+        Module:RefreshSellMarket()
+    end)
+    panel.clear = Button(panel, 108, -82, 70, "Clear", function()
+        Module:ClearSellSelection()
+        Module:UpdateSellControls()
+    end)
+    Label(panel, 0, -124, 300, "Market prices / unit", 12, Palette.gold)
+    Label(panel, 0, -146, 275, "Price                 |       Quantity", 10, Palette.muted)
+    panel.tiers = {}
+    for i = 1, 8 do
+        panel.tiers[i] = Button(panel, 0, -163 - (i - 1) * 23, 275, "",
+            function(self)
+                if self.price and not Module.sellPost then
+                    panel.price:SetText(Module:FormatSnipePrice(self.price))
+                end
+            end)
+    end
+    panel.extra = Label(panel, 0, -351, 295, "", 10, Palette.muted)
+    Label(panel, 310, -82, 390, "Create auction", 12, Palette.gold)
+    Label(panel, 310, -113, 100, "Quantity")
+    panel.quantity = Input(panel, 420, -108, 80, true)
+    panel.quantity:SetText("1")
+    panel.max = Button(panel, 508, -108, 65, "Max", function()
+        local selection = Module.sellSelection
+        local live = selection and ReadSlot(selection.bag, selection.slot)
+        if selection and SameSelection(selection, live) then
+            panel.quantity:SetText(tostring(live.max))
+        end
+    end)
+    Label(panel, 310, -147, 100, "Price / unit")
+    panel.price = Input(panel, 420, -142, 145, false)
+    panel.useSuggested = Button(panel, 573, -142, 120, "Use suggested", function()
+        local selection = Module.sellSelection
+        if selection and selection.suggested then
+            panel.price:SetText(Module:FormatSnipePrice(selection.suggested))
+        end
+    end)
+    Label(panel, 310, -183, 100, "Duration")
+    panel.duration, panel.durations = 2, {}
+    for i, name in ipairs(DURATIONS) do
+        local index = i
+        panel.durations[i] = Button(panel, 420 + (i - 1) * 90,
+            -178, 84, name, function()
+                panel.duration = index
+                Module.sellArmed = nil
+                Module:UpdateSellControls()
+            end)
+    end
+    panel.vendor = Label(panel, 310, -224, 390, "")
+    panel.usual = Label(panel, 310, -245, 390, "")
+    panel.suggested = Label(panel, 310, -266, 390, "")
+    panel.total = Label(panel, 310, -300, 390, "")
+    panel.deposit = Label(panel, 310, -321, 390, "")
+    panel.warning = Label(panel, 310, -349, 390, "", 11, Palette.gold)
+    panel.warning:SetWordWrap(true)
+    panel.reason = Label(panel, 0, -407, 520, "", 10, Palette.muted)
+    panel.reason:SetWordWrap(true)
+    panel.post = Button(panel, 565, -407, 128, "Post", function()
+        Module:BeginSell()
+    end)
+    panel.building = false
+    panel:Hide()
+end
+
+function Module:UpdateSellControls()
+    local panel = self.frame and self.frame.sellPanel
+    if not panel or panel.building or self.page ~= "Sell" then return end
+    local selection, pending = self.sellSelection, self.sellPost
+    local editable = self.ahOpen and not self.nativeMode and not self.job
+        and not self.purchase and not pending and not self.queryUncertain
+        and not InCombatLockdown()
+    panel.name:SetText(selection and selection.name or "No item selected")
+    Components:SetItemSlotData(panel.icon, selection and {
+        link = selection.link, itemID = selection.itemID, icon = selection.icon,
+        quality = selection.quality,
+    } or {})
+    local live = selection and ReadSlot(selection.bag, selection.slot)
+    if selection and not SameSelection(selection, live) then live = nil end
+    panel.stock:SetText(live and ("Available: " .. live.max
+        .. (live.commodity and " (commodity)" or " (single item)")) or "")
+    local vendor = live and live.vendor
+    panel.vendor:SetText("Vendor / unit: " .. (vendor == 0 and "0c"
+        or self:Money(vendor)))
+    local history = selection and self:GetHistoryItem(selection)
+    local usual = self:GetUsual(history)
+    panel.usual:SetText("Usual / unit: " .. self:Money(usual))
+    panel.suggested:SetText("Suggested / unit: "
+        .. self:Money(selection and selection.suggested))
+    local tiers = selection and selection.tiers or {}
+    for i, row in ipairs(panel.tiers) do
+        local tier = tiers[i]
+        row.price = tier and tier.price or nil
+        row:SetShown(tier ~= nil)
+        if tier then
+            Components:SetButtonText(row, self:Money(tier.price)
+                .. "     |     " .. tier.quantity)
+            row:SetEnabled(editable == true)
+        end
+    end
+    panel.extra:SetText(#tiers > 8 and ("+" .. (#tiers - 8) .. " more tiers")
+        or selection and selection.marketComplete and #tiers == 0
+            and "No current buyout offers." or "")
+    panel.refresh:SetEnabled(editable == true and live ~= nil)
+    panel.clear:SetEnabled(editable == true and selection ~= nil)
+    panel.quantity:SetEnabled(editable == true and live ~= nil)
+    panel.price:SetEnabled(editable == true and live ~= nil)
+    panel.max:SetEnabled(editable == true and live ~= nil)
+    panel.useSuggested:SetEnabled(editable == true
+        and selection ~= nil and selection.suggested ~= nil)
+    for i, button in ipairs(panel.durations) do
+        Components:SetButtonText(button, (i == panel.duration and "> " or "")
+            .. DURATIONS[i])
+        button:SetEnabled(editable == true)
+    end
+    local plan, reason = SellPlan(pending ~= nil)
+    panel.total:SetText("Total: " .. self:Money(plan and plan.total))
+    panel.deposit:SetText("Deposit: " .. (plan and plan.deposit == 0
+        and "0c" or self:Money(plan and plan.deposit)))
+    local warning = selection and selection.bait
+        and "Possible bait listing: cheap outlier ignored." or ""
+    if plan and plan.low then
+        warning = "Vendor pays more! " .. self:Money(plan.live.vendor) .. "/unit."
+    elseif plan and plan.risky then
+        warning = "Warning: price is below the filtered market suggestion."
+    elseif plan and plan.unknownVendor then
+        warning = "Vendor price unknown; verify before posting."
+    end
+    panel.warning:SetText(warning)
+    Styles:SetTextColor(panel.warning, plan and plan.low
+        and { 1, 0.28, 0.28, 1 } or { 1, 0.66, 0.25, 1 })
+    local confirming = pending and pending.phase == "confirm"
+    local ready = plan and (confirming and self:CanRequest(0)
+        or not pending and self:CanRequest(1))
+    Components:SetButtonText(panel.post, confirming and "Confirm Post"
+        or pending and "Waiting..." or self.sellArmed and "Post anyway" or "Post")
+    panel.post:SetEnabled(ready == true)
+    panel.reason:SetText(pending and (confirming
+        and "Server confirmation required." or "Waiting for posting result.")
+        or reason or (not ready and "Waiting for auction house readiness." or ""))
+end

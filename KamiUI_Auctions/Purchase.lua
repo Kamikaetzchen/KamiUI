@@ -196,7 +196,7 @@ end
 function Module:PurchasePlan(quantity, selected)
     local snapshot = self.purchaseSnapshot
     if self.purchaseBlocked or not self.ahOpen or self.nativeMode
-        or self.job or self.queryUncertain or not snapshot or snapshot.purchaseStarted
+        or self.sellPost or self.job or self.queryUncertain or not snapshot or snapshot.purchaseStarted
         or snapshot.rows ~= self.results or not self.detailItem
         or self.page ~= "Browse"
         or snapshot.scope ~= self:GetMarketKey()

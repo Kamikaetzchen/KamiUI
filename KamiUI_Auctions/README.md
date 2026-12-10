@@ -2,14 +2,14 @@
 
 Integrated Aux-style auction browser and player-initiated buyouts.
 No external service or Aux dependency. Single-commodity sniping is
-integrated into Browse. Selling and cancellation of posted auctions
-remain unimplemented.
+integrated into Browse. Sell supports manual commodity and single-item
+buyout posting; owned auctions and cancellation remain unimplemented.
 
-## Current iteration (0.7.x)
+## Current iteration (0.8.x)
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
-  and History. Only Browse and History are operational.
+  and History. Browse, Sell and History are operational.
   The shared dark-metallic frame, buttons, tabs and search input
   use a class-independent gold tint (#FFD700),
   matching the gold currency suffix. The shared four-unit scrollbar
@@ -25,7 +25,32 @@ remain unimplemented.
   readiness gate is active. Native mode pauses KamiUI searches and
   buys and discards stale live results on mode switches. The native
   close button still closes the actual AH. This is not a replacement
-  for native selling or cancellation, and native events remain shared.
+  for all native selling or cancellation cases, and events remain shared.
+- Sell: right-click an eligible live bag item while on Sell to select
+  its actual ItemLocation and load exact-key market prices. Materials
+  support native available quantity and Max; non-commodities are one
+  item with buyout only. Choose quantity, price per unit and native
+  duration (default middle duration). Show up to eight clickable
+  live price tiers, vendor value, historical Usual Price, suggested
+  matching price, gross total and native deposit. Suggest the first
+  tier not below vendor and not a tiny commodity tier (at most two
+  units with the next tier at least 50% higher). Do not auto-undercut
+  or autofill without known vendor value; no recommendation when all
+  tiers are filtered. A possible bait flag is a heuristic, not proof.
+  Vendor pays more, below-filtered-price or unknown-vendor warnings
+  require a second click on the unchanged plan. Require a complete
+  market query at most 60s old, live slot/link/key/GUID (when
+  readable), quantity, deposit funds, market and native readiness.
+  Restricted PostCommodity/PostItem and ConfirmPostCommodity/
+  ConfirmPostItem run only on separate manual clicks, never timers.
+  Reserve request budget for confirmation. The native warning popup
+  is dismissed only for our pending post; use Confirm Post in Sell.
+  Success is an AUCTION_HOUSE_AUCTION_CREATED event, not an API
+  return. Generic errors, timeouts and AH closure are ambiguous;
+  check owned auctions before reopening, no automatic retry.
+  Clear selection on outcome or leaving Sell. Native AH remains
+  available for bids, special items, multisell and cancellation.
+  First implementation is untested in game.
 - Enter English item names, separated by semicolons. Inline completion
   is always active for the final term from two typed characters.
   Tab/Enter/Search accept the selected suffix and append /exact;
@@ -45,8 +70,9 @@ remain unimplemented.
   (reopen AH if uncertain). Outside the visible AH, in combat, with
   focused chat, extra modifiers or cursor/spell targeting, keep
   existing item interactions. Plain bag right-click retains native
-  posting/use when the original AH is visible; eligible native
-  posting clicks on KamiUI live bag slots are blocked while parked,
+  posting/use when the original AH is visible; on Sell a plain
+  right-click selects a live bag item without posting. Otherwise
+  eligible native posting clicks are blocked while parked,
   with a hint to use Native AH. No global native or chat hyperlink
   hook. No purchase is initiated by the shortcut.
 - Combined searches group confirmed known exact keys into one
@@ -169,7 +195,7 @@ remain unimplemented.
   AH during submission is also ambiguous. Purchase/quote events have
   no unique request token: do not use other AH addons/native purchase
   controls concurrently. Reveal the native AH using the header
-  button for selling and unsupported purchases; closing KamiUI also
+  button for unsupported selling and purchases; closing KamiUI also
   restores it. Do not run competing scanners or native searches during
   an Auctions query: native result events have no unique request token.
   Disable Aux/Sniper while testing. Parking preserves native lifecycle
@@ -269,8 +295,8 @@ Further latency tuning is deferred unless a new issue is measured.
 Keep native throttling, manual purchase initiation, price/funds
 validation and snapshot ownership intact. See the repository roadmap
 for remaining validation, price charts, multi-item watchlists and
-Sell/owned auctions, including vendor-price and possible bait-listing
-warnings. Those warnings are planned, not implemented.
+owned auctions and remaining Sell validation, including the
+vendor-price and possible bait-listing warnings implemented in 0.8.0.
 
 ## Database
 
@@ -329,7 +355,7 @@ changed yet.
   budget. Automatically focus a validated deal, never automatically
   buy; retire vanished offers; uncertain purchase outcomes must lock
   retries until reconciled with server events.
-- Sell/owned auction tabs, native interaction and lifecycle.
+- Validate Sell posting; implement owned auctions and cancellation.
 - Optional tooltip lines: current/last seen, historical usual, percent,
   today's observed low, vendor sell/buy, disenchant distribution and
   expected value, crafting costs, Waylaid Crate fill bundle costs.

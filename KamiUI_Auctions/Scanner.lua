@@ -122,6 +122,9 @@ function Module:FinishJob(job, message, uncertain, completed)
     if self.OnSnipeQueryFinished then
         self:OnSnipeQueryFinished(job, message, uncertain)
     end
+    if job.sellSelection then
+        self:OnSellQueryFinished(job, message, uncertain)
+    end
 end
 
 function Module:Wake(job, delay)
@@ -139,6 +142,10 @@ function Module:Wake(job, delay)
 end
 
 function Module:StartJob(kind, query, delay)
+    if self.sellPost then
+        self:SetStatus("Finish the current posting first.")
+        return
+    end
     if self.nativeMode then
         self:SetStatus("Hide the native AH before searching with KamiUI.")
         return
@@ -222,6 +229,10 @@ local function ParseSearch(expression)
 end
 
 function Module:Search(expression)
+    if self.sellPost then
+        self:SetStatus("Finish the current posting first.")
+        return
+    end
     if self.nativeMode then
         self:SetStatus("Hide the native AH before searching with KamiUI.")
         return
@@ -786,6 +797,15 @@ function Module:ReadDetails(job)
             and self:ReferencePrice(tiers, buyoutQuantity) or nil
         self:Record(job.scope, observation,
             invalid == 0 and "detail" or "partial", now, reference)
+    end
+    if job.sellSelection then
+        -- Sell market data must never authorize a buy or replace Browse.
+        if invalid == 0 and job.scope and job.scope == self:GetMarketKey() then
+            job.sellRows = rows
+        end
+        self:FinishJob(job, invalid == 0 and "Sell market prices refreshed."
+            or "Incomplete sell market prices. Refresh again.")
+        return
     end
     self.results = rows
     self.resultScope = job.scope
@@ -1403,6 +1423,7 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", QueryError)
 UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.ahOpen = true
     Module.nativeMode = false
+    Module:ClearSellSelection()
     Module.sniper = nil
     Module.sniperNotice = nil
     Module.purchaseSearchSignature = nil
@@ -1426,6 +1447,7 @@ end)
 UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     Module.ahOpen = false
     Module.nativeMode = false
+    Module:OnSellAHClosed()
     if Module.RestoreNativeWindow then Module:RestoreNativeWindow() end
     if Module.sniper then Module:StopSniping("Sniping stopped: AH closed.") end
     if Module.OnPurchaseAHClosed then Module:OnPurchaseAHClosed() end
