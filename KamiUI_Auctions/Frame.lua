@@ -41,9 +41,10 @@ local function MakeRow(parent, index)
     row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0,
         -(index - 1) * ROW_HEIGHT)
     row:SetHeight(ROW_HEIGHT)
-    row.highlight = row:CreateTexture(nil, "BACKGROUND")
+    Module:StyleListRow(row)
+    row.highlight = row:CreateTexture(nil, "BACKGROUND", nil, 1)
     row.highlight:SetAllPoints()
-    row.highlight:SetColorTexture(1, 1, 1, 0.10)
+    row.highlight:SetColorTexture(1, 0.84, 0, 0.20)
     row.highlight:Hide()
     row.itemSlot = Components:CreateItemSlot(row, {
         frameType = "Frame", size = 20, metallic = true,
@@ -68,8 +69,12 @@ local function MakeRow(parent, index)
             end
             return
         end
-        if Module.purchase then return end
-        if Module.page == "Browse" and not Module.detailItem
+        if Module.purchase or Module.job or not self.data then return end
+        if Module.page == "Browse" and Module.detailItem
+            and Module.detailItem.isCommodity then
+            if Module.sniper then return end
+            Module:SelectCommodityTier(self.data)
+        elseif Module.page == "Browse" and not Module.detailItem
             and self.data and self.data.itemKey then
             Module:OpenDetails(self.data)
         else
@@ -80,7 +85,6 @@ local function MakeRow(parent, index)
     row:SetScript("OnEnter", function(self)
         local data = self.data
         if not data then return end
-        self.highlight:Show()
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT", 12, -20)
         if Module:IsString(data.link) then
             GameTooltip:SetHyperlink(data.link)
@@ -105,10 +109,7 @@ local function MakeRow(parent, index)
         end
         GameTooltip:Show()
     end)
-    row:SetScript("OnLeave", function(self)
-        if Module.selected ~= self.data then self.highlight:Hide() end
-        GameTooltip:Hide()
-    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row:EnableMouseWheel(true)
     row:SetScript("OnMouseWheel", function(_, delta)
         Module:Scroll(-delta * 3)
@@ -229,6 +230,55 @@ local function Age(at)
     return math.floor(seconds / 86400) .. "d"
 end
 
+-- Clicking a commodity tier sets the cumulative eligible quantity,
+-- not a specific seller or a maximum unit price. Native execution
+-- still uses the frozen PurchasePlan and its live revalidation.
+function Module:SelectCommodityTier(selected)
+    local snapshot = self.purchaseSnapshot
+    if not snapshot or not snapshot.request.commodity
+        or snapshot.rows ~= self.results or self.purchase or self.job
+        or self.sniper or self.nativeMode or self.queryUncertain then return end
+    local quantity, found = 0, false
+    for _, row in ipairs(snapshot.rows) do
+        if row.price <= selected.price then
+            quantity = quantity + (row.buyable or 0)
+        end
+        if row == selected then found = true end
+    end
+    if not found or quantity <= 0 then return end
+    if quantity > 999999 then
+        self:SetStatus("Quantity exceeds the input limit; enter a smaller amount.")
+        return
+    end
+    if not self:PurchasePlan(quantity, selected) then return end
+    self.selected = selected
+    self.frame.buyQuantity:SetText(tostring(quantity))
+    self:RenderRows()
+end
+
+function Module:UpdatePurchaseHighlights(plan)
+    local frame = self.frame
+    if not frame or not frame.rows or self.page ~= "Browse"
+        or not self.detailItem or not self.detailItem.isCommodity then return end
+    local allocated = {}
+    local snapshot = self.purchaseSnapshot
+    if plan and plan.commodity and snapshot and snapshot.rows == self.results
+        and snapshot.request == plan.request then
+        local remaining = plan.quantity
+        for _, row in ipairs(snapshot.rows) do
+            if remaining <= 0 then break end
+            if not plan.maximum or row.price <= plan.maximum then
+                local take = math.min(remaining, row.buyable or 0)
+                if take > 0 then allocated[row] = true end
+                remaining = remaining - take
+            end
+        end
+    end
+    for _, row in ipairs(frame.rows) do
+        row.highlight:SetShown(row.data ~= nil and allocated[row.data] == true)
+    end
+end
+
 function Module:RenderRows()
     local frame = self.frame
     if not frame or not frame:IsShown() then return end
@@ -239,6 +289,7 @@ function Module:RenderRows()
         row.data = data
         row:SetShown(data ~= nil)
         if data then
+            self:SetListRowStripe(row, self.offset + index)
             row.highlight:SetShown(self.selected == data)
             Components:SetItemSlotData(row.itemSlot, {
                 itemID = data.itemID, link = data.link,
@@ -489,6 +540,7 @@ function Module:UpdateControls()
     frame.scanButton:SetEnabled(ready == true and remaining == 0
         and self:GetMarketKey() ~= nil)
     frame.back:SetShown(self.page == "Browse" and self.detailItem ~= nil
+        and self.summaryResults ~= nil and #self.summaryResults > 1
         and not self.showSearchHistory)
     frame.back:SetEnabled(not self.nativeMode and not self.job
         and not self.purchase)
@@ -531,6 +583,7 @@ function Module:UpdatePurchaseControls()
     frame.snipeNotice:SetShown(self.sniperNotice ~= nil)
     local quantity = tonumber(frame.buyQuantity:GetText())
     local preview, available = self:PurchasePlan(quantity, self.selected)
+    self:UpdatePurchaseHighlights(plan or preview)
     local commodity = not self.detailItem or self.detailItem.isCommodity == true
     frame.buyQuantity:SetEnabled(commodity and not plan and not sniper
         and not self.purchaseBlocked and not self.job)
@@ -550,6 +603,14 @@ function Module:UpdatePurchaseControls()
     available = plan and plan.available or available
     frame.buyTotal:SetText((sniper and "Eligible: " or "Available: ")
         .. (available or "-") .. "  |  Total: " .. self:Money(amount))
+    local displayed = plan or preview
+    if frame.buyAverage and displayed and displayed.commodity and amount then
+        frame.buyAverage:SetText("Avg / unit: "
+            .. self:Money(math.ceil(amount / displayed.quantity)))
+        frame.buyAverage:Show()
+    elseif frame.buyAverage then
+        frame.buyAverage:Hide()
+    end
     local funds = UI:SafeCall(GetMoney)
     local affordable = amount and self:IsNumber(funds) and funds >= amount
     local snapshot = self.purchaseSnapshot
@@ -618,29 +679,26 @@ end
 local SEARCH_HISTORY_ROWS = 15
 local SEARCH_HISTORY_HEIGHT = 23
 
-function Module:RenderSearchHistory()
-    local panel = self.frame and self.frame.searchHistoryPanel
-    if not panel or not panel:IsShown() then return end
-    local items = self:GetSearchHistoryRows()
+local function RenderSearchColumn(column, items)
     local maximum = math.max(0, #items - SEARCH_HISTORY_ROWS)
-    local offset = math.max(0, math.min(panel.offset or 0, maximum))
-    panel.offset = offset
-    for i, row in ipairs(panel.rows) do
+    local offset = math.max(0, math.min(column.offset or 0, maximum))
+    column.offset = offset
+    for i, row in ipairs(column.rows) do
         local data = items[offset + i]
         row.data = data
         row:SetShown(data ~= nil)
         if data then
-            row.star:SetText(data.bookmarked and "*" or "")
+            Module:SetListRowStripe(row, offset + i)
             row.expression:SetText(data.expression)
             row.used:SetText(data.lastUsed > 0
                 and date("%d.%m. %H:%M", data.lastUsed) or "-")
         end
     end
-    panel.count:SetText(#items == 0 and "No searches recorded yet."
+    column.count:SetText(#items == 0 and "No entries."
         or string.format("%d-%d / %d", offset + 1,
             math.min(#items, offset + SEARCH_HISTORY_ROWS), #items))
-    panel.syncing = true
-    local slider = panel.scrollbar
+    column.syncing = true
+    local slider = column.scrollbar
     slider:SetMinMaxValues(0, math.max(1, maximum))
     slider:SetValue(offset)
     slider:EnableMouse(maximum > 0)
@@ -650,7 +708,19 @@ function Module:RenderSearchHistory()
         thumb:SetHeight(math.max(18, slider:GetHeight()
             * math.min(1, SEARCH_HISTORY_ROWS / math.max(1, #items))))
     end
-    panel.syncing = false
+    column.syncing = false
+end
+
+function Module:RenderSearchHistory()
+    local panel = self.frame and self.frame.searchHistoryPanel
+    if not panel or not panel:IsShown() then return end
+    local bookmarks, recent = {}, {}
+    for _, item in ipairs(self:GetSearchHistoryRows()) do
+        local target = item.bookmarked and bookmarks or recent
+        target[#target + 1] = item
+    end
+    RenderSearchColumn(panel.bookmarks, bookmarks)
+    RenderSearchColumn(panel.recent, recent)
 end
 
 function Module:SetSearchHistoryVisible(show)
@@ -672,22 +742,25 @@ function Module:SetSearchHistoryVisible(show)
     self:UpdateControls()
 end
 
-function Module:CreateSearchHistoryPanel(frame)
-    local panel = CreateFrame("Frame", nil, frame)
-    panel:SetAllPoints(frame.list)
-    frame.searchHistoryPanel = panel
-    local title = Label(panel, 12, Palette.gold)
-    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -1)
-    title:SetText("Recent searches and bookmarks")
-    local help = Label(panel, 10, Palette.muted)
-    help:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -2)
-    help:SetText("Left-click: search   |   Right-click: bookmark")
-    panel.rows = {}
-    local list = CreateFrame("Frame", nil, panel)
-    list:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -22)
-    list:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 0)
+local function CreateSearchColumn(frame, panel, name, left)
+    local column = CreateFrame("Frame", nil, panel)
+    local width = (WIDTH - 2 * INSET - 12) / 2
+    local x = left and 0 or width + 12
+    column:SetPoint("TOPLEFT", panel, "TOPLEFT", x, 0)
+    column:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", x, 0)
+    column:SetWidth(width)
+    local title = Label(column, 12, Palette.gold)
+    title:SetPoint("TOPLEFT", column, "TOPLEFT", 0, -1)
+    title:SetText(name)
+    local help = Label(column, 10, Palette.muted)
+    help:SetPoint("TOPRIGHT", column, "TOPRIGHT", -10, -2)
+    help:SetText(left and "Right-click: remove" or "Right-click: bookmark")
+    column.rows = {}
+    local list = CreateFrame("Frame", nil, column)
+    list:SetPoint("TOPLEFT", column, "TOPLEFT", 0, -22)
+    list:SetPoint("BOTTOMRIGHT", column, "BOTTOMRIGHT", -12, 0)
     local function Scroll(delta)
-        panel.offset = (panel.offset or 0) - delta * 3
+        column.offset = (column.offset or 0) - delta * 3
         Module:RenderSearchHistory()
     end
     list:EnableMouse(true)
@@ -700,18 +773,14 @@ function Module:CreateSearchHistoryPanel(frame)
         row:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0,
             -(i - 1) * SEARCH_HISTORY_HEIGHT)
         row:SetHeight(SEARCH_HISTORY_HEIGHT)
-        local highlight = row:CreateTexture(nil, "HIGHLIGHT")
-        highlight:SetAllPoints()
-        highlight:SetColorTexture(1, 1, 1, 0.10)
-        row.star = Label(row, 14, Palette.gold)
-        row.star:SetPoint("LEFT", row, "LEFT", 5, 0)
-        row.expression = Label(row, 11)
-        row.expression:SetPoint("LEFT", row, "LEFT", 24, 0)
-        row.expression:SetPoint("RIGHT", row, "RIGHT", -125, 0)
+        Module:StyleListRow(row)
+        row.expression = Label(row, 10)
+        row.expression:SetPoint("LEFT", row, "LEFT", 4, 0)
+        row.expression:SetPoint("RIGHT", row, "RIGHT", -84, 0)
         row.expression:SetJustifyH("LEFT")
         row.expression:SetWordWrap(false)
-        row.used = Label(row, 10, Palette.muted)
-        row.used:SetPoint("RIGHT", row, "RIGHT", -5, 0)
+        row.used = Label(row, 9, Palette.muted)
+        row.used:SetPoint("RIGHT", row, "RIGHT", -4, 0)
         row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row:SetScript("OnClick", function(self, mouse)
             local data = self.data
@@ -738,6 +807,7 @@ function Module:CreateSearchHistoryPanel(frame)
             if not self.data then return end
             GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
             GameTooltip:SetText(self.data.expression)
+            GameTooltip:AddLine("Left-click to search.")
             GameTooltip:AddLine(self.data.bookmarked
                 and "Right-click to remove bookmark." or "Right-click to bookmark.")
             GameTooltip:Show()
@@ -746,26 +816,40 @@ function Module:CreateSearchHistoryPanel(frame)
         row:EnableMouseWheel(true)
         row:SetScript("OnMouseWheel", function(_, delta) Scroll(delta) end)
         row:Hide()
-        panel.rows[i] = row
+        column.rows[i] = row
     end
-    local scrollbar = CreateFrame("Slider", nil, panel)
+    local scrollbar = CreateFrame("Slider", nil, column)
     scrollbar:SetOrientation("VERTICAL")
-    scrollbar:SetPoint("TOPRIGHT", list, "TOPRIGHT", 12, 0)
-    scrollbar:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 12, 0)
+    scrollbar:SetPoint("TOPRIGHT", list, "TOPRIGHT", 8, 0)
+    scrollbar:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 8, 0)
     scrollbar:SetMinMaxValues(0, 1)
     scrollbar:SetValueStep(1)
     if scrollbar.SetObeyStepOnDrag then scrollbar:SetObeyStepOnDrag(true) end
     Components:StyleScrollBar(scrollbar)
     scrollbar:SetScript("OnValueChanged", function(_, value)
-        if panel.syncing then return end
-        panel.offset = math.floor(value + 0.5)
+        if column.syncing then return end
+        column.offset = math.floor(value + 0.5)
         Module:RenderSearchHistory()
     end)
     scrollbar:EnableMouseWheel(true)
     scrollbar:SetScript("OnMouseWheel", function(_, delta) Scroll(delta) end)
-    panel.scrollbar = scrollbar
-    panel.count = Label(panel, 10, Palette.muted)
-    panel.count:SetPoint("TOPRIGHT", panel, "BOTTOMRIGHT", 0, -6)
+    column.scrollbar = scrollbar
+    column.count = Label(column, 10, Palette.muted)
+    column.count:SetPoint("TOPRIGHT", column, "BOTTOMRIGHT", -4, -6)
+    return column
+end
+
+function Module:CreateSearchHistoryPanel(frame)
+    local panel = CreateFrame("Frame", nil, frame)
+    panel:SetAllPoints(frame.list)
+    frame.searchHistoryPanel = panel
+    panel.bookmarks = CreateSearchColumn(frame, panel, "Bookmarks", true)
+    panel.recent = CreateSearchColumn(frame, panel, "Recent searches", false)
+    local divider = panel:CreateTexture(nil, "ARTWORK")
+    divider:SetPoint("TOP", panel, "TOP", 0, 0)
+    divider:SetPoint("BOTTOM", panel, "BOTTOM", 0, 0)
+    divider:SetWidth(1)
+    divider:SetColorTexture(1, 0.84, 0, 0.15)
     panel:Hide()
 end
 
@@ -815,7 +899,7 @@ function Module:CreateFrame()
 
     local search = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
     search:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET, -40)
-    search:SetSize(280, 24)
+    search:SetSize(300, 24)
     search:SetAutoFocus(false)
     search:SetMaxLetters(1024)
     search:SetTextInsets(7, 7, 0, 0)
@@ -900,14 +984,14 @@ function Module:CreateFrame()
     frame.scanButton = Button(frame, "Full scan", 140,
         function() Module:FullScan() end)
     frame.scanButton:SetPoint("LEFT", frame.searchButton, "RIGHT", 5, 0)
-    frame.back = Button(frame, "Back", 65,
+    frame.back = Button(frame, "Matches", 65,
         function() Module:BackToBrowse() end)
-    frame.back:SetPoint("LEFT", frame.scanButton, "RIGHT", 5, 0)
     frame.back:Hide()
     frame.searchHistoryButton = Button(frame, "Search history", 105, function()
         Module:SetSearchHistoryVisible(not Module.showSearchHistory)
     end)
-    frame.searchHistoryButton:SetPoint("LEFT", frame.back, "RIGHT", 5, 0)
+    frame.searchHistoryButton:SetPoint("LEFT", frame.scanButton, "RIGHT", 5, 0)
+    frame.back:SetPoint("LEFT", frame.searchHistoryButton, "RIGHT", 5, 0)
 
     frame.status = Label(frame, 10, Palette.muted)
     frame.status:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET, -70)
@@ -1033,6 +1117,9 @@ function Module:CreateFrame()
     frame.buyTotal = Label(buyBar, 10)
     frame.buyTotal:SetPoint("RIGHT", quantity, "LEFT", -8, 0)
     frame.buyTotal:SetJustifyH("RIGHT")
+    frame.buyAverage = Label(buyBar, 10, Palette.muted)
+    frame.buyAverage:SetPoint("BOTTOMRIGHT", frame.buyTotal, "TOPRIGHT", 0, 1)
+    frame.buyAverage:Hide()
     frame.buyNotice = Label(buyBar, 10, { 1, 0.28, 0.28, 1 })
     frame.buyNotice:SetPoint("BOTTOMRIGHT", buyBar, "TOPRIGHT", 0, 20)
     frame.buyNotice:SetPoint("BOTTOMLEFT", buyBar, "TOPLEFT", 0, 20)

@@ -5,7 +5,7 @@ No external service or Aux dependency. Single-commodity sniping is
 integrated into Browse. Sell supports manual commodity and single-item
 buyout posting; owned auctions and cancellation remain unimplemented.
 
-## Current iteration (0.10.x)
+## Current iteration (0.11.x)
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
@@ -52,8 +52,11 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   read-only displays can select an unambiguous matching carried item.
   Materials support native available quantity and Max; non-commodities
   are one item with buyout only. Choose quantity, price per unit and
-  native duration (default middle duration). Show up to eight clickable
-  live price tiers in the middle, vendor value, historical Usual Price, suggested
+  native duration (default middle duration). Show a scrollable flat
+  market table with ten visible rows, Price, Qty and % Usual columns,
+  alternating backgrounds and a selected-price highlight. Click a row
+  to copy its price; all tiers are reachable. Show vendor value,
+  historical Usual Price, suggested
   matching price, gross total and native deposit. Suggest the first
   tier not below vendor and not a tiny commodity tier (at most two
   units with the next tier at least 50% higher). Do not auto-undercut
@@ -75,8 +78,9 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   Initial posting remains unverified in game. The Forever duration
   labels are 2, 8 and 24 hours (default 8).
 - Browse's Search history / Results button switches between results and
-  recorded search expressions. Left-click reruns a search, right-click
-  toggles its bookmark. Bookmarks sort first; recent searches sort by
+  recorded search expressions. Bookmarks (left) and non-bookmarked
+  recent searches (right) have independent scroll positions. Left-click
+  reruns a search, right-click moves it between lists. Both sort by
   last use. Store the last 100 non-bookmarked unique expressions and
   retain bookmarks across reloads. Preserve /exact and combined terms.
   Only accepted manual searches are recorded, not typing, sniper scans,
@@ -127,16 +131,19 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   locally. If no match is returned, try the base before the final
   " of " once and still require the full name. Never infer suffix IDs.
   Equal names with distinct keys show the four-field signature;
-  select a row to query that specific key. Back from direct search
-  uses Browse (base name for a known suffix) to discover variants.
+  select a row to query that specific key. Matches is shown only when
+  returning to a multi-key summary is useful. Single-match/direct
+  details have no Back button or extra variant-discovery request;
+  use a new free-text search to discover variants.
 - Browse summaries show one row per item key. A single resolved Exact
   match automatically opens details; click a summary for other searches. Complete commodity pages are grouped by identical unit
   prices, sorted ascending. Equipment remains in native buyout buckets
   (no bid-only rows yet). Displayed quantities include own listings.
-  Only complete live detail results can authorize purchases; Back
-  returns to summaries.
+  Only complete live detail results can authorize purchases; Matches
+  returns to a multi-key summary and invalidates the purchase snapshot.
   Result icons use the shared item-slot quality decoration, and the
-  list has thin gold top/bottom dividers. Use the mouse wheel or the
+  list has alternating subtle row backgrounds and thin gold top/bottom
+  dividers. Use the mouse wheel or the
   shared styled vertical scrollbar, with a
   proportional thumb and no page buttons. Select a detail or History row
   to inspect recent daily history. Uncached names may appear as IDs.
@@ -205,6 +212,12 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   keep the periodic update as a fallback for the local rolling cap.
   Commodities use the cheapest eligible available units across tiers,
   excluding rows with own/account items or unreadable ownership.
+  Clicking a tier outside active sniping sets the cumulative eligible
+  quantity through its unit price. Highlight the actual planned tiers
+  for both clicked and manually typed quantities, independent of UI
+  sorting; display average unit price (rounded up to copper) and total.
+  The selection does not authorize or send a purchase. Existing
+  preflight, quote ceilings and explicit Buy click remain unchanged.
   Gear requires a selected individual auction (quantity 1), exact
   native auction ID and link. No bulk equipment buys or bids.
   Recheck the native result buffer and available gold on Buy.
@@ -319,7 +332,7 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   prices. Only confirmed
   success decrements remaining quantity. Stop on completion,
   uncertain outcome, query failure, editing the search, manual search,
-  full scan, Back, leaving Browse or closing the window/AH.
+  full scan, returning to Matches, leaving Browse or closing the window/AH.
   The maximum and target are fixed while running. Stopping does not
   undo a purchase already initiated by a click. Multi-item watchlists
   remain future work.

@@ -4010,79 +4010,106 @@ local function CreateSidebar(frame)
     statsPane:SetScrollChild(statsContent)
     statsPane.content = statsContent
 
-    local statsScrollbar = CreateFrame("Slider", nil, statsPane)
-    statsScrollbar:SetOrientation("VERTICAL")
+    -- Use explicit top-down pointer geometry instead of a native
+    -- Slider's ambiguous vertical direction. The content offset and
+    -- thumb position now share exactly the same coordinate system.
+    local statsScrollbar = CreateFrame("Frame", nil, statsPane)
     statsScrollbar:SetPoint("TOPRIGHT", statsPane, "TOPRIGHT", -3, -3)
     statsScrollbar:SetPoint("BOTTOMRIGHT", statsPane, "BOTTOMRIGHT", -3, 3)
-    statsScrollbar:SetMinMaxValues(0, 0)
-    statsScrollbar:SetValueStep(10)
-
-    if statsScrollbar.SetObeyStepOnDrag then
-        statsScrollbar:SetObeyStepOnDrag(false)
-    end
-
-    local _, scrollThumb = Components:StyleScrollBar(statsScrollbar)
-
-    -- Stats' native vertical slider increases in the opposite direction
-    -- to ScrollFrame content offsets. Invert only this mapping.
-    statsScrollbar:SetScript("OnValueChanged", function(self, value)
-        local _, maximum = self:GetMinMaxValues()
-        statsPane:SetVerticalScroll(math.max(0, maximum - (value or 0)))
-    end)
+    statsScrollbar:SetWidth(Palette.scrollbar.width)
+    statsScrollbar:EnableMouse(true)
+    statsScrollbar:EnableMouseWheel(true)
+    local padding = Palette.scrollbar.hitPadding or 2
+    statsScrollbar:SetHitRectInsets(-padding, -padding, 0, 0)
+    local track = statsScrollbar:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints()
+    Styles:SetColor(track, Palette.scrollbar.track)
+    local scrollThumb = statsScrollbar:CreateTexture(nil, "ARTWORK")
+    scrollThumb:SetWidth(Palette.scrollbar.width)
+    statsScrollbar.KamiStyledScrollThumb = scrollThumb
+    Components:RefreshScrollBarTint(statsScrollbar)
     statsScrollbar:Hide()
     statsPane.scrollbar = statsScrollbar
+    local maxScroll = 0
+
+    local function ThumbTravel()
+        return math.max(0, statsScrollbar:GetHeight() - scrollThumb:GetHeight())
+    end
+
+    local function SetStatsScroll(value)
+        value = math.max(0, math.min(maxScroll, value or 0))
+        statsPane:SetVerticalScroll(value)
+        scrollThumb:ClearAllPoints()
+        scrollThumb:SetPoint("TOP", statsScrollbar, "TOP", 0,
+            maxScroll > 0 and -ThumbTravel() * value / maxScroll or 0)
+    end
+
+    local function PointerOffset()
+        local _, y = GetCursorPosition()
+        local top = statsScrollbar:GetTop()
+        if not top then return end
+        return top - y / statsScrollbar:GetEffectiveScale()
+    end
+
+    local function DragStatsThumb()
+        local pointer = PointerOffset()
+        local travel = ThumbTravel()
+        if pointer and travel > 0 then
+            SetStatsScroll((pointer - statsScrollbar.grabOffset)
+                / travel * maxScroll)
+        end
+    end
+
+    local function StopStatsDrag()
+        statsScrollbar.grabOffset = nil
+        statsScrollbar:SetScript("OnUpdate", nil)
+    end
+
+    statsScrollbar:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" or maxScroll <= 0 then return end
+        local pointer = PointerOffset()
+        if not pointer then return end
+        local top = ThumbTravel() * statsPane:GetVerticalScroll() / maxScroll
+        local height = scrollThumb:GetHeight()
+        statsScrollbar.grabOffset = pointer >= top and pointer <= top + height
+            and pointer - top or height / 2
+        DragStatsThumb()
+        statsScrollbar:SetScript("OnUpdate", function()
+            if not IsMouseButtonDown("LeftButton") then StopStatsDrag(); return end
+            DragStatsThumb()
+        end)
+    end)
+    statsScrollbar:SetScript("OnMouseUp", StopStatsDrag)
+    statsScrollbar:SetScript("OnHide", StopStatsDrag)
+    statsScrollbar:SetScript("OnShow", function()
+        Components:RefreshScrollBarTint(statsScrollbar)
+    end)
 
     local function UpdateStatsScrollRange()
         local viewportHeight = statsPane:GetHeight() or 0
         local contentHeight = statsContent:GetHeight() or 0
-        local maxScroll = math.max(0, contentHeight - viewportHeight)
-
         local previousScroll = statsPane:GetVerticalScroll() or 0
-        statsScrollbar:SetMinMaxValues(0, maxScroll)
-
+        maxScroll = math.max(0, contentHeight - viewportHeight)
         local paneWidth = statsPane:GetWidth() or 0
-
         if maxScroll > 0 then
             statsContent:SetWidth(math.max(1, paneWidth - 11))
-            local current = math.min(previousScroll, maxScroll)
-            statsScrollbar:SetValue(maxScroll - current)
-            statsPane:SetVerticalScroll(current)
-
-            if scrollThumb then
-                local trackHeight = math.max(1, statsScrollbar:GetHeight() or 1)
-                local thumbHeight = math.max(
-                    20,
-                    trackHeight * viewportHeight / math.max(contentHeight, 1)
-                )
-                scrollThumb:SetHeight(math.min(trackHeight, thumbHeight))
-            end
-
+            local trackHeight = math.max(1, statsScrollbar:GetHeight() or 1)
+            scrollThumb:SetHeight(math.min(trackHeight, math.max(20,
+                trackHeight * viewportHeight / math.max(contentHeight, 1))))
+            SetStatsScroll(previousScroll)
             statsScrollbar:Show()
         else
             statsContent:SetWidth(math.max(1, paneWidth))
-            statsScrollbar:SetValue(0)
-            statsPane:SetVerticalScroll(0)
+            SetStatsScroll(0)
             statsScrollbar:Hide()
         end
     end
 
-    statsPane:SetScript("OnMouseWheel", function(_, delta)
-        local _, maxScroll = statsScrollbar:GetMinMaxValues()
-
-        if not maxScroll or maxScroll <= 0 then
-            return
-        end
-
-        statsScrollbar:SetValue(
-            math.max(
-                0,
-                math.min(
-                    maxScroll,
-                    (statsScrollbar:GetValue() or 0) + delta * 28
-                )
-            )
-        )
-    end)
+    local function StatsWheel(_, delta)
+        SetStatsScroll((statsPane:GetVerticalScroll() or 0) - delta * 28)
+    end
+    statsPane:SetScript("OnMouseWheel", StatsWheel)
+    statsScrollbar:SetScript("OnMouseWheel", StatsWheel)
 
     statsPane:SetScript("OnSizeChanged", function()
         UpdateStatsScrollRange()

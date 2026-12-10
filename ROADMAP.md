@@ -55,6 +55,19 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
+- [ ] Verify 0.11.0 flat striped market tables, scroll all Sell tiers,
+  percent of usual and price selection. Owner confirmed Sell inventory
+  now contains items and Core of Earth prices/deposit are readable.
+- [ ] Verify 0.11.0 commodity cumulative tier selection, manual quantity
+  highlight, average/total, own-item exclusion, UI sorting independence,
+  unchanged sniper target and purchase/quote guards. Matches appears
+  only for multi-key summaries, with no direct discovery request.
+- [ ] Verify 0.11.0 separate Bookmarks/Recent lists, independent scroll
+  and replay/move behavior, with existing SavedVariables preserved.
+- [ ] Verify Characters 0.5.8 explicit top-down scrollbar geometry:
+  drag both directions, wheel, track click, class tint and range changes.
+  Owner confirmed wider hit areas work but the previous inversion did
+  not fix Stats dragging.
 - [ ] Verify 0.10.1 full scan: owner saw a buffer-change discard at
   about 70s and an earlier timeout. Check separate 300s reply/read
   budgets, time-budgeted harvest, progress/status, two bounded local
@@ -71,8 +84,8 @@ and query-error diagnostics. No purchase or scheduling changes.
   combined expressions, toggle bookmarks, deduplicate repeated searches,
   persist across reload, retain favorites beyond the recent cap, leave
   item-price History unchanged, and do not record background scans.
-- [ ] Verify expanded shared scrollbar hit rectangles and Characters
-  Stats drag direction, wheel direction and retained scroll on resize.
+- [x] Owner confirmed the expanded shared scrollbar hit rectangles
+  are easier to click.
 - [ ] Verify 0.9.1 X/Escape ends the active AH interaction (native
   window closes and normal close sound plays); reopening works,
   offline History hides locally, walking away does not double-close,
@@ -132,7 +145,7 @@ and query-error diagnostics. No purchase or scheduling changes.
   full-scan catalogue reconstruction (including bid-only and
   random-suffix gear), name/level validation, ambiguous or unknown
   exact names, native confirmation/fallback, inline completion
-  (Tab/Enter/Escape, /exact), detail/Back navigation and local sorting.
+  (Tab/Enter/Escape, /exact), multi-key Matches navigation and local sorting.
   Known direct Sungrass and Fiery War Axe lookup already worked.
 - [ ] Recheck cursor tooltips, cheapest-row selection, shared rarity
   decoration, thin gold result separators and four-unit scrollbar
@@ -147,7 +160,7 @@ and query-error diagnostics. No purchase or scheduling changes.
 - [ ] Price history plots; improve historical/reference presentation.
 - [ ] Owned auctions and cancellation; extend Sell after validating
   initial manual posting, suggestions and warnings. Review broader gear
-  comparisons, price-tier scrolling, bids/multisell and special items.
+  comparisons, bids/multisell and special items.
   Retain the native AH fallback.
 - [ ] Add verified Forever disenchant distribution and expected value,
   vendor prices, crafting costs and Waylaid Crate fill-cost alternatives

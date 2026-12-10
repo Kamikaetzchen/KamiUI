@@ -27,15 +27,18 @@ Exact Browse automatically opens a single resolved match, groups commodity
 price tiers and keeps equipment buckets distinct. Use a shared styled
 vertical scrollbar and mouse wheel, without page arrows. Click column
 headers to sort locally with visible direction; use independent Browse
-and History sort choices. Color only g/s/c money suffixes.
+and History sort choices. Alternate flat row backgrounds in Browse,
+History, Sell and saved-search lists. Hover and gold selection overlays
+are separate from the stripe. Color only g/s/c money suffixes.
 Use shared item-slot quality decoration in result rows and one-unit
 subdued gold top/bottom list dividers, without side borders.
 Inline completion always selects the untyped part of known full names
 in the final semicolon term. Acceptance appends /exact, Escape cancels;
 bare terms use free-text Browse. No Exact checkbox. Browse has a Search history / Results toggle beside
-the search controls. The alternate list shows bookmarked expressions
-first, then recent searches; left-click repeats, right-click toggles
-the gold bookmark marker. The item-price History tab is unchanged.
+the search controls. The alternate view has two equal-width
+independently scrollable lists: Bookmarks on the left and non-bookmarked
+Recent searches on the right. Left-click repeats; right-click moves
+between lists. The item-price History tab is unchanged.
 Plain right-click
 only on Auctions rows switches to Browse and starts an exact-name
 search with the AH open and visible. Other KamiUI item slots use
@@ -45,7 +48,8 @@ show deduplicated selectable summary rows. Exact names with
 one validated known ItemKey bypass Browse for commodities and gear;
 unknown or ambiguous exact names filter Browse by full name. Duplicate
 display names expose the native key signature for explicit selection.
-Back can explicitly discover other matching items. Keep the header
+Show Matches only when the current detail came from a multi-key
+summary. Remove the direct/single-result Back action. Keep the header
 free of market identity;
 unimplemented tabs explicitly say so. Anchor item tooltips at the cursor
 right with a downward offset. Detail view has a right-aligned bottom buy
@@ -56,7 +60,11 @@ complete a clicked quote within the frozen price ceiling automatically;
 individual gear uses the selected listing on the click. Retain the
 quantity across same-item refreshes, reset for a different search or
 ItemKey, and auto-select the cheapest eligible detail row independently
-of visible sorting without initiating a transaction. The left-hand
+of visible sorting without initiating a transaction. Clicking a commodity
+tier fills the quantity with all eligible units at or below its price;
+manual quantity changes highlight the actual cheapest allocated tiers.
+Show average unit price and total. Individual gear retains single-row
+selection. The left-hand
 Start/Stop and Max / unit controls accept compact gold/silver/copper
 input, display validation errors above, and lock the target during
 single-commodity sniping. Add one shared Strict checkbox immediately
@@ -77,7 +85,9 @@ with icons, names, native available quantities and selection highlight.
 Group commodity stacks and keep individual gear slots. Hover the
 inventory count to inspect eligibility rejection counts; selecting a
 rejected bag item gives the specific failure stage. In the middle,
-show the selected item and up to eight clickable market price tiers.
+show the selected item and a flat scrollable market table (ten visible
+rows) with Price, Qty and % Usual; clicking a tier copies its price.
+Highlight the price currently in the input; avoid raised button faces.
 The right column contains quantity, price per unit, duration, vendor,
 Usual Price, suggested price, total and deposit. Select with a normal
 left-click on an inventory row or Shift-left-click on a live bag item

@@ -146,3 +146,17 @@ function Module:GetSearchHistoryRows()
     end)
     return rows
 end
+
+-- Flat, alternating rows for market tables and saved searches.
+function Module:StyleListRow(row)
+    row.stripe = row:CreateTexture(nil, "BACKGROUND", nil, -2)
+    row.stripe:SetAllPoints()
+    row.stripe:SetColorTexture(1, 1, 1, 0.055)
+    local hover = row:CreateTexture(nil, "HIGHLIGHT")
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, 1, 1, 0.08)
+end
+
+function Module:SetListRowStripe(row, index)
+    row.stripe:SetShown(index % 2 == 0)
+end

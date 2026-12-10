@@ -671,22 +671,11 @@ function Module:OpenDetails(row, directQuery)
 end
 
 function Module:BackToBrowse()
+    if self.job or self.purchase or not self.detailItem
+        or not self.summaryResults or #self.summaryResults < 2 then return end
     if self.sniper then self:StopSniping("Sniping stopped.") end
-    if self.job or self.purchase or not self.detailItem then return end
-    if self.directQuery then
-        -- Allow discovery of other variants even after a direct lookup.
-        -- For a known random suffix use the prefix before the final
-        -- " of "; otherwise browse the original search name.
-        local query = self.directQuery
-        if self.detailItem.itemKey.itemSuffix ~= 0 then
-            query = query:match("^(.*) [oO][fF] .+$") or query
-        end
-        if self:StartJob("browse", query) then
-            self.job.noAutoDetail = true
-        end
-        return
-    end
-    self.results = self.summaryResults or {}
+    self.purchaseSnapshot = nil
+    self.results = self.summaryResults
     self.summaryResults = nil
     self.detailItem = nil
     self.directQuery = nil

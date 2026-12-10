@@ -192,6 +192,7 @@ function Module:RefreshSellMarket()
     end
     selection.vendor = live.vendor
     selection.tiers, selection.suggested, selection.bait = nil, nil, nil
+    self.frame.sellPanel.tierOffset = 0
     selection.marketComplete, self.sellArmed = nil, nil
     local row = {
         itemID = selection.itemID, itemKey = selection.itemKey,
@@ -610,6 +611,7 @@ function Module:RenderSellInventory()
         row.item = item
         row:SetShown(item ~= nil)
         if item then
+            self:SetListRowStripe(row, offset + index)
             Components:SetItemSlotData(row.icon, {
                 itemID = item.itemID, link = item.link, icon = item.icon,
                 quality = item.quality,
@@ -654,13 +656,11 @@ local function CreateInventory(panel)
         row:SetPoint("TOPLEFT", list, "TOPLEFT", 0,
             -(i - 1) * INVENTORY_ROW_HEIGHT)
         row:SetSize(216, INVENTORY_ROW_HEIGHT)
-        row.selected = row:CreateTexture(nil, "BACKGROUND")
+        Module:StyleListRow(row)
+        row.selected = row:CreateTexture(nil, "BACKGROUND", nil, 1)
         row.selected:SetAllPoints()
         row.selected:SetColorTexture(1, 0.84, 0, 0.12)
         row.selected:Hide()
-        local hover = row:CreateTexture(nil, "HIGHLIGHT")
-        hover:SetAllPoints()
-        hover:SetColorTexture(1, 1, 1, 0.08)
         row.icon = Components:CreateItemSlot(row, {
             frameType = "Frame", size = 22, metallic = true,
             highlight = false, count = false,
@@ -756,17 +756,70 @@ function Module:CreateSellPanel(frame)
         Module:UpdateSellControls()
     end)
     Label(panel, 240, -124, 195, "Market prices / unit", 12, Palette.gold)
-    Label(panel, 240, -146, 195, "Price             |      Qty", 10, Palette.muted)
-    panel.tiers = {}
-    for i = 1, 8 do
-        panel.tiers[i] = Button(panel, 240, -163 - (i - 1) * 23, 194, "",
-            function(self)
-                if self.price and not Module.sellPost then
-                    panel.price:SetText(Module:FormatSnipePrice(self.price))
-                end
-            end)
+    local columns = {
+        { key = "price", title = "Price", x = 2, width = 87 },
+        { key = "quantity", title = "Qty", x = 92, width = 42 },
+        { key = "percent", title = "% Usual", x = 137, width = 52 },
+    }
+    for _, col in ipairs(columns) do
+        local label = Label(panel, 240 + col.x, -146, col.width,
+            col.title, 10, Palette.muted)
+        label:SetJustifyH("RIGHT")
     end
-    panel.extra = Label(panel, 240, -351, 194, "", 10, Palette.muted)
+    local market = CreateFrame("Frame", nil, panel)
+    market:SetPoint("TOPLEFT", panel, "TOPLEFT", 240, -163)
+    market:SetSize(190, 10 * 20)
+    panel.tiers = {}
+    local function ScrollTiers(delta)
+        panel.tierOffset = (panel.tierOffset or 0) - delta * 3
+        Module:UpdateSellControls()
+    end
+    market:EnableMouse(true)
+    market:EnableMouseWheel(true)
+    market:SetScript("OnMouseWheel", function(_, delta) ScrollTiers(delta) end)
+    for i = 1, 10 do
+        local row = CreateFrame("Button", nil, market)
+        row:SetPoint("TOPLEFT", market, "TOPLEFT", 0, -(i - 1) * 20)
+        row:SetSize(190, 20)
+        Module:StyleListRow(row)
+        row.selected = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+        row.selected:SetAllPoints()
+        row.selected:SetColorTexture(1, 0.84, 0, 0.16)
+        row.selected:Hide()
+        row.cells = {}
+        for _, col in ipairs(columns) do
+            local label = Label(row, col.x, -4, col.width, "", 10)
+            label:SetJustifyH("RIGHT")
+            row.cells[col.key] = label
+        end
+        row:RegisterForClicks("LeftButtonUp")
+        row:SetScript("OnClick", function(self)
+            if self.price and not Module.sellPost then
+                panel.price:SetText(Module:FormatSnipePrice(self.price))
+            end
+        end)
+        row:EnableMouseWheel(true)
+        row:SetScript("OnMouseWheel", function(_, delta) ScrollTiers(delta) end)
+        row:Hide()
+        panel.tiers[i] = row
+    end
+    local slider = CreateFrame("Slider", nil, panel)
+    slider:SetOrientation("VERTICAL")
+    slider:SetPoint("TOPLEFT", market, "TOPRIGHT", 3, 0)
+    slider:SetPoint("BOTTOMLEFT", market, "BOTTOMRIGHT", 3, 0)
+    slider:SetMinMaxValues(0, 1)
+    slider:SetValueStep(1)
+    if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+    Components:StyleScrollBar(slider)
+    slider:SetScript("OnValueChanged", function(_, value)
+        if panel.syncingTiers then return end
+        panel.tierOffset = math.floor(value + 0.5)
+        Module:UpdateSellControls()
+    end)
+    slider:EnableMouseWheel(true)
+    slider:SetScript("OnMouseWheel", function(_, delta) ScrollTiers(delta) end)
+    panel.tierScroll = slider
+    panel.extra = Label(panel, 240, -371, 194, "", 10, Palette.muted)
     Label(panel, 450, -82, 250, "Create auction", 12, Palette.gold)
     Label(panel, 450, -113, 90, "Quantity")
     panel.quantity = Input(panel, 545, -108, 72, true)
@@ -842,19 +895,43 @@ function Module:UpdateSellControls()
     panel.suggested:SetText("Suggested / unit: "
         .. self:Money(selection and selection.suggested))
     local tiers = selection and selection.tiers or {}
+    local maximum = math.max(0, #tiers - #panel.tiers)
+    local offset = math.max(0, math.min(panel.tierOffset or 0, maximum))
+    panel.tierOffset = offset
+    local chosen = self:ParseSnipePrice(panel.price:GetText())
     for i, row in ipairs(panel.tiers) do
-        local tier = tiers[i]
+        local tier = tiers[offset + i]
         row.price = tier and tier.price or nil
         row:SetShown(tier ~= nil)
         if tier then
-            Components:SetButtonText(row, self:Money(tier.price)
-                .. "     |     " .. tier.quantity)
+            self:SetListRowStripe(row, offset + i)
+            row.selected:SetShown(chosen == tier.price)
+            row.cells.price:SetText(self:Money(tier.price))
+            row.cells.quantity:SetText(tostring(tier.quantity))
+            local percent = usual and usual > 0
+                and math.floor(tier.price / usual * 100 + 0.5)
+            row.cells.percent:SetText(percent and (percent .. "%") or "-")
+            row.cells.percent:SetTextColor(Styles:GetColorChannels(
+                percent and percent < 100 and Palette.success or Palette.text))
             row:SetEnabled(editable == true)
         end
     end
-    panel.extra:SetText(#tiers > 8 and ("+" .. (#tiers - 8) .. " more tiers")
-        or selection and selection.marketComplete and #tiers == 0
-            and "No current buyout offers." or "")
+    panel.syncingTiers = true
+    local slider = panel.tierScroll
+    slider:SetMinMaxValues(0, math.max(1, maximum))
+    slider:SetValue(offset)
+    slider:EnableMouse(maximum > 0)
+    slider:SetAlpha(maximum > 0 and 1 or 0.45)
+    local thumb = slider:GetThumbTexture()
+    if thumb then
+        thumb:SetHeight(math.max(18, slider:GetHeight()
+            * math.min(1, #panel.tiers / math.max(1, #tiers))))
+    end
+    panel.syncingTiers = false
+    panel.extra:SetText(#tiers > 0 and string.format("%d-%d / %d",
+        offset + 1, math.min(#tiers, offset + #panel.tiers), #tiers)
+        or selection and selection.marketComplete and "No current buyout offers."
+        or "")
     panel.refresh:SetEnabled(editable == true and live ~= nil)
     panel.clear:SetEnabled(editable == true and selection ~= nil)
     panel.quantity:SetEnabled(editable == true and live ~= nil)

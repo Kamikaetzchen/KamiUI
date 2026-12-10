@@ -122,8 +122,11 @@ Components:StyleScrollBar resolves the owning metallic window through
 the parent chain, with the nearest standalone metallic panel as fallback.
 The shared palette owns default width, hit padding and thumb brightness.
 Keep four-unit artwork and extend the hit rectangle two units per side.
-Character Stats maps its reversed vertical slider to max minus value;
-preserve the actual content offset during range changes. Panel tint
+Character Stats uses explicit top-down pointer geometry and a
+proportional thumb, not a native vertical Slider. Scroll content and
+thumb use one offset; preserve it on range changes. Drag polling runs
+only while the mouse is held; wheel and track clicks use the same
+mapping. Keep the shared palette and tint registration. Panel tint
 changes refresh registered scrollbar thumb colors only; do not rebuild
 their layout or change scroll positions. OnShow restyling resolves the
 current parent again, including reparented native pages.
@@ -182,13 +185,19 @@ Expose eligibility failure reasons without relaxing native validity,
 identity or quantity checks. Search history is account-wide user input
 in the existing Auctions database, separate from market observations;
 deduplicate normalized expressions, retain bookmarks and 100 recent
-non-bookmarks. Replay through Search and its existing request guards.
+non-bookmarks. Display separate scrollable bookmark/recent lists.
+Replay through Search and its existing request guards.
 Semicolon expressions
 with per-term /exact are serialized through the same query manager.
 Batch confirmed known keys with SearchForItemKeys, validate returned
 key membership, merge summary results by full signature and retain
 completed rows on failure. Inferred keys and free text use Browse.
-Back from a direct query enables discovery of unseen variants.
+Matches returns only to a multi-key summary and invalidates the
+detail purchase snapshot; use free-text search to discover variants.
+Manual commodity tier clicks select a cumulative eligible quantity
+from the unsorted-by-UI snapshot; highlights follow the actual
+PurchasePlan allocation, not visual row order. No change to native
+request ownership, frozen ceilings or protected clicks.
 Never treat a browse summary or a historical price as a live auction
 or confirmed sale. Market identity is region/ruleset/faction; unknown
 scope does not persist data. Player-initiated buys own the AH until quote cancellation or outcome.
