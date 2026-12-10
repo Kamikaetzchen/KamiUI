@@ -107,6 +107,12 @@ when undercutting. Switching modes recalculates from the same base;
 manual input clears that base. Refuse nonpositive results. The
 selected duration retains the existing pressed metallic texture
 through mouse leave/up via a separate persistent selection flag.
+The Auctions tab uses a flat scrollable table with rarity-colored names,
+quantity, status, total bid, buyout/incoming amount and remaining time.
+Sold rows appear first with green status and incoming amount. Show the
+native seconds countdown and estimated delivery time in the item tooltip;
+use only a time band if no seconds are available. Show incoming gold
+summary, explicit Refresh and no invented completed-sale history.
 The right column contains quantity, price per unit, duration, vendor,
 Usual Price, suggested price, total and deposit. Select with a normal
 left-click on an inventory row or Shift-left-click on a live bag item

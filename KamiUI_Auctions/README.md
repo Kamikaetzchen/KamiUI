@@ -3,13 +3,14 @@
 Integrated Aux-style auction browser and player-initiated buyouts.
 No external service or Aux dependency. Single-commodity sniping is
 integrated into Browse. Sell supports manual commodity and single-item
-buyout posting; owned auctions and cancellation remain unimplemented.
+buyout posting. Auctions shows the current character's active and sold
+listings; cancellation remains available in the native AH.
 
 ## Current behavior
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
-  and History. Browse, Sell and History are operational.
+  and History. All four tabs are operational.
   The shared dark-metallic frame, buttons, tabs and search input
   use a class-independent gold tint (#FFD700),
   matching the gold currency suffix. The shared four-unit scrollbar
@@ -35,6 +36,16 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   buys and discards stale live results on mode switches. The native
   close button still closes the actual AH. This is not a replacement
   for all native selling or cancellation cases, and events remain shared.
+- Auctions: query current-character owned listings on tab entry or
+  Refresh, through the shared query manager and request budget. Show
+  rarity-colored names, quantity, active/sold status, total bid/buyout,
+  native incoming gold for sold rows, and remaining time. Count down
+  from native timeLeftSeconds; use an explicitly bounded band when
+  only that is available. Hover for estimated local delivery/expiration
+  time. Sold rows are sorted first, then by exact remaining time.
+  The summary totals known incoming amounts; missing amounts are
+  identified. No persistent sale ledger or inferred sales. Clear data
+  on AH close/native switch; cancellation stays in the native AH.
 - Sell: select an item in the scrollable carried-inventory list on
   the left, or Shift-left-click an eligible live bag slot while on Sell.
   The list uses native sell eligibility and available post quantity,
@@ -423,7 +434,7 @@ Further latency tuning is deferred unless a new issue is measured.
 Keep native throttling, manual purchase initiation, price/funds
 validation and snapshot ownership intact. See the repository roadmap
 for remaining validation, price charts, multi-item watchlists and
-owned auctions and remaining Sell validation, including the
+owned-auction validation and remaining Sell validation, including the
 vendor-price and possible bait-listing warnings implemented in 0.8.0.
 
 ## Database
@@ -487,7 +498,7 @@ changed yet.
   budget. Automatically focus a validated deal, never automatically
   buy; retire vanished offers; uncertain purchase outcomes must lock
   retries until reconciled with server events.
-- Validate Sell posting; implement owned auctions and cancellation.
+- Validate Sell posting and owned listings; implement cancellation.
 - Optional tooltip lines: current/last seen, historical usual, percent,
   today's observed low, vendor sell/buy, disenchant distribution and
   expected value, crafting costs, Waylaid Crate fill bundle costs.

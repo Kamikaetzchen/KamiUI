@@ -279,6 +279,11 @@ until complete detail data has arrived. Ambiguous submissions block further buys
 until manual reconciliation followed by explicit two-click Unlock or
 reload. Unlock discards the snapshot, refreshes the identifiable current
 detail, and never retries or restarts sniping.
+Owned listings use the same serialized query manager and request budget,
+with the dedicated OWNED_AUCTIONS_UPDATED event and full-result guard.
+Keep current-character snapshots in memory only, separate from market
+observations. Clear on AH close and native-mode switches. Do not infer
+sales from missing listings; cancellation is still native-only.
 The single-commodity Sniper controller owns a session token and
 schedules only direct detail queries through the same query manager.
 Reserve two request slots during background scans, hold eligible

@@ -329,6 +329,8 @@ function Module:StartJob(kind, query, delay)
     if kind == "detail" then
         self:SetStatus("Waiting to load price details for "
             .. (query.row.name or ("Item " .. query.id)) .. "...")
+    elseif kind == "owned" then
+        self:SetStatus("Waiting to load your auctions...")
     elseif kind == "full" then
         self:SetStatus("Waiting to start full scan...")
     else
@@ -1629,6 +1631,8 @@ function Module:Pump(job)
             })
         elseif job.kind == "detail" then
             ok = Send("SendSearchQuery", job.query.key, sorts, true)
+        elseif job.kind == "owned" then
+            ok = Send("QueryOwnedAuctions", {})
         else
             -- Keep the local account-wide cooldown even when a call
             -- errors: a throwing call may already have reached the server.
@@ -1652,6 +1656,8 @@ function Module:Pump(job)
         end
         if job.kind == "full" then
             self:SetStatus("Waiting for server snapshot...")
+        elseif job.kind == "owned" then
+            self:SetStatus("Loading your auctions...")
         elseif job.kind == "detail" then
             self:SetStatus((page and "Loading more price details for "
                 or "Loading price details for ")
@@ -1676,7 +1682,15 @@ function Module:Pump(job)
             self:Wake(job, job.sniper and math.max(0.01, wait) or 0.2)
             return
         end
-        if job.kind == "browse" then
+        if job.kind == "owned" then
+            local count = API("GetNumOwnedAuctions")
+            if self:IsNumber(count) and count >= 0
+                and (count > 0 or job.acknowledged)
+                and self:ReadOwnedAuctions() then
+                self:FinishJob(job, "Owned auctions updated.", false, true)
+                return
+            end
+        elseif job.kind == "browse" then
             local rows = API("GetBrowseResults")
             if not ReadableTable(rows) then
                 self:Wake(job, 0.2)
@@ -1926,6 +1940,26 @@ local function Signal(kind, received)
     Module:Wake(job)
 end
 
+UI:RegisterEvent("OWNED_AUCTIONS_UPDATED", function()
+    local job = Module.job
+    if job and job.kind == "owned" then
+        -- Even synchronous updates must pass the deferred settle/full guard.
+        if job.sent and job.phase == "reply" then
+            job.dirty, job.changedAt = true, GetTime()
+            Module:Wake(job)
+        end
+    elseif Module.ahOpen and not Module.nativeMode and Module.ownedReady then
+        -- A native update invalidates an existing snapshot. Only read
+        -- it when no unrelated query or purchase/post is in flight.
+        Module.ownedStale = true
+        if not job and not Module.purchase and not Module.sellPost
+            and not Module.queryUncertain then
+            Module:ReadOwnedAuctions()
+        end
+        Module:UpdateOwnedControls()
+    end
+end)
+
 UI:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
     function() Signal("browse") end)
 UI:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED",
@@ -2124,6 +2158,7 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.ahOpen = true
     Module.closingAH = nil
     Module.nativeMode = false
+    Module:ResetOwnedAuctions()
     Module:ClearSellSelection()
     Module.sniper = nil
     Module.sniperNotice = nil
@@ -2153,6 +2188,7 @@ UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
     Module.ahOpen = false
     Module.closingAH = nil
     Module.nativeMode = false
+    Module:ResetOwnedAuctions()
     Module:OnSellAHClosed()
     if Module.RestoreNativeWindow then Module:RestoreNativeWindow() end
     if Module.sniper then Module:StopSniping("Sniping stopped: AH closed.") end

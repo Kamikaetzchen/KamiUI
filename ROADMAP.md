@@ -187,7 +187,12 @@ and query-error diagnostics. No purchase or scheduling changes.
   existing one-query manager and shared request budget. Preserve a
   manual click for every purchase. Evaluate UI and scan allocation.
 - [ ] Price history plots; improve historical/reference presentation.
-- [ ] Owned auctions and cancellation; extend Sell after validating
+- [ ] Verify 0.15.0 owned auctions against native AH: current-character
+  active/sold rows, quantities, total bids/buyouts and incoming gold,
+  exact or band-only times, countdown and delivery tooltip, refresh,
+  empty/full/unreadable results and session/native-mode isolation.
+  Confirm updates after sales/posts; no inferred historical sales.
+- [ ] Owned-auction cancellation; extend Sell after validating
   initial manual posting, suggestions and warnings. Review broader gear
   comparisons, bids/multisell and special items.
   Retain the native AH fallback.

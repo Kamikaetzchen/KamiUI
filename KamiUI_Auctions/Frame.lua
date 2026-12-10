@@ -508,9 +508,13 @@ function Module:ToggleNativeWindow()
     -- Never authorize a KamiUI purchase from a pre-switch result.
     self.purchaseSnapshot = nil
     self:ClearSellSelection()
+    self:ResetOwnedAuctions()
     self.results, self.summaryResults, self.selected = {}, nil, nil
     self.detailItem, self.directQuery = nil, nil
     self:Refresh()
+    if self.page == "Auctions" and not self.nativeMode then
+        self:RequestOwnedAuctions()
+    end
 end
 
 function Module:UpdateControls()
@@ -549,6 +553,7 @@ function Module:UpdateControls()
     self:UpdateColumnLabels()
     self:UpdatePurchaseControls()
     self:UpdateSellControls()
+    self:UpdateOwnedControls()
 end
 
 function Module:ResetPurchaseQuantity()
@@ -634,11 +639,6 @@ function Module:UpdatePurchaseControls()
     end
 end
 
-local PLACEHOLDERS = {
-    Auctions = "Auctions\n\nOwned auctions and cancellation are planned.\n"
-        .. "Use the native auction house for now.",
-}
-
 function Module:SetPage(page)
     if self.sellPost and page ~= "Sell" then return end
     if self.purchase and self.purchase.phase == "submitted" then return end
@@ -659,8 +659,8 @@ function Module:SetPage(page)
     local list = page == "Browse" or page == "History"
     frame.list:SetShown(list)
     frame.sellPanel:SetShown(page == "Sell")
-    frame.placeholder:SetShown(not list and page ~= "Sell")
-    frame.placeholder:SetText(PLACEHOLDERS[page] or "")
+    frame.ownedPanel:SetShown(page == "Auctions")
+    frame.placeholder:Hide()
     frame.search:SetShown(list)
     frame.searchButton:SetShown(page == "Browse")
     frame.scanButton:SetShown(page == "Browse")
@@ -673,6 +673,7 @@ function Module:SetPage(page)
         Components:SetTabState(tab, tab.page == page, true)
     end
     self:Refresh()
+    if page == "Auctions" then self:RequestOwnedAuctions() end
 end
 
 local SEARCH_HISTORY_ROWS = 15
@@ -1247,6 +1248,7 @@ function Module:CreateFrame()
     frame.placeholder:SetWidth(WIDTH - 2 * INSET)
     frame.placeholder:SetJustifyH("CENTER")
     self:CreateSellPanel(frame)
+    self:CreateOwnedPanel(frame)
     self:CreateSearchHistoryPanel(frame)
 
     local elapsed, buyElapsed = 0, 0
