@@ -169,7 +169,8 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   item-key candidates independently of price groups. Stabilize by
   count only: same-count replicate events may be item-cache updates
   and must not interrupt reading. Collect unreadable indices and
-  retry only those in time-budgeted rounds for up to 30 seconds,
+  retry only those in time-budgeted rounds for up to 120 seconds
+  (stop early after 15 seconds without another readable listing),
   requesting missing item metadata once per ID per pass. Never
   aggregate an index twice. A changed count or a mismatch in sampled
   raw item ID, stack count or buyout triggers a bounded local reread
@@ -179,9 +180,11 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   On repeated changes or local processing timeout, save the most
   readable single pass as partial observations with no daily reference
   prices; its quantity represents only observed listings. A successful
-  stable reread replaces the abandoned pass. Remaining unreadable rows
-  in an otherwise stable pass disqualify their item ID's reference;
-  unknown IDs disqualify all references. No auction IDs are exposed by
+  stable reread replaces the abandoned pass. Accept daily references
+  at 75% or greater readable listing coverage per item ID; store the
+  fraction with the reference. Name/suffix groups share their item ID's
+  coverage estimate, not exact variant coverage. Unknown unread IDs
+  disqualify all references. No auction IDs are exposed by
   this API, so exact delta reconciliation is not possible. The status
   line shows elapsed time, server wait, settling count, reading
   progress, metadata retry, local reread and saving stages.
@@ -196,7 +199,9 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   elapsed phase transitions, ReplicateItems pcall result, native
   throttle/replicate event counts, buffer count changes, 10s progress,
   bounded samples and totals of read failures by reason, phase times,
-  and saved reference/partial group counts. Native events are shared
+  distinct missing item IDs, retry stop reason, complete/estimated
+  references saved, retained better references, and partial group counts.
+  Native events are shared
   observations, not unique request IDs; the API exposes no download
   percentage or auction IDs. No per-listing success logs or additional
   server requests. Purchase/debug settings and normal searches unchanged.
@@ -428,12 +433,16 @@ identity or buying authorization.
 
 Each observed item stores latest unit low, listed buyout quantity,
 timestamp and source (browse/full/partial), plus daily observed low/high
-and, for a complete item group in a full scan or detail search, the
-quantity-weighted 25th percentile
-of unit prices. A new complete reference replaces the day's previous
-one. Browse lows do not modify that reference. Usual = median of at
-least three reference days in the preceding 14 UTC days, excluding
-today. No usual value until enough observations exist. Thirty days of
+and the quantity-weighted 25th percentile of observed unit prices
+for complete detail results or eligible full-scan groups. Keep each
+day's highest-coverage reference; equally complete observations use
+the newest. Legacy references count as complete. Browse lows do not
+modify references. Usual = EMA (alpha 0.25) replayed oldest to newest
+over at least three reference days in the preceding 14 UTC days,
+excluding today. Seed with the oldest price; missing days are skipped
+and round only the final value to copper. Estimated references (~)
+participate like complete ones, while observed lows (*) do not.
+No usual value until enough observations exist. Thirty days of
 points per updated item; inactive records expire after 90 days.
 Unobserved items are not overwritten with zero. These are asking
 prices, not confirmed sales or a guarantee of liquidity.

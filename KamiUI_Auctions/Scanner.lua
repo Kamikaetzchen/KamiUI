@@ -5,7 +5,9 @@ local Clock = GetTimePreciseSec or GetTime
 local COOLDOWN = 900
 local FULL_REPLY_TIMEOUT = 600
 local FULL_READ_TIMEOUT = 300
-local FULL_METADATA_TIMEOUT = 30
+local FULL_METADATA_TIMEOUT = 120
+local FULL_METADATA_STALL = 15
+local FULL_REFERENCE_COVERAGE = 0.75
 local FULL_SAMPLE_LIMIT = 16
 local FULL_SAMPLE_INTERVAL = 2
 local FULL_SETTLE_TIMEOUT = 90
@@ -70,11 +72,14 @@ local function FullReport(job, message)
         .. FullCounters(job.debugFailures))
     FullTrace(job, string.format(
         "readable=%s/%s; unread=%s; price groups=%s; learned keys=%s; "
-        .. "reference prices saved=%d; partial groups saved=%d",
+        .. "reference prices saved=%d (complete=%d, estimated=%d); "
+        .. "partial groups saved=%d; references retained=%d; no reference=%d",
         tostring(job.readable or "-"), tostring(job.count or "-"),
         tostring(job.unread or "-"), job.keys and #job.keys or "-",
         tostring(job.learnedKeys or "-"), job.debugReferences or 0,
-        job.debugPartialGroups or 0))
+        job.debugCompleteReferences or 0, job.debugEstimatedReferences or 0,
+        job.debugPartialGroups or 0, job.debugRetainedReferences or 0,
+        job.debugNoReference or 0))
     job.debugLog.finished = true
     job.debugLog.summary = message
     print("|cffffd700KamiUI Full Scan|r " .. message
@@ -286,7 +291,8 @@ function Module:StartJob(kind, query, delay)
             .. FULL_REPLY_TIMEOUT .. "/" .. FULL_READ_TIMEOUT
             .. "s; settle limit=" .. FULL_SETTLE_TIMEOUT
             .. "s; metadata limit=" .. FULL_METADATA_TIMEOUT
-            .. "s; native ready=" .. tostring(self:GetNativeRequestReady()))
+            .. "s; stall=" .. FULL_METADATA_STALL .. "s; reference coverage="
+            .. FULL_REFERENCE_COVERAGE * 100 .. "%; native ready=" .. tostring(self:GetNativeRequestReady()))
     end
     self.purchaseSnapshot = nil
     if kind == "browse" then
@@ -1074,13 +1080,15 @@ local function TakeListing(job, index)
     if row then
         RememberSample(job, index, row)
         CaptureSnapshotKey(job, row)
-        if row.price == 0 then return true end -- no buyout observation
+        if row.price == 0 then
+            return true, row.itemID -- no buyout observation
+        end
         local price, qty = row.price, row.quantity
         local key = Module:PriceKey(row.itemID, row.name)
         if key and Collect(job, row) then
             local group = job.groups[key]
             group.tiers[price] = (group.tiers[price] or 0) + qty
-            return true
+            return true, row.itemID
         end
         id, reason = row.itemID, "invalid price key"
     end
@@ -1102,6 +1110,11 @@ local function TakeListing(job, index)
     return false, id
 end
 
+local function CountReadable(job, id)
+    job.readable = job.readable + 1
+    job.readableIDs[id] = (job.readableIDs[id] or 0) + 1
+end
+
 local function Harvest(job)
     local stop = math.min(job.count, job.index + FULL_CHUNK_LIMIT)
     local started = Clock()
@@ -1110,7 +1123,7 @@ local function Harvest(job)
         job.index = job.index + 1
         local ok, id = TakeListing(job, index)
         if ok then
-            job.readable = job.readable + 1
+            CountReadable(job, id)
         else
             job.pending[#job.pending + 1] = index
             job.pendingIDs[index] = id or false
@@ -1128,7 +1141,8 @@ local function RetryListings(job)
         job.retryIndex = job.retryIndex + 1
         local ok, id = TakeListing(job, index)
         if ok then
-            job.readable = job.readable + 1
+            CountReadable(job, id)
+            job.metadataProgressAt = GetTime()
             job.pendingIDs[index] = nil
         else
             job.retryPending[#job.retryPending + 1] = index
@@ -1149,6 +1163,7 @@ local function StartRetry(job, pending, round)
     if round == 1 then
         job.metadataDeadline = math.min(job.readDeadline,
             now + FULL_METADATA_TIMEOUT)
+        job.metadataProgressAt = now
     end
     -- Give item cache events a chance to arrive between complete rounds.
     job.retryAfter = now + 0.25
@@ -1160,15 +1175,23 @@ end
 -- Only unresolved indices remain in this map. Successful retries
 -- remove their index exactly once, so repeated rounds cannot double
 -- count quantities. Unknown IDs still disqualify all references.
-local function FinishMetadata(job)
+local function FinishMetadata(job, reason)
     job.unread = 0
+    local distinct, unknown = 0, 0
     for _, id in pairs(job.pendingIDs) do
         job.unread = job.unread + 1
-        if id then job.unreadIDs[id] = true
-        else job.unknownUnread = true end
+        if id then
+            if not job.unreadIDs[id] then distinct = distinct + 1 end
+            job.unreadIDs[id] = (job.unreadIDs[id] or 0) + 1
+        else
+            job.unknownUnread = true
+            unknown = unknown + 1
+        end
     end
-    FullTrace(job, string.format("metadata finished: %d unresolved after %d rounds",
-        job.unread, job.retryRound or 0))
+    FullTrace(job, string.format(
+        "metadata finished: %d unresolved; %d distinct missing item IDs; "
+        .. "%d unknown IDs; %d rounds; %s",
+        job.unread, distinct, unknown, job.retryRound or 0, reason))
     job.pending, job.pendingIDs, job.retryPending = nil, nil, nil
 end
 
@@ -1187,10 +1210,11 @@ local function BeginHarvest(job, count, now)
     job.catalogueIndex, job.learnedKeys = 1, 0
     job.pending, job.pendingIDs, job.requestedItems, job.unreadIDs =
         {}, {}, {}, {}
+    job.readableIDs = {}
     job.samples = {}
     job.sampleStride = math.max(1, math.ceil(count / FULL_SAMPLE_LIMIT))
     job.nextSampleCheck = now + FULL_SAMPLE_INTERVAL
-    job.metadataDeadline = nil
+    job.metadataDeadline, job.metadataProgressAt = nil, nil
     job.unknownUnread = nil
     job.observedAt = Module:Now()
     job.deadline = job.readDeadline
@@ -1240,6 +1264,7 @@ local function SavePartial(job, reason)
     job.catalogue, job.catalogueKeys = best.catalogue, best.catalogueKeys
     job.unread = math.max(0, job.count - job.readable)
     job.unreadIDs, job.unknownUnread = {}, true
+    job.readableIDs = {}
     job.partialReason = reason
     FullTrace(job, "partial fallback: " .. reason
         .. "; preserving best single pass, no reference prices")
@@ -1541,8 +1566,17 @@ function Module:Pump(job)
             else
                 now = GetTime()
                 local harvested = job.phase == "harvest" and job.index == job.count
-                local retried = job.phase == "retry"
-                    and (job.readable == job.count or now >= job.metadataDeadline)
+                local retryReason
+                if job.phase == "retry" then
+                    if job.readable == job.count then
+                        retryReason = "all listings readable"
+                    elseif now >= job.metadataDeadline then
+                        retryReason = "metadata time limit"
+                    elseif now - job.metadataProgressAt >= FULL_METADATA_STALL then
+                        retryReason = "no progress for " .. FULL_METADATA_STALL .. "s"
+                    end
+                end
+                local retried = retryReason ~= nil
                 local reason
                 if harvested or retried or now >= job.nextSampleCheck then
                     reason = CheckSamples(job)
@@ -1562,7 +1596,7 @@ function Module:Pump(job)
                         BeginCommit(job)
                     end
                 elseif retried then
-                    FinishMetadata(job)
+                    FinishMetadata(job, retryReason)
                     BeginCommit(job)
                 elseif job.phase == "retry" and job.retryIndex > #job.pending then
                     StartRetry(job, job.retryPending, job.retryRound + 1)
@@ -1573,19 +1607,39 @@ function Module:Pump(job)
         local last = math.min(#job.keys, job.commitIndex + 99)
         while job.commitIndex <= last do
             local group = job.groups[job.keys[job.commitIndex]]
-            -- Missing rows with known item IDs only disqualify that
-            -- item's reference. Unknown IDs make all groups uncertain.
-            local complete = not job.unknownUnread
-                and not job.unreadIDs[group.itemID]
-            local reference = complete
-                and self:ReferencePrice(group.tiers, group.quantity)
-                or nil
-            self:Record(job.scope, group, complete and "full" or "partial",
-                job.observedAt, reference)
-            if reference then
-                job.debugReferences = (job.debugReferences or 0) + 1
-            elseif not complete then
+            -- Use listing coverage per native item ID, not stack
+            -- quantity or global scan coverage. Name/suffix variants
+            -- share this estimate; their individual coverage is unknown.
+            -- Unknown IDs or an abandoned pass cannot establish coverage.
+            local coverage
+            if not job.unknownUnread and not job.partialReason then
+                local read = job.readableIDs[group.itemID] or 0
+                local missing = job.unreadIDs[group.itemID] or 0
+                if read > 0 then coverage = read / (read + missing) end
+            end
+            local complete = coverage == 1
+            local reference = coverage and coverage >= FULL_REFERENCE_COVERAGE
+                and self:ReferencePrice(group.tiers, group.quantity) or nil
+            local saved = self:Record(job.scope, group,
+                complete and "full" or "partial", job.observedAt,
+                reference, coverage)
+            if not complete then
                 job.debugPartialGroups = (job.debugPartialGroups or 0) + 1
+            end
+            if saved then
+                job.debugReferences = (job.debugReferences or 0) + 1
+                if complete then
+                    job.debugCompleteReferences =
+                        (job.debugCompleteReferences or 0) + 1
+                else
+                    job.debugEstimatedReferences =
+                        (job.debugEstimatedReferences or 0) + 1
+                end
+            elseif reference then
+                job.debugRetainedReferences =
+                    (job.debugRetainedReferences or 0) + 1
+            else
+                job.debugNoReference = (job.debugNoReference or 0) + 1
             end
             job.commitIndex = job.commitIndex + 1
         end
@@ -1610,8 +1664,10 @@ function Module:Pump(job)
                         job.partialReason))
                 else
                     self:FinishJob(job, string.format(
-                        "Scan [%s]: %d auctions, %d price keys, %d item keys, %d unreadable.",
-                        elapsed, job.count, #job.keys, job.learnedKeys, job.unread))
+                        "Scan [%s]: %d/%d listings, %d full / %d estimated refs, %d unread.",
+                        elapsed, job.readable, job.count,
+                        job.debugCompleteReferences or 0,
+                        job.debugEstimatedReferences or 0, job.unread))
                 end
                 return
             end

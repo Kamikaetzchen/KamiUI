@@ -69,23 +69,20 @@ and query-error diagnostics. No purchase or scheduling changes.
   Check partial gold highlights and manual quantity changes.
 - [x] Owner confirmed Characters 0.5.8 Stats scrollbar now works
   in both directions. Wider shared hit areas were already confirmed.
-- [ ] Verify 0.11.2 full scan: 0.11.1 trace showed a 76.53s reply
-  containing 340520 listings, 179 replicate events at unchanged count,
-  and increasing readable fractions on three prematurely stopped
-  passes (107/225, 342/400, 522/550). Only 522 listings were saved,
-  correctly without reference prices. Likely cache metadata updates,
-  not a structural replacement. Stabilize by count, continue through
-  same-count events, check up to 16 raw-row samples periodically and
-  before commit, and retry unresolved indices for up to 30s.
-  Verify 600s reply / 300s local read budgets, bounded local rereads
-  on count/sample changes, partial fallback, per-item unread guards,
-  no duplicate quantities, stable commit and unchanged 900s cooldown.
-  Keep diagnostics on success and failure. Never retry
-  ReplicateItems or mix incomplete generations.
-- [ ] Verify 0.11.3 latest full-scan trace in SavedVariables, terminal
-  summary only in chat, /kami auctions scanlog copy dialog, error and
-  close/logout finalization, persistence after reload and bounded
-  retention. No changes to scan processing or request accounting.
+- [ ] Verify 0.12.0 full scan and Usual Price. Owner supplied a
+  successful 0.11.3 trace: 321510/344908 readable in 152.74s,
+  577783 replicate updates, 149 sample checks, zero rereads.
+  Retry recovered 66614 listings in 30s but only 16 of 27076
+  price groups qualified for complete references. Now allow 120s
+  metadata retries with 15s no-progress stop; verify 75% per-ID
+  coverage, unknown-ID and abandoned-pass guards, complete vs estimated
+  reference counters, same-day quality precedence, chronological EMA
+  with alpha .25, missing-day handling and legacy reference retention.
+  Preserve 600s reply / 300s local read budgets, bounded local rereads,
+  no duplicate quantities and 900s cooldown. Never retry ReplicateItems.
+- [ ] Owner confirmed /kami auctions scanlog copy works. Verify
+  persistence after reload, error/close/logout finalization and
+  bounded retention.
 - [ ] Verify 0.10.0 Sell eligibility: owner saw an empty inventory and
   generic failure even for Runecloth. Correct native token truthiness,
   documented key defaults and item-info fallback; check diagnostic

@@ -25,6 +25,8 @@ download percentage. Detailed scan diagnostics are available through
 /kami auctions scanlog in an independent selectable text window,
 with only the terminal summary in chat. Single-item sniping lives in Browse. The first read-only iteration shows
 lowest unit price, quantity, usual and percent in Browse/History.
+Usual uses a 25% EMA of earlier daily lower-quartile references.
+History marks estimated references with ~ and observed lows with *.
 Exact Browse automatically opens a single resolved match, groups commodity
 price tiers and keeps equipment buckets distinct. Use a shared styled
 vertical scrollbar and mouse wheel, without page arrows. Click column

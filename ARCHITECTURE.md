@@ -138,18 +138,24 @@ at a time. Gate submissions on native readiness and a local rolling
 request cap of 100 attempts per minute, without a fixed inter-request
 interval. A full scan uses the native 15-minute account-wide
 cooldown, reads the 0-based replicate buffer in time-budgeted chunks,
-and records local observations separately from complete-depth daily
-references. Same-count replicate updates can indicate item metadata
+and records local observations separately from daily references. Same-count replicate updates can indicate item metadata
 loading, not structural changes; do not interrupt harvest or reset
 the count-settle timer. A changed count or raw-row sample mismatch
 triggers at most two local rereads, never new ReplicateItems requests.
 Keep up to 16 distributed samples (item ID, stack count, raw buyout);
 check periodically and before commit. Sampling is not proof of
-immutability. Retry unresolved indices only for up to 30s; remove a
-successful index from the pending map once. No unique auction IDs
+immutability. Retry unresolved indices for up to 120s, stopping
+after 15s without progress; remove each successful index once. No unique auction IDs
 are exposed; never merge different passes' quantities. On repeated
 changes or local timeout, retain the most readable single pass as
-partial observations without daily references. Stable captured data
+partial observations without daily references. For stable fully traversed
+buffers, use readable/(readable+unreadable) listing counts per item ID
+to allow estimated references at >=75%; unknown unread IDs disqualify
+all. Preserve the best same-day coverage, with timestamp as tiebreaker;
+legacy complete references default to 100%. Daily lower quartiles feed
+a prior-14-day EMA (alpha .25, at least three distinct days, exclude
+today). Missing days do not generate observations. Estimated references
+are not live quotes or purchase authorization. Stable captured data
 can be committed independently of subsequent native updates. A full
 scan has separate 600s reply and 300s read budgets; settling is bounded
 within the read budget. Render phase and progress at the normal UI

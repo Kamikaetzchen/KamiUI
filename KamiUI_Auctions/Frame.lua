@@ -357,10 +357,11 @@ function Module:RenderRows()
         local entry = history[index]
         parts[#parts + 1] = date("!%d.%m.", entry.day * 86400)
             .. " " .. self:Money(entry.point.reference or entry.point.low)
-            .. (entry.point.reference and "" or "*")
+            .. (not entry.point.reference and "*"
+                or (entry.point.referenceCoverage or 1) < 1 and "~" or "")
     end
     frame.details:SetText(summary .. "\n" .. table.concat(parts, "  |  ")
-        .. (#parts > 0 and "\n* Lowest observed; not a full-depth reference."
+        .. (#parts > 0 and "\n* Observed low only; ~ Estimated reference."
             or ""))
 end
 

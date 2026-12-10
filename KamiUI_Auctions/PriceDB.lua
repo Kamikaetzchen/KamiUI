@@ -5,6 +5,7 @@ local DAY = 86400
 local RETENTION = 30
 local USUAL_DAYS = 14
 local MIN_DAYS = 3
+local USUAL_ALPHA = 0.25
 
 -- Price history is grouped by item ID and actual English display name,
 -- including the random suffix. This is not a purchase/auction identity;
@@ -91,7 +92,7 @@ function Module:FindKnownItemKey(scope, name)
     return found, false
 end
 
--- Quantity-weighted lower quartile from a completed snapshot. A single
+-- Quantity-weighted lower quartile from the observed buyout tiers. A single
 -- tiny undercut in a deep market should not set the reference price.
 function Module:ReferencePrice(tiers, quantity)
     if quantity <= 0 then return nil end
@@ -107,9 +108,11 @@ function Module:ReferencePrice(tiers, quantity)
 end
 
 -- Do not persist seller names or auction IDs. Latest observed low and
--- quantity are distinct from a full-depth daily reference. Summary
--- searches may update the former but cannot overwrite the latter.
-function Module:Record(scope, row, source, observedAt, reference)
+-- quantity are distinct from a daily reference. Summary searches
+-- may update the former but cannot overwrite the latter.
+-- Coverage is the readable listing fraction for the full-scan item ID;
+-- existing complete detail references default to 1.
+function Module:Record(scope, row, source, observedAt, reference, coverage)
     local key = self:PriceKey(row.itemID, row.name)
     if not scope or not key or not self:IsNumber(row.price)
         or row.price <= 0 or not self:IsNumber(row.quantity)
@@ -139,15 +142,27 @@ function Module:Record(scope, row, source, observedAt, reference)
         day.low = math.min(day.low, row.price)
         day.high = math.max(day.high, row.price)
     end
-    -- Complete full or detail scans supply the reference series.
-    if reference and reference > 0
-        and (not day.referenceAt or observedAt >= day.referenceAt) then
-        day.reference = reference
-        day.referenceAt = observedAt
+    -- Prefer more complete observations on the same UTC day; only
+    -- equally complete observations compete by time. Legacy references
+    -- were complete and need no destructive SavedVariables migration.
+    local savedReference = false
+    if self:IsNumber(reference) and reference > 0 then
+        coverage = coverage or 1
+        local previous = day.reference and (day.referenceCoverage or 1)
+        if self:IsNumber(coverage) and coverage > 0 and coverage <= 1
+            and (not previous or coverage > previous
+                or (coverage == previous
+                    and (not day.referenceAt or observedAt >= day.referenceAt))) then
+            day.reference = reference
+            day.referenceAt = observedAt
+            day.referenceCoverage = coverage
+            savedReference = true
+        end
     end
     for index in pairs(item.days) do
         if index < today - RETENTION + 1 then item.days[index] = nil end
     end
+    return savedReference
 end
 
 function Module:GetUsual(item, now)
@@ -158,15 +173,19 @@ function Module:GetUsual(item, now)
         -- Exclude today's deals and require multiple separate past days.
         if day < today and day >= today - USUAL_DAYS
             and point.reference and point.reference > 0 then
-            values[#values + 1] = point.reference
+            values[#values + 1] = { day = day, price = point.reference }
         end
     end
-    table.sort(values)
     local n = #values
     if n < MIN_DAYS then return nil, n end
-    local middle = math.floor((n + 1) / 2)
-    if n % 2 == 1 then return values[middle], n end
-    return math.floor((values[middle] + values[middle + 1]) / 2 + 0.5), n
+    -- Replay once per observed UTC day, oldest to newest. Missing days
+    -- do not invent prices; today's deals remain outside their benchmark.
+    table.sort(values, function(a, b) return a.day < b.day end)
+    local ema = values[1].price
+    for i = 2, n do
+        ema = USUAL_ALPHA * values[i].price + (1 - USUAL_ALPHA) * ema
+    end
+    return math.floor(ema + 0.5), n
 end
 
 function Module:GetPrice(itemID, name, scope)
