@@ -11,10 +11,9 @@ local INSET = Styles.Metrics.windowContentInset
 local ROWS, ROW_HEIGHT = 15, 23
 local TABS = { "Browse", "Sell", "Auctions", "History" }
 local COLUMNS = {
-    { key = "name", title = "Item", x = 28, width = 270 },
-    { key = "quantity", title = "Qty", x = 302, width = 66 },
-    { key = "price", title = "Lowest / unit", x = 372, width = 108 },
-    { key = "usual", title = "Usual / unit", x = 484, width = 108 },
+    { key = "name", title = "Item", x = 28, width = 382 },
+    { key = "quantity", title = "Qty", x = 414, width = 66 },
+    { key = "price", title = "Lowest / unit", x = 484, width = 108 },
     { key = "percent", title = "% of usual", x = 596, width = 100 },
 }
 
@@ -172,9 +171,7 @@ function Module:SortRows()
                 usual = usualCache[item]
             end
             if usual and usual > 0 then
-                if key == "usual" then
-                    value = usual
-                elseif row.price and row.price > 0 then
+                if row.price and row.price > 0 then
                     -- Compare the numeric ratio, not the formatted text.
                     value = row.price / usual
                 end
@@ -294,11 +291,12 @@ function Module:RenderRows()
             })
             row.cells.name:SetText(data.displayName or data.name
                 or ("Item " .. data.itemID))
+            Styles:SetTextColor(row.cells.name, self:ItemRarityColor(
+                data.quality, data.link or data.itemID))
             row.cells.quantity:SetText(tostring(data.quantity or 0))
             row.cells.price:SetText(self:Money(data.price))
             local item = self:GetHistoryItem(data, self:ViewScope())
             local usual = self:GetUsual(item)
-            row.cells.usual:SetText(self:Money(usual))
             local percent = usual and data.price > 0
                 and math.floor(data.price / usual * 100 + 0.5)
             row.cells.percent:SetText(percent and (percent .. "%") or "-")
@@ -680,6 +678,69 @@ end
 local SEARCH_HISTORY_ROWS = 15
 local SEARCH_HISTORY_HEIGHT = 23
 
+-- Format each saved term independently without modifying its replay
+-- expression. Resolve exact names only from local market data.
+local function ExactSearchTerm(term)
+    return term:match("^(.-)%s*/[eE][xX][aA][cC][tT]%s*$")
+end
+
+local function ColorSearchText(text, color)
+    local r, g, b = Styles:GetColorChannels(color)
+    return string.format("|cff%02x%02x%02x%s|r",
+        math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
+        math.floor(b * 255 + 0.5), (text:gsub("|", "||")))
+end
+
+local function FormatSearchHistory(items)
+    local market = Module:GetMarket(Module:GetMarketKey())
+    local wanted, matches = {}, {}
+    for _, entry in ipairs(items) do
+        for term in entry.expression:gmatch("[^;]+") do
+            local name = ExactSearchTerm(term:match("^%s*(.-)%s*$"))
+            if name then wanted[name:lower()] = true end
+        end
+    end
+    local function Add(name, item)
+        local existing = matches[name]
+        if existing == false then return end
+        if existing and existing.itemID ~= item.itemID then
+            matches[name] = false
+        elseif not existing or (not Module:IsNumber(existing.quality)
+            and Module:IsNumber(item.quality)) then
+            matches[name] = item
+        end
+    end
+    for name in pairs(wanted) do
+        for _, item in pairs(market and market.itemKeys
+            and market.itemKeys[name] or {}) do
+            Add(name, item)
+        end
+    end
+    -- One local pass also finds imported history without catalogue keys.
+    if next(wanted) then
+        for _, item in pairs(market and market.items or {}) do
+            local name = item.name and item.name:lower()
+            if name and wanted[name] then Add(name, item) end
+        end
+    end
+    for _, entry in ipairs(items) do
+        local parts = {}
+        for term in entry.expression:gmatch("[^;]+") do
+            term = term:match("^%s*(.-)%s*$")
+            local name = ExactSearchTerm(term)
+            if name then
+                local item = matches[name:lower()]
+                local color = item and Module:ItemRarityColor(item.quality,
+                    item.link or item.itemID) or Palette.muted
+                parts[#parts + 1] = ColorSearchText("[" .. name .. "]", color)
+            else
+                parts[#parts + 1] = ColorSearchText(term, Palette.muted)
+            end
+        end
+        entry.displayExpression = table.concat(parts, "; ")
+    end
+end
+
 local function RenderSearchColumn(column, items)
     local maximum = math.max(0, #items - SEARCH_HISTORY_ROWS)
     local offset = math.max(0, math.min(column.offset or 0, maximum))
@@ -690,7 +751,7 @@ local function RenderSearchColumn(column, items)
         row:SetShown(data ~= nil)
         if data then
             Module:SetListRowStripe(row, offset + i)
-            row.expression:SetText(data.expression)
+            row.expression:SetText(data.displayExpression or data.expression)
         end
     end
     column.count:SetText(#items == 0 and "No entries."
@@ -714,7 +775,9 @@ function Module:RenderSearchHistory()
     local panel = self.frame and self.frame.searchHistoryPanel
     if not panel or not panel:IsShown() then return end
     local bookmarks, recent = {}, {}
-    for _, item in ipairs(self:GetSearchHistoryRows()) do
+    local items = self:GetSearchHistoryRows()
+    FormatSearchHistory(items)
+    for _, item in ipairs(items) do
         local target = item.bookmarked and bookmarks or recent
         target[#target + 1] = item
     end
@@ -800,7 +863,8 @@ local function CreateSearchColumn(frame, panel, name, left)
         row:SetScript("OnEnter", function(self)
             if not self.data then return end
             GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
-            GameTooltip:SetText(self.data.expression)
+            GameTooltip:SetText(self.data.displayExpression
+                or self.data.expression)
             GameTooltip:AddLine("Left-click to search.")
             GameTooltip:AddLine(self.data.bookmarked
                 and "Right-click to remove bookmark." or "Right-click to bookmark.")

@@ -617,6 +617,8 @@ function Module:RenderSellInventory()
                 quality = item.quality,
             })
             row.name:SetText(item.name)
+            Styles:SetTextColor(row.name, self:ItemRarityColor(
+                item.quality, item.link or item.itemID))
             row.count:SetText(tostring(item.max))
             row.selected:SetShown(selection == item.inventoryKey)
             row:SetEnabled(enabled == true)
@@ -924,6 +926,8 @@ function Module:UpdateSellControls()
         and not self.purchase and not pending and not self.queryUncertain
         and not InCombatLockdown()
     panel.name:SetText(selection and selection.name or "No item selected")
+    Styles:SetTextColor(panel.name, selection and self:ItemRarityColor(
+        selection.quality, selection.link or selection.itemID) or Palette.text)
     Components:SetItemSlotData(panel.icon, selection and {
         link = selection.link, itemID = selection.itemID, icon = selection.icon,
         quality = selection.quality,

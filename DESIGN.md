@@ -24,8 +24,10 @@ metadata retry/fallback/reread and saving progress; do not invent a server
 download percentage. Detailed scan diagnostics are available through
 /kami auctions scanlog in an independent selectable text window,
 session-only and replaced on the next scan, with only the terminal
-summary in chat. Single-item sniping lives in Browse. The first read-only iteration shows
-lowest unit price, quantity, usual and percent in Browse/History.
+summary in chat. Single-item sniping lives in Browse. Browse/History
+show rarity-colored item names, quantity, lowest/unit price and percent
+of Usual; omit the redundant Usual / unit column. Use the freed width
+for item names. Keep the Usual value in tooltips and selected details.
 Usual uses a 25% EMA of earlier daily lower-quartile references.
 History marks estimated references with ~ and observed lows with *.
 Exact Browse automatically opens a single resolved match, groups commodity
@@ -40,12 +42,14 @@ subdued gold top/bottom list dividers, without side borders.
 Inline completion always selects the untyped part of known full names
 in the final semicolon term. Acceptance appends /exact, Escape cancels;
 bare terms use free-text Browse. No Exact checkbox. Browse has a Search history / Results toggle beside
-the search controls. The alternate view has two equal-width
+the search controls. Open this view on each new AH visit; accepted
+searches switch back to results. It has two equal-width
 independently scrollable lists: Bookmarks on the left and non-bookmarked
 Recent searches on the right. Left-click repeats; right-click moves
-between lists. Only expressions are visible; click hints remain in
-tooltips, not headers. No search timestamps are stored. The item-price
-History tab is unchanged.
+between lists. Display exact terms as rarity-colored [Item Name], with
+unknown/ambiguous names and free-text terms in muted gray. Preserve
+original expressions for replay, including /exact and combined terms.
+Click hints remain in tooltips, not headers. No timestamps are stored.
 Plain right-click
 only on Auctions rows switches to Browse and starts an exact-name
 search with the AH open and visible. Other KamiUI item slots use
@@ -743,7 +747,8 @@ range of a selected healing or offensive spell.
 
 Show one item tooltip line: AH Price: 33s39c (155% of 21s50c).
 Directly beneath, show gold Disenchant Value and indented material
-quantity ranges with right-aligned probabilities for estimated eligible
+quantity ranges with rarity-colored material names and right-aligned
+probabilities for estimated eligible
 items, regardless of Enchanting skill. Show the disenchant block even
 without an AH price. Use gross expected material value (missing price
 counts as zero) and provisional Aux Classic rules.

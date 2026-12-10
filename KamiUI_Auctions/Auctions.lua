@@ -92,6 +92,18 @@ function Module:Money(value)
     return c .. copper
 end
 
+-- Use native quality colors, falling back to the shared text color.
+-- Cached imported history may not contain quality metadata yet.
+function Module:ItemRarityColor(quality, item)
+    if not self:IsNumber(quality) and item then
+        local _, _, value = UI:SafeCall(
+            (C_Item and C_Item.GetItemInfo) or GetItemInfo, item)
+        quality = value
+    end
+    return self:IsNumber(quality) and ITEM_QUALITY_COLORS
+        and ITEM_QUALITY_COLORS[quality] or UI.Palette.text
+end
+
 -- Account-wide explicit search expressions, separate from market prices.
 -- Keep bookmarks even when pruning the bounded recent-search history.
 local RECENT_SEARCH_LIMIT = 100

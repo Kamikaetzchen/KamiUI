@@ -2008,7 +2008,9 @@ function Module:AppendAuctionPrice(tooltip, data)
         local quantity = event.minimum == event.maximum
             and tostring(event.minimum)
             or (event.minimum .. "-" .. event.maximum)
-        tooltip:AddDoubleLine("  " .. quantity .. "x " .. event.name,
+        local color = auctions:ItemRarityColor(nil, event.itemID)
+        tooltip:AddDoubleLine("  " .. quantity .. "x "
+            .. Colorize(event.name, color),
             string.format("%g%%", event.probability * 100),
             1, 1, 1, 1, 1, 1)
     end

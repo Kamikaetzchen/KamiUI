@@ -5,7 +5,7 @@ No external service or Aux dependency. Single-commodity sniping is
 integrated into Browse. Sell supports manual commodity and single-item
 buyout posting; owned auctions and cancellation remain unimplemented.
 
-## Current iteration (0.11.x)
+## Current behavior
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
@@ -84,13 +84,15 @@ buyout posting; owned auctions and cancellation remain unimplemented.
   Initial posting remains unverified in game. The Forever duration
   labels are 2, 8 and 24 hours (default 8); selected duration uses
   the persistent pressed-button texture, not a text prefix.
-- Browse's Search history / Results button switches between results and
-  recorded search expressions. Bookmarks (left) and non-bookmarked
+- Browse opens Search history by default at a new AH visit; accepted
+  searches switch to results. The Search history / Results button
+  switches between results and recorded search expressions. Bookmarks (left) and non-bookmarked
   recent searches (right) have independent scroll positions. Left-click
   reruns a search, right-click moves it between lists. Both sort by
   recency order (no timestamps). Migrate old timestamps to ordinal
-  values once, preserving bookmarks and order. The lists show only
-  expressions, with click guidance in tooltips. Store the last 100
+  values once, preserving bookmarks and order. Exact terms display as
+  [Item Name] in rarity color when known, otherwise muted; free-text
+  terms are gray. Click guidance remains in tooltips. Store the last 100
   non-bookmarked unique expressions and
   retain bookmarks across reloads. Preserve /exact and combined terms.
   Only accepted manual searches are recorded, not typing, sniper scans,
@@ -491,7 +493,7 @@ changed yet.
   quality and item-level rules. The owner accepts unverified Forever
   exceptions and missing material prices as zero. Expected value uses
   current KamiUI material prices before AH fees. Revisit the rules
-  around June 2027 when more Forever-specific data is available.
+  in February 2027 when more Forever-specific data may be available.
   Crate bundles need verified Forever item/quantity/reward data, live
   or clearly stale prices, cheapest complete alternative and optional
   owned-stock deduction. Missing reagent prices must not count as zero.

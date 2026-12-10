@@ -2143,6 +2143,9 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.resultScope = Module:GetMarketKey()
     Module:SetStatus("Ready to search.")
     if Module.Show then Module:Show("Browse") end
+    if Module.SetSearchHistoryVisible then
+        Module:SetSearchHistoryVisible(true)
+    end
 end)
 
 UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function()

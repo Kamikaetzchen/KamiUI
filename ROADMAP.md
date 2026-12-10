@@ -1,6 +1,6 @@
 # KamiUI roadmap and handoff
 
-Last reviewed: 2026-12-10 (Auctions handoff; other sections retained).
+Last reviewed: 2026-12-10 (Auctions/Tooltips; other sections retained).
 
 Track outstanding work only. See DESIGN.md, ARCHITECTURE.md, module
 documentation and Git history for implemented behavior and decisions.
@@ -67,8 +67,6 @@ and query-error diagnostics. No purchase or scheduling changes.
   migration, recency/cap and preserved bookmarks. Owner approved
   the two-list layout and cumulative commodity quantity selection.
   Check partial gold highlights and manual quantity changes.
-- [x] Owner confirmed Characters 0.5.8 Stats scrollbar now works
-  in both directions. Wider shared hit areas were already confirmed.
 - [ ] Verify session-only missing ID diagnostics: top 20 by final
   unresolved listings, current readable counts, overlap with the previous
   stable same-market scan in the same session, no overwrite on abandoned
@@ -102,12 +100,12 @@ and query-error diagnostics. No purchase or scheduling changes.
   documented key defaults and item-info fallback; check diagnostic
   rejection counts and explicit failure reason if still empty.
   Confirm 2/8/24h labels and deposit, then post a low-value item.
-- [ ] Verify 0.10.0 Browse search history: replay free-text, /exact and
-  combined expressions, toggle bookmarks, deduplicate repeated searches,
+- [ ] Verify 0.14.1 Browse search history opens by default at each AH
+  visit; accepted searches switch to results. Check rarity-colored
+  [exact names], muted free-text and unknown names, combined expressions,
+  replay, toggle bookmarks, deduplicate repeated searches,
   persist across reload, retain favorites beyond the recent cap, leave
   item-price History unchanged, and do not record background scans.
-- [x] Owner confirmed the expanded shared scrollbar hit rectangles
-  are easier to click.
 - [ ] Verify 0.9.1 X/Escape ends the active AH interaction (native
   window closes and normal close sound plays); reopening works,
   offline History hides locally, walking away does not double-close,
@@ -173,8 +171,10 @@ and query-error diagnostics. No purchase or scheduling changes.
   exact names, native confirmation/fallback, inline completion
   (Tab/Enter/Escape, /exact), multi-key Matches navigation and local sorting.
   Known direct Sungrass and Fiery War Axe lookup already worked.
-- [ ] Recheck cursor tooltips, cheapest-row selection, shared rarity
-  decoration, thin gold result separators and four-unit scrollbar
+- [ ] Recheck cursor tooltips, cheapest-row selection, rarity-colored
+  Browse/History/Sell names, widened Item column without Usual / unit,
+  retained percent sorting, shared rarity decoration, thin gold result
+  separators and four-unit scrollbar
   tint/drag/wheel across Auctions and other affected windows.
 
 ### Next features
@@ -188,15 +188,17 @@ and query-error diagnostics. No purchase or scheduling changes.
   initial manual posting, suggestions and warnings. Review broader gear
   comparisons, bids/multisell and special items.
   Retain the native AH fallback.
-- [ ] Verify 0.14.0 Auctions / 0.4.0 Tooltips provisional disenchant
+- [ ] Verify 0.14.1 Auctions / 0.4.1 Tooltips provisional disenchant
   value and distribution on green/blue/purple equipment, shields,
   non-equipment, bound items and characters without Enchanting.
-  Check placement after AH Price, no duplicate rows, missing price
-  as zero, and actual material outcomes where practical. Revisit
-  Forever-specific rules around June 2027; Aux rules are provisional.
-- [ ] Add vendor prices, crafting costs and Waylaid Crate fill-cost alternatives
-  to configurable item tooltips; integrate the core price API with
-  Account, Bags, Bank and Professions. Review Aux history migration.
+  Check placement after AH Price, rarity-colored material names, no
+  duplicate rows, missing price as zero, and actual material outcomes.
+- [ ] February 2027: review available Forever-specific disenchant rules,
+  distributions and exceptions against newer evidence; Aux rules are
+  provisional until then.
+- [ ] Add vendor prices, crafting costs and Waylaid Crate fill-cost
+  alternatives to configurable item tooltips; integrate the core price
+  API with Account, Bags and Bank. Professions already uses Auctions.
   See module README for acceptance tests and data constraints.
 
 ## Targeted in-game validation
@@ -314,8 +316,9 @@ for completed work rather than maintaining a second changelog.
   duplicate guard, native price precedence and suffix identity; confirm
   the 0.3.4 tooltip line and 0.3.18 Professions prices with Aux disabled.
   Owner confirmed the Aux import added 478745 daily references and the
-  tooltip displays the imported history. Verify Sell Price placement,
-  native coin frames, missing-sell-price fallback, and no duplicate
-  Auctions row price lines (0.13.1).
-  Imported daily lows are temporary reference estimates; no in-game
-  validation yet. Account valuation remains a separate integration.
+  tooltip displays the imported history; the revised placement was
+  approved. Verify native coin frames, missing-sell-price fallback,
+  no duplicate rows and the remaining Professions checks. Remove the
+  one-time importer only after explicit owner approval. Imported daily
+  lows are temporary reference estimates. Account valuation remains
+  a separate integration.
