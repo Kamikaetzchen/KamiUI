@@ -86,6 +86,9 @@ local function ReportTiming(plan, outcome)
         if plan.quantity > 1 then
             message = message .. " total"
         end
+        if plan.sniper and not plan.strict and total > plan.total then
+            message = message .. " (within max)"
+        end
     elseif outcome == "Price increased." then
         message = "|cffffaa40Price increased|r ("
             .. Module:Money(plan.total) .. " -> "
@@ -122,13 +125,15 @@ local function ReportTiming(plan, outcome)
             "|cffffd700KamiUI Sniper|r Found->Button: %s"
             .. " | Button->Click: %s | Found->Click: %s"
             .. " | Found->Quote: %s | Expected total: %s"
-            .. " | Quoted total: %s | Quoted unit: %s | Max/unit: %s",
+            .. " | Quoted total: %s | Quoted unit: %s | Max/unit: %s"
+            .. " | Strict: %s | Total cap: %s",
             Milliseconds(plan.foundAt, plan.readyAt),
             Milliseconds(plan.readyAt, plan.clickedAt),
             Milliseconds(plan.foundAt, plan.clickedAt),
             Milliseconds(plan.foundAt, plan.quoteAt),
             Copper(plan.total), Copper(plan.quoteTotal),
-            Copper(plan.quoteUnit), Copper(plan.maximum)))
+            Copper(plan.quoteUnit), Copper(plan.maximum),
+            tostring(plan.strict), Copper(plan.ceiling)))
         print("|cffffd700KamiUI Queue|r Native ready at click: "
             .. tostring(plan.nativeReadyAtClick)
             .. " | At quote call: " .. tostring(plan.nativeReadyAtRequest)
@@ -176,6 +181,12 @@ local function PositiveInteger(value)
     return Module:IsNumber(value) and value > 0 and value % 1 == 0
 end
 
+local function QuoteWithinLimit(plan, unit, total)
+    return PositiveInteger(unit) and PositiveInteger(total)
+        and total <= (plan.ceiling or plan.total)
+        and (not plan.maximum or unit <= plan.maximum)
+end
+
 local function Affordable(total)
     local money = UI:SafeCall(GetMoney)
     return Module:IsNumber(money) and money >= total
@@ -203,6 +214,7 @@ function Module:PurchasePlan(quantity, selected)
                 or signature ~= sniper.signature
                 or quantity ~= sniper.remaining then return nil end
             plan.sniper, plan.maximum = sniper, sniper.maximum
+            plan.strict = sniper.strict ~= false
         end
         local remaining, total, available = quantity, 0, 0
         -- Scanner rows are sorted by price, independent of UI sorting.
@@ -220,6 +232,10 @@ function Module:PurchasePlan(quantity, selected)
         end
         plan.quantity = quantity - remaining
         plan.total, plan.available = total, available
+        -- Non-strict is an explicit opt-in to a higher total up to the
+        -- average unit cap. Never enlarge the clicked quantity.
+        plan.ceiling = plan.sniper and not plan.strict
+            and plan.maximum * plan.quantity or plan.total
     else
         if quantity ~= 1 or not selected or not selected.auctionID
             or selected.buyable ~= 1 then return nil end
@@ -268,7 +284,7 @@ local function CheckLive(plan)
             remaining = remaining - take
             if remaining == 0 then break end
         end
-        return remaining == 0 and total <= plan.total
+        return remaining == 0 and total <= (plan.ceiling or plan.total)
     end
     local full = API("HasFullItemSearchResults", request.key)
     if not UI:CanAccessValue(full) or full ~= true then return false end
@@ -485,8 +501,7 @@ function Module:TryConfirmCommodity(plan)
         or plan.phase ~= "quoted" then return end
     if not self.ahOpen or self.page ~= "Browse"
         or self:GetMarketKey() ~= plan.scope
-        or not PositiveInteger(plan.quoteTotal)
-        or plan.quoteTotal > plan.total
+        or not QuoteWithinLimit(plan, plan.quoteUnit, plan.quoteTotal)
         or not Affordable(plan.quoteTotal) then
         self:CancelPurchase("Quote no longer valid.")
         return
@@ -568,7 +583,7 @@ UI:RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total)
     end
     -- Save the actual quote before any rejection for diagnostics.
     plan.quoteUnit, plan.quoteTotal = unit, total
-    if total > plan.total or (plan.maximum and unit > plan.maximum) then
+    if not QuoteWithinLimit(plan, unit, total) then
         Module:CancelPurchase("Price increased.")
         return
     end

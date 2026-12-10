@@ -133,7 +133,14 @@ A planned test is not a confirmed bug.
   move only this specific ignored event to debug; keep diagnostics for
   actual query rejection and other errors. Confirm normal chat stays
   clean and the debug toggle still exposes the ignored event. Exact
-  server-side cause remains unknown.
+  server-side cause remains unknown. Owner observed continued successes
+  including 31 Runecloth and price-increase rejections with some quotes
+  still below the configured average cap. Retest 0.6.8 Strict checkbox
+  default/lock and opt-in higher quote bounded by quantity times cap,
+  including over-cap rejection and ordinary strict buys. Measure
+  completed sniper search path/timing via debug after reducing local
+  polling and prioritizing native events. Keep generic cache guards,
+  request caps, manual clicks, offer hold and failed-purchase pause.
 - [ ] Add price history plots, multi-item Sniper watchlists and then
   Sell/owned auctions.
 - [ ] Add verified Forever disenchant distribution and expected value,

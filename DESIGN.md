@@ -40,7 +40,10 @@ ItemKey, and auto-select the cheapest eligible detail row independently
 of visible sorting without initiating a transaction. The left-hand
 Start/Stop and Max / unit controls accept compact gold/silver/copper
 input, display validation errors above, and lock the target during
-single-commodity sniping. Hold a matching offer briefly for a click;
+single-commodity sniping. Add one shared Strict checkbox immediately
+right of Max / unit, checked by default, locked during a session or
+purchase. Tooltip explains that off permits a higher average quote
+within the unit cap, not an individual-unit price guarantee. Hold a matching offer briefly for a click;
 show eligible supply, remaining target and actual Buy quantity.
 Keep the buy target stable during a player-initiated transaction. Remove unavailable deals and block
 unresolved purchase retries. Provide a separate two-click Unlock above

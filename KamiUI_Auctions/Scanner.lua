@@ -125,11 +125,16 @@ function Module:FinishJob(job, message, uncertain, completed)
 end
 
 function Module:Wake(job, delay)
-    if self.job ~= job or job.wakeQueued then return end
-    job.wakeQueued = true
-    C_Timer.After(delay or 0, function()
-        job.wakeQueued = false
-        if Module.job == job then Module:Pump(job) end
+    if self.job ~= job then return end
+    local wait = delay or 0
+    local due = GetTime() + wait
+    if job.wakeQueued and (not job.sniper or job.wakeAt <= due) then return end
+    local token = (job.wakeToken or 0) + 1
+    job.wakeToken, job.wakeAt, job.wakeQueued = token, due, true
+    C_Timer.After(wait, function()
+        if Module.job ~= job or job.wakeToken ~= token then return end
+        job.wakeQueued, job.wakeAt = false, nil
+        Module:Pump(job)
     end)
 end
 
@@ -169,7 +174,8 @@ function Module:StartJob(kind, query, delay)
     local job = {
         kind = kind, query = query, scope = scope,
         phase = "ready", deadline = now + 15,
-        createdAt = now, notBefore = delay and (now + delay) or nil,
+        createdAt = now, createdClock = Clock(),
+        notBefore = delay and (now + delay) or nil,
     }
     self.job = job
     self.purchaseSnapshot = nil
@@ -992,7 +998,7 @@ function Module:Pump(job)
         end
         job.notBefore = nil
         if not self:CanRequest(job.sniper and 2 or 0) then
-            self:Wake(job, 0.05)
+            self:Wake(job, job.sniper and 0.025 or 0.05)
             return
         end
         local page = job.phase == "page"
@@ -1000,6 +1006,7 @@ function Module:Pump(job)
         job.phase = "reply"
         job.sent = true
         job.nativeSent = false
+        job.nativeSentClock, job.explicitAt, job.lastResultAt = nil, nil, nil
         job.dirty = false
         job.received = false
         job.acknowledged = false
@@ -1012,6 +1019,11 @@ function Module:Pump(job)
             { sortOrder = order.Price, reverseSort = false },
         } or {}
         local ok
+        job.callClock = Clock()
+        if job.sniper then
+            job.previousCallClock = job.sniper.lastCallClock
+            job.sniper.lastCallClock = job.callClock
+        end
         if page and job.kind == "browse" then
             ok = Send("RequestMoreBrowseResults")
         elseif page and job.kind == "detail" then
@@ -1065,7 +1077,11 @@ function Module:Pump(job)
         -- receipt; read it on the deferred pump without a fixed delay.
         if job.kind ~= "full" and not job.received
             and (now - job.changedAt < 0.4 or now - job.sentAt < 0.6) then
-            self:Wake(job, 0.2)
+            -- Preserve the cache-clear guard; remove only excess poll
+            -- delay. An explicit matching result can advance this timer.
+            local wait = math.max(0.4 - (now - job.changedAt),
+                0.6 - (now - job.sentAt))
+            self:Wake(job, job.sniper and math.max(0.01, wait) or 0.2)
             return
         end
         if job.kind == "browse" then
@@ -1206,7 +1222,7 @@ function Module:Pump(job)
 
     local immediate = job.phase == "harvest" or job.phase == "commit"
         or (job.phase == "retry" and GetTime() >= job.retryAfter)
-    self:Wake(job, immediate and 0 or 0.2)
+    self:Wake(job, immediate and 0 or (job.sniper and 0.05 or 0.2))
 end
 
 local function Signal(kind, received)
@@ -1216,7 +1232,11 @@ local function Signal(kind, received)
     -- The explicit new-results signal is allowed to be synchronous.
     if job.sending and kind ~= "full" and not received then return end
     if kind ~= "full" and job.phase ~= "reply" then return end
-    if received then job.received = true end
+    job.lastResultAt = Clock()
+    if received then
+        job.received = true
+        job.explicitAt = job.explicitAt or job.lastResultAt
+    end
     job.dirty = true
     job.changedAt = GetTime()
     Module:Wake(job)
@@ -1316,7 +1336,11 @@ UI:RegisterEvent("AUCTION_HOUSE_BROWSE_FAILURE", function(event, ...)
 end)
 
 UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
-    if Module.job then Module:Wake(Module.job) end
+    if Module.job then
+        Module:Wake(Module.job)
+    elseif Module.sniper and not Module.purchase then
+        Module:ScheduleSnipe(Module.sniper)
+    end
     if Module.UpdateControls then Module:UpdateControls() end
 end)
 
@@ -1324,6 +1348,7 @@ UI:RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", function()
     local job = Module.job
     if job and job.phase == "reply" and job.sent then
         job.nativeSent = true
+        job.nativeSentClock = job.nativeSentClock or Clock()
     end
 end)
 

@@ -153,8 +153,12 @@ Never treat a browse summary or a historical price as a live auction
 or confirmed sale. Market identity is region/ruleset/faction; unknown
 scope does not persist data. Player-initiated buys own the AH until quote cancellation or outcome.
 Complete live detail data, ownership, price and funds gate the purchase;
-freeze the clicked quantity and total. Complete a commodity quote
-automatically only within that cap, with valid duration and funds,
+freeze the clicked quantity and total ceiling. Strict is the default;
+an explicit non-strict sniper session may accept a higher aggregate
+quote up to maximum average unit price times frozen quantity, with
+native unit cap also enforced. Ordinary buys remain strict. Complete
+a commodity quote automatically only within the applicable cap,
+with valid duration and funds,
 and submit an exact individual auction buyout on the click. Reserve
 the local request budget separately. Restricted StartCommoditiesPurchase
 and PlaceBid must remain in the hardware click stack without pcall;
@@ -188,6 +192,12 @@ Reserve two request slots during background scans, hold eligible
 results for 750ms from the completed snapshot, and drain in-flight
 jobs on Stop. Poll buy controls at 50ms only while an idle sniper
 snapshot is available, with native ready events still taking priority.
+Sniper controller/request readiness fallbacks poll at 25ms, reply
+fallback at 50ms. A matching result or ready event can preempt an
+existing fallback wake via a token; retain cache-clear timing and
+all native readiness, budget, hold and failure-delay gates. Debug
+records the completed search path and stage latencies; shared native
+send events are observational, not unique request IDs.
 Measure button enablement and native readiness separately. Experimental
 sniper commodity Buy may enable when readiness is explicitly false
 and local quote/confirm budget permits. The hardware click submits
@@ -200,8 +210,8 @@ confirmation/trace events and a local countdown estimate. No gold
 delta tracking; never infer an outcome or retry from diagnostics.
 Consume a snapshot once before the restricted native call and count
 additional click callbacks and unexpected quote events; do not delay
-the first click. Preserve the frozen displayed total and unit ceiling;
-diagnostics record rejected quotes without relaxing either guard.
+the first click. Preserve the frozen strict/opt-in average total
+ceiling and quoted unit ceiling; diagnostics record rejected quotes.
 Purchase plans cap eligible units and freeze the target and total.
 Only a successful purchase event decrements the session remainder.
 No timer or search event may initiate a purchase.

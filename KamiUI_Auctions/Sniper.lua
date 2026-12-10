@@ -2,6 +2,7 @@ local UI = KamiUI
 local Module = UI:GetModule("Auctions")
 local Clock = GetTimePreciseSec or GetTime
 local DEAL_HOLD = 0.75
+local SNIPE_POLL = 0.025
 
 -- One compact money input; reject duplicates, reversed units, junk,
 -- fractions and overflow. Missing denominations are zero.
@@ -39,15 +40,22 @@ end
 -- Keep ownership of the one native query until its response arrives.
 -- Never cancel an in-flight query by dropping Module.job.
 function Module:ScheduleSnipe(session, delay)
-    if self.sniper ~= session or session.wakeQueued then return end
-    session.wakeQueued = true
-    C_Timer.After(delay or 0, function()
-        session.wakeQueued = false
-        if Module.sniper == session then Module:PumpSnipe(session) end
+    if self.sniper ~= session then return end
+    local wait = delay or 0
+    local due = GetTime() + wait
+    if session.wakeAt and session.wakeAt <= due then return end
+    -- A native ready/result event can advance a pending fallback poll.
+    -- Superseded callbacks do nothing; the hold/readiness gates remain.
+    local token = (session.wakeToken or 0) + 1
+    session.wakeToken, session.wakeAt = token, due
+    C_Timer.After(wait, function()
+        if Module.sniper ~= session or session.wakeToken ~= token then return end
+        session.wakeAt = nil
+        Module:PumpSnipe(session)
     end)
 end
 
-function Module:StartSniping(expression, priceText, quantity)
+function Module:StartSniping(expression, priceText, quantity, strict)
     if self.sniper then return end
     local function Reject(reason)
         self:StopSniping("Sniping stopped: " .. reason, true)
@@ -86,6 +94,7 @@ function Module:StartSniping(expression, priceText, quantity)
     if not scope then Reject("Unknown market."); return end
     local session = {
         scope = scope, signature = signature, maximum = maximum,
+        strict = strict ~= false,
         remaining = quantity, target = quantity, nextAt = 0,
         request = { row = row, key = key, id = row.itemID, commodity = true },
     }
@@ -114,7 +123,7 @@ function Module:PumpSnipe(session)
         return
     end
     if self.job or self.purchase then
-        self:ScheduleSnipe(session, 0.1)
+        self:ScheduleSnipe(session, SNIPE_POLL)
         return
     end
     local wait = session.nextAt - GetTime()
@@ -122,7 +131,7 @@ function Module:PumpSnipe(session)
     -- Leave room for a quote and its confirmation. Native readiness
     -- and the existing search manager still control every search.
     if not self:CanRequest(2) then
-        self:ScheduleSnipe(session, 0.1)
+        self:ScheduleSnipe(session, SNIPE_POLL)
         return
     end
     if self:StartJob("detail", session.request) then
@@ -131,7 +140,7 @@ function Module:PumpSnipe(session)
         self:StopSniping("Sniping stopped: Query could not start.", true)
         return
     end
-    self:ScheduleSnipe(session, 0.1)
+    self:ScheduleSnipe(session, SNIPE_POLL)
 end
 
 function Module:OnSnipeQueryFinished(job, message, uncertain)
@@ -157,6 +166,23 @@ function Module:OnSnipeQueryFinished(job, message, uncertain)
         session.target - session.remaining, session.target)
     self:ScheduleSnipe(session)
     if self.UpdateControls then self:UpdateControls() end
+    if self.purchaseDebug then
+        local snapshot = self.purchaseSnapshot
+        local function ms(a, b)
+            return a and b and tostring(math.floor(math.max(0, b - a)
+                * 1000 + 0.5)) .. "ms" or "-"
+        end
+        local resultAt = job.explicitAt or job.lastResultAt
+        print("|cffffd700KamiUI Search|r " .. (job.received and "explicit" or "fallback")
+            .. " | Job->Call: " .. ms(job.createdClock, job.callClock)
+            .. " | Call->Sent: " .. ms(job.callClock, job.nativeSentClock)
+            .. " | Sent->Result: " .. ms(job.nativeSentClock, resultAt)
+            .. " | Call->Result: " .. ms(job.callClock, resultAt)
+            .. " | Result->Snapshot: " .. ms(resultAt, snapshot.foundAt)
+            .. " | Snapshot->Button: " .. ms(snapshot.foundAt, snapshot.readyAt)
+            .. " | Call interval: " .. ms(job.previousCallClock, job.callClock)
+            .. " | Eligible: " .. eligible)
+    end
 end
 
 function Module:OnSnipePurchaseSucceeded(plan)

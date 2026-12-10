@@ -371,6 +371,9 @@ function Module:UpdatePurchaseControls()
         and not self.job and not plan and not self.purchaseBlocked
         and not self.queryUncertain))
     frame.snipePrice:SetEnabled(not sniper and not plan)
+    if frame.snipeStrict then
+        frame.snipeStrict:SetEnabled(not sniper and not plan)
+    end
     frame.snipeNotice:SetText(self.sniperNotice or "")
     Styles:SetTextColor(frame.snipeNotice,
         self.sniperError and { 1, 0.28, 0.28, 1 } or Palette.muted)
@@ -696,7 +699,6 @@ function Module:CreateFrame()
     frame.buyUnlock:SetPoint("BOTTOMLEFT", buyBar, "TOPLEFT", 0, 20)
     frame.buyUnlock:Hide()
     frame.buyTotal = Label(buyBar, 10)
-    frame.buyTotal:SetPoint("LEFT", buyBar, "LEFT", 256, 0)
     frame.buyTotal:SetPoint("RIGHT", quantity, "LEFT", -8, 0)
     frame.buyTotal:SetJustifyH("RIGHT")
     frame.buyNotice = Label(buyBar, 10, { 1, 0.28, 0.28, 1 })
@@ -731,7 +733,7 @@ function Module:CreateFrame()
             search:ClearFocus()
             snipePrice:ClearFocus()
             Module:StartSniping(search:GetText(), snipePrice:GetText(),
-                tonumber(quantity:GetText()))
+                tonumber(quantity:GetText()), frame.snipeStrict:GetChecked() == true)
             quantity:ClearFocus()
         end
     end)
@@ -740,6 +742,21 @@ function Module:CreateFrame()
     maxLabel:SetText("Max / unit")
     maxLabel:SetPoint("LEFT", frame.snipeButton, "RIGHT", 6, 0)
     snipePrice:SetPoint("LEFT", maxLabel, "RIGHT", 6, 0)
+    frame.snipeStrict = Components:CreateCheckbox(buyBar, {
+        label = "Strict", width = 54, size = 14, textRole = 10,
+        textColor = Palette.text,
+    })
+    frame.snipeStrict:SetPoint("LEFT", snipePrice, "RIGHT", 8, 0)
+    Components:SetToggleState(frame.snipeStrict, true, true)
+    frame.snipeStrict:SetScript("OnEnter", function(box)
+        GameTooltip:SetOwner(box, "ANCHOR_TOP")
+        GameTooltip:SetText("Strict price")
+        GameTooltip:AddLine("On: never pay more than the displayed total.", 1, 1, 1, true)
+        GameTooltip:AddLine("Off: accept a higher quote only within Max / unit (average). Individual units may cost more.", 1, 0.82, 0, true)
+        GameTooltip:Show()
+    end)
+    frame.snipeStrict:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    frame.buyTotal:SetPoint("LEFT", frame.snipeStrict, "RIGHT", 8, 0)
     frame.snipeNotice = Label(buyBar, 10, Palette.muted)
     frame.snipeNotice:SetPoint("BOTTOMLEFT", buyBar, "TOPLEFT", 0, 3)
     frame.snipeNotice:SetPoint("BOTTOMRIGHT", buyBar, "TOPRIGHT", -245, 3)

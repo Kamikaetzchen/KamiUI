@@ -154,6 +154,13 @@ remain unimplemented.
   out-of-order denominations, silver/copper above 99, zero total,
   and more than six digits in a denomination.
   Start/Stop in Browse replaces the placeholder Sniper tab.
+  Strict checkbox to the right of Max / unit defaults on and is
+  locked for a running session. Off explicitly allows the frozen
+  quantity to receive a higher quote up to Max / unit times quantity,
+  also checking the native quoted unit value. The quote exposes an
+  aggregate/average, not each unit's price. Ordinary buys remain strict.
+  Live tier eligibility, funds, quote duration and all ownership,
+  one-click and request safeguards still apply.
   Search one key through the existing query manager, never start a
   purchase from a timer. Leave two request slots for buying; refresh
   immediately when ready without a deal, hold a cheap result for
@@ -164,6 +171,17 @@ remain unimplemented.
   for quote and confirm. The click calls the restricted API directly;
   only the native client may queue it. Unknown readiness fails closed.
   Ordinary purchases retain their readiness gate.
+  Sniper local controller and readiness fallback poll at 25ms and
+  reply fallback at 50ms. Matching result and native ready events can
+  advance a pending wake; obsolete callbacks are ignored. Generic
+  cache-clear guards (400ms since update, 600ms since request) remain,
+  but wake at their deadline instead of adding a 200ms polling delay.
+  No change to request limits, 750ms deal hold or 500ms failure pause.
+  Debug prints one KamiUI Search line per completed sniper query:
+  explicit/fallback path, job/call/native sent/result/snapshot/button
+  intervals, previous call interval and eligible units. Native events
+  are shared, so the sent timestamp is observational; missing values
+  are shown as "-". Pagination reports the final request stage.
   An in-flight query is drained on Stop. Normal chat output is one
   compact line per purchase attempt, with item, quantity, total on
   success, changed price or failure reason. Use /kami auctions debug
@@ -190,8 +208,9 @@ remain unimplemented.
   fire callbacks), and unexpected quote events after confirmation.
   Buy purchases at most remaining quantity and eligible supply,
   rechecking the native tiers and freezing the displayed total.
-  Confirm only within the total and quoted unit cap; the native quote
-  does not expose the individual prices of each unit. Only confirmed
+  Confirm only within the selected strict or average total ceiling
+  and quoted unit cap; the native quote does not expose individual
+  prices. Only confirmed
   success decrements remaining quantity. Stop on completion,
   uncertain outcome, query failure, editing the search, manual search,
   full scan, Back, leaving Browse or closing the window/AH.
