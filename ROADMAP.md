@@ -92,7 +92,12 @@ and query-error diagnostics. No purchase or scheduling changes.
   same-day quality precedence, chronological EMA with alpha .25,
   missing-day handling and legacy reference retention. Preserve
   600s reply / 300s local read budgets, bounded local rereads and
-  900s cooldown. Never retry ReplicateItems.
+  900s cooldown, with the single manual silent-timeout exception.
+- [ ] Verify 0.15.1 silent full-scan timeout at 180s after the owner
+  observed 600s without any native events in 0.15.0. Test manual retry,
+  retained cooldown after a second silence, late replicate revocation,
+  reload/logout and market changes, active reply up to 600s and
+  unchanged normal snapshot processing. No automatic retries.
 - [ ] Verify 0.12.4 session-only /kami auctions scanlog: copy works after
   closing the AH; a new accepted scan replaces the old log and clears
   its visible copy. Reload/logout discard log and missing-ID baseline.

@@ -536,7 +536,8 @@ function Module:UpdateControls()
     local remaining = self:FullScanRemaining()
     Components:SetButtonText(frame.scanButton, remaining > 0
         and string.format("Full scan %d:%02d",
-            math.floor(remaining / 60), remaining % 60) or "Full scan")
+            math.floor(remaining / 60), remaining % 60)
+        or self:FullScanRetryAvailable() and "Retry full scan" or "Full scan")
     frame.scanButton:SetEnabled(ready == true and remaining == 0
         and self:GetMarketKey() ~= nil)
     frame.back:SetShown(self.page == "Browse" and self.detailItem ~= nil

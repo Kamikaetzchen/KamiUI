@@ -238,10 +238,16 @@ listings; cancellation remains available in the native AH.
   Native events are shared
   observations, not unique request IDs; the API exposes no download
   percentage or auction IDs. No per-listing success logs or additional
-  server requests. Purchase/debug settings and normal searches unchanged.
-  The conservative local account-wide 900-second cooldown
-  starts at request submission. Other addons may have used the server
-  cooldown; local readiness alone cannot prove a full scan is permitted.
+  server requests during local rereads. Purchase/debug settings and
+  normal searches unchanged. The local account-wide 900-second cooldown
+  starts at each submission. After 180 seconds without any native
+  activity, with an unchanged readable buffer and native readiness,
+  abort and permit one manual Retry full scan. Consume the session-only
+  permit on submission; a late replicate update revokes it. A silent
+  retry also stops after 180 seconds, but retains the full cooldown.
+  Reload/logout discard the permit, not the persisted cooldown. Other
+  addons may have used the server cooldown; silence and readiness do
+  not prove that the server did not receive the request.
 - One active query at a time; require native readiness and at most
   100 local attempts (including browse, pagination and replicate) per
   rolling minute. No fixed minimum request interval. The Forever
@@ -260,9 +266,11 @@ listings; cancellation remains available in the native AH.
   separate 300-second local read budget (up to 90 seconds per settle
   stage within that budget). Commit of captured data runs in finite
   local batches independent of subsequent buffer changes. Its
-  timeout or rejection preserves the cooldown but no longer locks
-  Browse/detail queries, which use separate result channels. Late
-  replicate events are ignored when no full scan owns them.
+  timeout or rejection preserves the cooldown except for the bounded
+  manual silent-timeout retry described above. Browse/detail queries
+  remain available through their separate result channels. A late
+  replicate update revokes an unused retry permit; no request token
+  distinguishes a delayed first reply from a reply to the retry.
   Uncertain browse/detail replies still require reopening the AH.
   Exception: one read-only retry after 500ms for a native drop of the
   initial post-purchase-failure detail refresh, only when there is no

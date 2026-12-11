@@ -4,6 +4,7 @@ local Clock = GetTimePreciseSec or GetTime
 
 local COOLDOWN = 900
 local FULL_REPLY_TIMEOUT = 600
+local FULL_SILENT_TIMEOUT = 180
 local FULL_READ_TIMEOUT = 300
 local FULL_METADATA_TIMEOUT = 60
 local FULL_PROGRESS_WINDOW = 10
@@ -121,9 +122,23 @@ local function ReadableTable(value)
     return UI:CanAccessValue(value) and type(value) == "table"
 end
 
+local function FullCooldownRemaining()
+    local last = Module:GetDatabase().lastFullRequest
+    return math.max(0, COOLDOWN - (Module:Now() - last))
+end
+
+-- A silent timeout permits one manual exception to the local cooldown.
+-- Keep the permit in memory, bound to the original request and market.
+-- Never clear the persisted cooldown or assume the server did not receive it.
+function Module:FullScanRetryAvailable()
+    local retry = self.fullScanRetry
+    return retry ~= nil and FullCooldownRemaining() > 0
+        and retry.requestAt == self:GetDatabase().lastFullRequest
+        and retry.scope == self:GetMarketKey()
+end
+
 function Module:FullScanRemaining()
-    local last = self:GetDatabase().lastFullRequest
-    return math.max(0, COOLDOWN - (self:Now() - last))
+    return self:FullScanRetryAvailable() and 0 or FullCooldownRemaining()
 end
 
 function Module:HasRequestBudget(reserved)
@@ -290,6 +305,7 @@ function Module:StartJob(kind, query, delay)
     }
     self.job = job
     if kind == "full" then
+        job.manualRetry = self:FullScanRetryAvailable()
         local getMetadata = C_AddOns and C_AddOns.GetAddOnMetadata
             or GetAddOnMetadata
         local version = UI:SafeCall(getMetadata, "KamiUI_Auctions", "Version")
@@ -308,8 +324,9 @@ function Module:StartJob(kind, query, delay)
         job.debugPhaseTimes, job.debugEvents, job.debugFailures = {}, {}, {}
         job.debugNextProgress = now + FULL_TRACE_INTERVAL
         FullPhase(job, now)
-        FullTrace(job, "manual request; reply/read limits="
-            .. FULL_REPLY_TIMEOUT .. "/" .. FULL_READ_TIMEOUT
+        FullTrace(job, (job.manualRetry and "manual retry (1/1)"
+            or "manual request") .. "; silent limit=" .. FULL_SILENT_TIMEOUT
+            .. "s; reply/read limits=" .. FULL_REPLY_TIMEOUT .. "/" .. FULL_READ_TIMEOUT
             .. "s; settle limit=" .. FULL_SETTLE_TIMEOUT
             .. "s; metadata limit=" .. FULL_METADATA_TIMEOUT
             .. "s; progress window=" .. FULL_PROGRESS_WINDOW
@@ -1518,8 +1535,14 @@ function Module:GetFullScanStatus()
     if job.phase == "ready" then
         return prefix .. "Waiting for native request readiness"
     elseif job.phase == "reply" then
+        local silent = not job.replyActivity and not job.nativeSent
+            and not job.acknowledged and not job.dirty
+            and now < job.sentAt + FULL_SILENT_TIMEOUT
+        local deadline = silent and (job.sentAt + FULL_SILENT_TIMEOUT)
+            or job.deadline
         return prefix .. "Waiting for server snapshot ("
-            .. DurationText(job.deadline - now) .. " left)"
+            .. DurationText(deadline - now)
+            .. (silent and " to silence check)" or " left)")
     elseif job.phase == "settle" then
         return prefix .. "Receiving / settling: "
             .. (job.count >= 0 and tostring(job.count) .. " listings" or "waiting for count")
@@ -1565,6 +1588,30 @@ function Module:Pump(job)
         self:FinishJob(job, "Market changed; scan discarded.", job.sent)
         return
     end
+    if job.kind == "full" and job.phase == "reply"
+        and now >= job.sentAt + FULL_SILENT_TIMEOUT
+        and not job.silenceChecked then
+        job.silenceChecked = true
+        local count = FullCount()
+        if not job.replyActivity and not job.nativeSent
+            and not job.acknowledged and not job.dirty
+            and count ~= nil and count == job.previousCount
+            and self:GetNativeRequestReady() == true then
+            FullTrace(job, "180s silence; no native events or buffer change")
+            if not job.manualRetry then
+                self.fullScanRetry = {
+                    requestAt = job.requestAt, scope = job.scope,
+                }
+                self:FinishJob(job,
+                    "No response after 3 minutes. Manual retry available.")
+            else
+                self:FinishJob(job,
+                    "Retry received no response. Full scan cooldown retained.")
+            end
+            return
+        end
+        FullTrace(job, "silence check: retaining normal reply deadline")
+    end
     if job.deadline and now > job.deadline then
         if job.kind == "full" then
             FullTrace(job, "phase deadline reached; nativeSent="
@@ -1593,6 +1640,12 @@ function Module:Pump(job)
         job.notBefore = nil
         if not self:CanRequest(job.sniper and 2 or 0) then
             self:Wake(job, job.sniper and 0.025 or 0.05)
+            return
+        end
+        if job.kind == "full" and job.manualRetry
+            and FullCooldownRemaining() > 0
+            and not self:FullScanRetryAvailable() then
+            self:FinishJob(job, "Retry no longer available. Cooldown retained.")
             return
         end
         local page = job.phase == "page"
@@ -1636,10 +1689,14 @@ function Module:Pump(job)
         else
             -- Keep the local account-wide cooldown even when a call
             -- errors: a throwing call may already have reached the server.
-            self:GetDatabase().lastFullRequest = self:Now()
+            -- Consume the retry permit before calling the native API.
+            self.fullScanRetry = nil
+            job.requestAt = self:Now()
+            self:GetDatabase().lastFullRequest = job.requestAt
+            job.previousCount = FullCount()
             FullPhase(job, now)
             FullTrace(job, "calling ReplicateItems; previous buffer count="
-                .. tostring(FullCount()))
+                .. tostring(job.previousCount))
             local err
             ok, err = Send("ReplicateItems")
             FullTrace(job, "ReplicateItems returned; pcall=" .. tostring(ok)
@@ -1967,6 +2024,7 @@ UI:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED",
 local function FullEvent(event)
     local job = Module.job
     if not job or job.kind ~= "full" then return end
+    if job.phase == "reply" and job.sent then job.replyActivity = true end
     local events = job.debugEvents
     events[event] = (events[event] or 0) + 1
     local count = events[event]
@@ -1980,6 +2038,11 @@ local function FullEvent(event)
 end
 
 UI:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE", function()
+    -- A late replicate event can be evidence that the first request ran.
+    if Module.fullScanRetry then
+        Module.fullScanRetry = nil
+        if Module.UpdateControls then Module:UpdateControls() end
+    end
     FullEvent("REPLICATE_ITEM_LIST_UPDATE")
     Signal("full")
 end)

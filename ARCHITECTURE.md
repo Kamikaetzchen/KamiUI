@@ -141,7 +141,12 @@ cooldown, reads the 0-based replicate buffer in time-budgeted chunks,
 and records local observations separately from daily references. Same-count replicate updates can indicate item metadata
 loading, not structural changes; do not interrupt harvest or reset
 the count-settle timer. A changed count or raw-row sample mismatch
-triggers at most two local rereads, never new ReplicateItems requests.
+triggers at most two local rereads, never new ReplicateItems requests
+within a read pass. A separate manual retry is allowed once after a
+180s silent reply timeout with unchanged readable buffer and native
+readiness. The permit is session-only and tied to market/request time;
+consume it at submission, revoke it on late replicate updates. Keep the
+persisted 900s cooldown from each submission; no automatic retry.
 Keep up to 16 distributed samples (item ID, stack count, raw buyout);
 check periodically and before commit. Sampling is not proof of
 immutability. Retry unresolved indices strictly for up to 60s or
@@ -162,7 +167,8 @@ a prior-14-day EMA (alpha .25, at least three distinct days, exclude
 today). Missing days do not generate observations. Estimated references
 are not live quotes or purchase authorization. Stable captured data
 can be committed independently of subsequent native updates. A full
-scan has separate 600s reply and 300s read budgets; settling is bounded
+scan has separate 600s reply and 300s read budgets; the silent 180s
+check may end the reply phase early. Settling is bounded
 within the read budget. Render phase and progress at the normal UI
 update cadence rather than refreshing the whole UI per chunk.
 Temporary manual-full-scan traces report elapsed phases, native event
