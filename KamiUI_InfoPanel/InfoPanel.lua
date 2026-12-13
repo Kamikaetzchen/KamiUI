@@ -1002,7 +1002,23 @@ local function ShowClockTooltip(owner)
         1, 1, 1,
         0.82, 0.82, 0.82
     )
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Left-click: Calendar", 0.75, 0.75, 0.75)
+    GameTooltip:AddLine("Right-click: Stopwatch", 0.75, 0.75, 0.75)
     GameTooltip:Show()
+end
+
+local function ToggleClockWindow(mouseButton)
+    if mouseButton == "LeftButton" then
+        -- The native bootstrap loads Blizzard_Calendar on demand.
+        if ToggleCalendar then ToggleCalendar() end
+    elseif mouseButton == "RightButton" then
+        -- Load the native stopwatch without opening the clock settings.
+        if not Stopwatch_Toggle and TimeManager_LoadUI then
+            TimeManager_LoadUI()
+        end
+        if Stopwatch_Toggle then Stopwatch_Toggle() end
+    end
 end
 
 local function ShowSpeedTooltip(owner)
@@ -1162,8 +1178,9 @@ local function CreatePanel()
     local hoverFrames = {}
 
     for key, showTooltip in pairs(tooltipHandlers) do
+        local clickable = key == "bags" or key == "clock"
         local hover = CreateFrame(
-            key == "bags" and "Button" or "Frame", nil, content)
+            clickable and "Button" or "Frame", nil, content)
         hover:SetSize(Layout.SLOT_WIDTHS[key], Layout.HEIGHT)
         hover:SetPoint("CENTER", texts[key], "CENTER", 0, 0)
         hover:SetFrameLevel(content:GetFrameLevel() + 10)
@@ -1178,6 +1195,11 @@ local function CreatePanel()
                 elseif mouseButton == "RightButton" then
                     DeleteCheapestJunkStack("full")
                 end
+            end)
+        elseif key == "clock" then
+            hover:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+            hover:SetScript("OnClick", function(_, mouseButton)
+                ToggleClockWindow(mouseButton)
             end)
         end
         hoverFrames[key] = hover

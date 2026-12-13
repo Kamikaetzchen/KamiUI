@@ -439,6 +439,11 @@ side insets, with matching 22 x 22 character and close buttons.
 
 ### InfoPanel rollout
 
+The existing clock cell opens/closes Blizzard's calendar on left-click
+and native stopwatch on right-click, using their load-on-demand helpers.
+Keep the local/server time tooltip and add click hints. Preserve the clock
+icon, width and other cells; no extra minimap button or custom timer.
+
 The top-screen InfoPanel is a wide downward-facing metallic tab. Keep
 its existing height, approximately the same total width, text layout
 and dark translucent fill. Replace the full-height 60-degree sloping

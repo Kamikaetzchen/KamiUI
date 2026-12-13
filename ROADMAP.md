@@ -56,6 +56,10 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
+- [ ] Verify InfoPanel 0.1.11 clock left-click calendar and right-click
+  stopwatch toggles, including first load and repeated clicks. Preserve
+  local/server time hover and other InfoPanel actions.
+
 - [ ] Verify 0.15.2 Auctions / 0.4.3 Tooltips shared smooth price
   comparison gradient at 25/62.5/100/137.5/175%, clamped endpoints,
   unknown references, reused list rows, pinned Usual and Shift stacks.
