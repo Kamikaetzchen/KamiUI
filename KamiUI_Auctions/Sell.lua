@@ -987,8 +987,8 @@ function Module:UpdateSellControls()
             local percent = usual and usual > 0
                 and math.floor(tier.price / usual * 100 + 0.5)
             row.cells.percent:SetText(percent and (percent .. "%") or "-")
-            row.cells.percent:SetTextColor(Styles:GetColorChannels(
-                percent and percent < 100 and Palette.success or Palette.text))
+            Styles:SetTextColor(row.cells.percent,
+                self:PricePercentColor(percent))
             row:SetEnabled(editable == true)
         end
     end
@@ -1022,6 +1022,8 @@ function Module:UpdateSellControls()
     reference.price = usual and usual > 0 and usual or nil
     reference.priceLabel:SetText(self:Money(reference.price))
     reference.percent:SetText(reference.price and "100%" or "-")
+    Styles:SetTextColor(reference.percent,
+        self:PricePercentColor(reference.price and 100))
     reference.selected:SetShown(reference.price ~= nil
         and (panel.priceBase and panel.priceSource == "usual"
             and panel.priceBase == reference.price

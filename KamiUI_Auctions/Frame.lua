@@ -300,9 +300,8 @@ function Module:RenderRows()
             local percent = usual and data.price > 0
                 and math.floor(data.price / usual * 100 + 0.5)
             row.cells.percent:SetText(percent and (percent .. "%") or "-")
-            local color = percent and percent < 100 and Palette.success
-                or Palette.text
-            row.cells.percent:SetTextColor(Styles:GetColorChannels(color))
+            Styles:SetTextColor(row.cells.percent,
+                self:PricePercentColor(percent))
         end
     end
     frame.counter:SetText(#rows == 0 and "0 results" or string.format(

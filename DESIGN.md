@@ -759,6 +759,13 @@ range of a selected healing or offensive spell.
 
 ### Auction item prices
 
+Use one shared RGB interpolation for % of Usual in Browse, History,
+Sell (including the pinned reference) and item tooltips. Equally spaced
+stops: 25% blue (#2992FF), 62.5% difficulty green, 100% difficulty
+yellow, 137.5% difficulty orange, 175% difficulty red. Clamp outside
+this range and use muted text for unknown references. Color the rounded
+displayed percentage only; do not change price calculations.
+
 Show one item tooltip line: AH Price: 33s39c (155% of 21s50c).
 Hold Shift over a concrete live or cached Bags/Bank stack to show
 AH Price (10x): 3g33s90c (155% of 2g15s), using its actual count.

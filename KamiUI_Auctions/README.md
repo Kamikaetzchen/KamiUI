@@ -11,6 +11,10 @@ listings; cancellation remains available in the native AH.
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
   and History. All four tabs are operational.
+  Browse, History, Sell and item tooltips share a linear RGB gradient
+  for the displayed rounded percentage of Usual: blue at 25%, green
+  at 62.5%, yellow at 100%, orange at 137.5%, red at 175%. Clamp outside
+  the endpoints; unknown references remain muted.
   The shared dark-metallic frame, buttons, tabs and search input
   use a class-independent gold tint (#FFD700),
   matching the gold currency suffix. The shared four-unit scrollbar

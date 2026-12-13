@@ -92,6 +92,31 @@ function Module:Money(value)
     return c .. copper
 end
 
+-- Evenly spaced price comparison gradient, clamped outside 25-175%.
+-- Use the same rounded percentage for the displayed number and color.
+local PRICE_COLOR_STOPS = {
+    { 41 / 255, 146 / 255, 1, 1 }, -- Blue at 25%.
+    UI.Palette.difficulty.easy,    -- Green at 62.5%.
+    UI.Palette.difficulty.normal,  -- Yellow at 100%.
+    UI.Palette.difficulty.hard,    -- Orange at 137.5%.
+    UI.Palette.difficulty.veryHard, -- Red at 175%.
+}
+
+function Module:PricePercentColor(percent)
+    if not self:IsNumber(percent) then return UI.Palette.muted end
+    local position = math.max(0, math.min(4, (percent - 25) / 37.5))
+    local index = math.min(4, math.floor(position) + 1)
+    local fraction = position - (index - 1)
+    local ar, ag, ab = UI.Styles:GetColorChannels(PRICE_COLOR_STOPS[index])
+    local br, bg, bb = UI.Styles:GetColorChannels(PRICE_COLOR_STOPS[index + 1])
+    return {
+        ar + (br - ar) * fraction,
+        ag + (bg - ag) * fraction,
+        ab + (bb - ab) * fraction,
+        1,
+    }
+end
+
 -- Use native quality colors, falling back to the shared text color.
 -- Cached imported history may not contain quality metadata yet.
 function Module:ItemRarityColor(quality, item)

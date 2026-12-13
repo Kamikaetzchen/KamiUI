@@ -2000,8 +2000,7 @@ local function FormatAuctionPrice(auctions, latest, usual, count)
         .. AuctionMoney(auctions, latest * count)
     if auctions:IsNumber(usual) and usual > 0 then
         local percent = math.floor(latest / usual * 100 + 0.5)
-        local color = percent < 100 and Palette.success
-            or percent > 100 and Palette.difficulty.veryHard or Palette.text
+        local color = auctions:PricePercentColor(percent)
         text = text .. " (" .. Colorize(percent .. "%", color)
             .. " of " .. AuctionMoney(auctions, usual * count) .. ")"
     end

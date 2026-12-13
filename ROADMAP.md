@@ -56,6 +56,11 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
+- [ ] Verify 0.15.2 Auctions / 0.4.3 Tooltips shared smooth price
+  comparison gradient at 25/62.5/100/137.5/175%, clamped endpoints,
+  unknown references, reused list rows, pinned Usual and Shift stacks.
+  Owner approved the evenly spaced gradient preview.
+
 - [ ] Verify 0.14.2 Sell Match Price / Undercut toggle between Refresh
   and Clear, selected market and pinned Usual row as source (1c/1s),
   noncompounding toggles, retained highlights, manual price edits,
