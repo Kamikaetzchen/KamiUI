@@ -10,17 +10,38 @@ Module.providerOrder = {}
 
 local Layout = UI.Layout.ObjectiveTracker
 
-local OBJECTIVE_DATABASE_DEFAULTS = {
-    minimized = false,
-    heightLimited = true,
-    collapsedSections = {},
-}
+local characterDatabase
 
 local function GetDatabase()
-    return UI:GetDatabase(
-        "objectiveTracker",
-        OBJECTIVE_DATABASE_DEFAULTS
-    )
+    return characterDatabase
+end
+
+local function LoadCharacterDatabase(key)
+    local root = UI:GetDatabase("objectiveTracker", { characters = {} })
+    local db = root.characters[key]
+    if type(db) == "table" then
+        db.collapsedSections = db.collapsedSections or {}
+        return db
+    end
+
+    -- Preserve the former account settings as a first-visit template.
+    -- Copy nested tables so subsequent changes never affect other chars.
+    db = {
+        minimized = root.minimized == true,
+        heightLimited = root.heightLimited ~= false,
+        collapsedSections = {},
+    }
+    for id, collapsed in pairs(root.collapsedSections or {}) do
+        db.collapsedSections[id] = collapsed == true
+    end
+    if type(root.position) == "table" then
+        db.position = {}
+        for field, value in pairs(root.position) do
+            db.position[field] = value
+        end
+    end
+    root.characters[key] = db
+    return db
 end
 
 local function SavePosition(frame)
@@ -1327,8 +1348,14 @@ function Module:Initialize()
         return
     end
 
+    -- Wait for the canonical GUID instead of writing to a fallback name.
+    local key = UI:GetCharacterGUIDKey()
+    if not key then
+        C_Timer.After(1, function() Module:Initialize() end)
+        return
+    end
+    characterDatabase = LoadCharacterDatabase(key)
     self.initialized = true
-    GetDatabase()
     self.frame = CreateFrameUI()
 
     -- Update only the visible timer text, including during combat.

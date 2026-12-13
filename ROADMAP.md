@@ -277,6 +277,9 @@ They do not require reopening completed design or implementation work.
   health/power bars, range fade, hostile switches, removal and combat.
   Verify the 50-unit upward anchor shift. Existing party/target
   aura icon behavior must remain unchanged.
+- [ ] Verify ObjectiveTracker 0.1.7 per-character position, minimized
+  state, height mode and collapsed sections across character switches and
+  reloads. Check independent migration from legacy account preferences.
 - [ ] Bags/Bank: check deferred layout after new loot enters visible
   native slots during combat. Verify equipment-set membership changes
   and deduplication. Check explicit profession/utility bonuses versus

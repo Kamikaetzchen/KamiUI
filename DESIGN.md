@@ -484,6 +484,11 @@ CURSOR_UPDATE (unsupported in Forever).
 
 ### Compact and native windows
 
+Objective Tracker position, minimized state, height mode and collapsed
+sections are per character (canonical GUID). On first visit copy the
+former account-wide preferences independently; retain the old values as
+a migration template. Subsequent changes affect only the current character.
+
 Use the metallic style for Targets, meter controls, objective tracker
 buttons, chat tabs, loot slots, tooltips and map/quest chrome. Keep compact
 HUD control sizes and existing meter bar geometry. Preserve native map
