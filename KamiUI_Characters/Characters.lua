@@ -1534,6 +1534,17 @@ local function IsStatVisibleForPlayer(stat, spec, role, primaryStat)
     return true
 end
 
+-- Native spell school indices (not Enum.Damageclass), as used by
+-- PaperDollFrame_SetSpellPower and CharacterSpellBonusDamage_OnEnter.
+local SPELL_DAMAGE_SCHOOLS = {
+    { id = 2, name = "Holy", color = { 1, 0.90, 0.50 } },
+    { id = 3, name = "Fire", color = { 1, 0.50, 0.19 } },
+    { id = 4, name = "Nature", color = { 0.30, 0.86, 0.30 } },
+    { id = 5, name = "Frost", color = { 0.50, 0.81, 1 } },
+    { id = 6, name = "Shadow", color = { 0.69, 0.50, 1 } },
+    { id = 7, name = "Arcane", color = { 1, 0.50, 0.84 } },
+}
+
 local function GetNativeStatLayout()
     if type(PAPERDOLL_STATCATEGORIES) ~= "table"
         or type(PAPERDOLL_STATINFO) ~= "table"
@@ -1584,6 +1595,16 @@ local function GetNativeStatLayout()
                             or stat.stat == "RANGED_DAMAGE"
                         ) and stat.hideAt or nil,
                     }
+                    if stat.stat == "SPELLPOWER"
+                        and category.categoryName == STAT_CATEGORY_MODIFIERS
+                    then
+                        for _, school in ipairs(SPELL_DAMAGE_SCHOOLS) do
+                            rows[#rows + 1] = {
+                                statID = "spell_school_" .. school.id,
+                                spellSchool = school,
+                            }
+                        end
+                    end
                 end
             end
 
@@ -1649,9 +1670,34 @@ UpdateStatsPane = function(frame)
 
     Module.nativeStatsPending = nil
     local _, _, isCurrent = Module:GetViewedCharacter()
+    -- Snapshot the successful native Spell Damage row in this render only.
+    -- Never use player school bonuses for a cached character.
+    local schoolDamage, minimumDamage
 
     pane:RenderStatLayout(GetNativeStatLayout(), function(row, data)
         row.statData = data
+
+        if data.spellSchool then
+            row.spellSchoolValue = nil
+            row.spellSchoolBonus = nil
+            local school = data.spellSchool
+            local amount = schoolDamage and schoolDamage[school.id]
+            if not isCurrent or not UI:CanAccessValue(amount)
+                or type(amount) ~= "number" or amount == minimumDamage then
+                return false
+            end
+            local name = _G["DAMAGE_SCHOOL" .. school.id] or school.name
+            row.label:ClearAllPoints()
+            row.label:SetPoint("LEFT", 8, 0)
+            row.label:SetText(name .. " Damage")
+            Styles:SetTextColor(row.label, school.color)
+            Styles:SetTextColor(row.value, school.color)
+            row.value:SetText(BreakUpLargeNumbers
+                and BreakUpLargeNumbers(amount) or tostring(amount))
+            row.spellSchoolValue = amount
+            row.spellSchoolBonus = amount - minimumDamage
+            return true
+        end
 
         if data.statKey == "MOVESPEED" then
             -- Only this row needs live polling. The timer runs while visible
@@ -1738,6 +1784,31 @@ UpdateStatsPane = function(frame)
 
         row.label:SetText(label:gsub(":%s*$", ""))
 
+        if isCurrent and data.statKey == "SPELLPOWER" then
+            local minimum = proxy.minModifier
+            local bonuses = proxy.bonusDamage
+            if UI:CanAccessValue(minimum) and type(minimum) == "number"
+                and UI:CanAccessValue(bonuses) and type(bonuses) == "table"
+            then
+                -- The native provider has already computed the effective
+                -- values. Reject an incomplete or restricted school set.
+                local values = {}
+                local valid = true
+                for _, school in ipairs(SPELL_DAMAGE_SCHOOLS) do
+                    local amount = bonuses[school.id]
+                    if not UI:CanAccessValue(amount)
+                        or type(amount) ~= "number" then
+                        valid = false
+                        break
+                    end
+                    values[school.id] = amount
+                end
+                if valid then
+                    schoolDamage, minimumDamage = values, minimum
+                end
+            end
+        end
+
         if isCurrent then
             row.value:SetText(
                 type(display) == "string" and display or "-"
@@ -1797,6 +1868,19 @@ ShowStatTooltip = function(row)
     local _, _, isCurrent = Module:GetViewedCharacter()
 
     if not isCurrent then
+        return
+    end
+
+    if data.spellSchool then
+        if row.spellSchoolValue == nil then return end
+        GameTooltip:SetOwner(row, "ANCHOR_CURSOR_RIGHT")
+        local r, g, b = Styles:GetColorChannels(data.spellSchool.color)
+        GameTooltip:SetText(row.label:GetText(), r, g, b)
+        GameTooltip:AddLine("Total bonus damage: "
+            .. tostring(row.spellSchoolValue), 1, 1, 1)
+        GameTooltip:AddLine("Above Spell Damage: +"
+            .. tostring(row.spellSchoolBonus), 0.7, 0.7, 0.7)
+        GameTooltip:Show()
         return
     end
 

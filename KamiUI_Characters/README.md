@@ -1,5 +1,16 @@
 # KamiUI - Characters
 
+## Spell school damage
+
+Under Modifiers, retain the native Spell Damage and Spell Healing rows.
+Below Spell Damage, show indented, school-colored total bonus damage for
+Holy, Fire, Nature, Frost, Shadow and Arcane when the value differs from
+Blizzard's displayed minimum. Read the current successful native stat
+proxy's bonusDamage/minModifier values; do not sum gear, talents or buffs.
+The tooltip shows the total and the extra bonus above Spell Damage.
+Hide school rows for cached characters and unavailable/restricted values;
+retain the existing deferred native stat refresh and combat guards.
+
 ## Enchant replacement
 
 Select an enchant normally, then Shift-left-click a live equipped item
