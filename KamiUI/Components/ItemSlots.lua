@@ -1095,13 +1095,24 @@ function Components:ClearNativeContainerSearch()
     end
 end
 
--- Search uses Blizzard's own item name, class and subclass strings.
--- Item links work for both live inventory and cached characters; the instant
--- API supplies category names even when regular GetItemInfo is not cached.
+-- Search uses Blizzard's item name, class, subclass and equipment slot.
+-- Item links work for live inventory and cached characters; the instant
+-- API supplies category and slot data even without cached GetItemInfo.
 local function SearchFieldMatches(value, needle)
     return UI:CanAccessValue(value)
         and type(value) == "string"
         and string.find(string.lower(value), needle, 1, true) ~= nil
+end
+
+-- Equip locations are tokens such as INVTYPE_HAND, not display text.
+-- Resolve the native label (e.g. Hands) without matching raw token names.
+local function SearchEquipSlotMatches(equipLoc, needle)
+    if not UI:CanAccessValue(equipLoc) or type(equipLoc) ~= "string"
+        or equipLoc == "INVTYPE_NON_EQUIP"
+        or not equipLoc:match("^INVTYPE_[A-Z0-9_]+$") then
+        return false
+    end
+    return SearchFieldMatches(_G[equipLoc], needle)
 end
 
 -- Cached item info can be absent even when an inventory snapshot still
@@ -1131,13 +1142,15 @@ function Components:ItemMatchesSearch(itemName, itemLink, search)
         return false
     end
 
-    if GetItemInfo then
-        local ok, name, _, _, _, _, itemType, itemSubType =
-            pcall(GetItemInfo, item)
+    local getInfo = GetItemInfo or (C_Item and C_Item.GetItemInfo)
+    if getInfo then
+        local ok, name, _, _, _, _, itemType, itemSubType, _, equipLoc =
+            pcall(getInfo, item)
         if ok and (
             SearchFieldMatches(name, needle)
             or SearchFieldMatches(itemType, needle)
             or SearchFieldMatches(itemSubType, needle)
+            or SearchEquipSlotMatches(equipLoc, needle)
         ) then
             return true
         end
@@ -1146,18 +1159,18 @@ function Components:ItemMatchesSearch(itemName, itemLink, search)
     local getInstant = GetItemInfoInstant
         or (C_Item and C_Item.GetItemInfoInstant)
     if getInstant then
-        local ok, _, itemType, itemSubType =
+        local ok, _, itemType, itemSubType, equipLoc =
             pcall(getInstant, item)
         if ok and (
             SearchFieldMatches(itemType, needle)
             or SearchFieldMatches(itemSubType, needle)
+            or SearchEquipSlotMatches(equipLoc, needle)
         ) then
             return true
         end
     end
 
-    -- The only intentional text sources are the item name and its category.
-    -- Avoid matching item IDs or hexadecimal colour codes in raw hyperlinks.
+    -- Match display text only, not IDs, raw slot tokens or hyperlink codes.
     return false
 end
 

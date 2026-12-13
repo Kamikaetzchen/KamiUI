@@ -282,6 +282,9 @@ They do not require reopening completed design or implementation work.
   and deduplication. Check explicit profession/utility bonuses versus
   mere requirements. Active item cooldowns are confirmed in Bags;
   Bank cooldown display has not been tested separately.
+  Verify 0.2.55 shared equipment-slot search (Hands, Chest, Finger)
+  in live/cached Bags, Bank and Account; preserve name/category matches,
+  clearing search and dimming of nonmatches with missing metadata.
   Check delayed item data and category precedence for Recipes, Cooking,
   Junk and Gear. Verify Tools classification, compact collapsed width
   and persistence in live/cached Bags; raw rods and reagents must stay

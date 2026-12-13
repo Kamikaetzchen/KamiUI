@@ -240,7 +240,11 @@ window, tab and close-button frames with a neutral translucent fill.
 Only individual character rows use class tints. Preserve native item
 interactions, cached snapshots, search dimming, XP bars and
 checkboxes. Bags/Bank header search uses the shared metallic input;
-popup surfaces and native bank purchases remain separate work.
+match item names, native class/subclass and equipment slot labels
+(e.g. Hands, Chest, Finger) through the same shared matcher used by
+Account's item finder. Use the instant item-info fallback for cached
+items; preserve case-insensitive substring matching and search dimming.
+Popup surfaces and native bank purchases remain separate work.
 
 Inventory retains its combined bag grid with a collapsible Utility
 section (formerly Utility Gear / Riding Gear). Match AutoEquipment mount and Argent
