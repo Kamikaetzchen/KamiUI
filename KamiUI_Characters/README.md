@@ -1,6 +1,6 @@
 # KamiUI - Characters
 
-## WoWDB export (0.6.0)
+## WoWDB export (0.7.0)
 
 Export beside the header close button copies a live character snapshot into
 an independently selectable text window. Copy JSON with Ctrl+A / Ctrl+C,
@@ -10,7 +10,12 @@ reads abort the export rather than silently clearing a slot. The version 1
 payload includes GUID, name, class, level, realm, race, build, all 19 planner
 slots (explicit nulls for empty slots), item strings, observed primary stats
 and form index. Ammo, talents, buffs, and rating profiles are deferred.
-Observed stats are not gear-only values. In-game verification pending.
+Observed stats are not gear-only values. Version 2 additionally exports
+item ID/count lists for bags and bank from KamiUIDB for the current GUID.
+Refresh bags using the existing module, reuse the last bank snapshot, and
+include worn bags without counting contents twice. Null means no cache;
+empty lists mean a known empty location. Re-export and paste to update
+Current Gear and ownership. No background sync. In-game verification pending.
 
 ## Spell school damage
 

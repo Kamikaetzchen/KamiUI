@@ -21,6 +21,10 @@ A planned test is not a confirmed bug.
 
 ## WoWDB integration
 
+- [ ] Verify Characters 0.7.0 export v2: existing bag/bank indexes, counts,
+  duplicate items, worn bags, absent cache and re-export after acquiring,
+  moving or removing gear. Use last bank snapshot without age checks.
+
 - [ ] Verify Characters 0.6.0 live export beside the close button, full
   selection/copy, GUID, all occupied and empty slots, enchants in item
   strings, combat and incomplete-data rejection, cached character view,

@@ -48,6 +48,47 @@ local function Number(value)
     return "null"
 end
 
+-- Reuse the Bags module's coherent per-character snapshots. No bank
+-- access is needed; bankItems remains the last saved bank inventory.
+local function InventoryCounts(index, wornBags)
+    if type(index) ~= "table" then return "null" end
+    local counts = {}
+    local function Add(id, count)
+        if type(id) == "number" and id > 0 and id == math.floor(id)
+            and type(count) == "number" and count > 0
+            and count == math.floor(count) then
+            counts[id] = (counts[id] or 0) + count
+        end
+    end
+    for id, count in pairs(index) do Add(id, count) end
+    for _, item in ipairs(wornBags or {}) do
+        Add(item.itemID, item.count or 1)
+    end
+    local ids, entries = {}, {}
+    for id in pairs(counts) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, id in ipairs(ids) do
+        entries[#entries + 1] = '{"itemId":' .. Number(id)
+            .. ',"count":' .. Number(counts[id]) .. '}'
+    end
+    return "[" .. table.concat(entries, ",") .. "]"
+end
+
+local function CaptureInventory(guid)
+    local bags = UI:GetModule("Bags")
+    if bags and bags.SaveCurrentCharacter then
+        UI:SafeCall(bags.SaveCurrentCharacter, bags)
+    end
+    local db = KamiUIDB and KamiUIDB.bags
+    local cached = db and db.characters and db.characters[guid]
+    if not cached then
+        return '{"bags":null,"bank":null}'
+    end
+    return '{"bags":' .. InventoryCounts(cached.items, cached.equippedBags)
+        .. ',"bank":' .. InventoryCounts(cached.bankItems,
+            cached.bank and cached.bank.equippedBags) .. '}'
+end
+
 local function Capture()
     if InCombatLockdown and InCombatLockdown() then
         return nil, "Export after combat."
@@ -113,7 +154,7 @@ local function Capture()
     return table.concat({
         "{",
         '  "format": "wowdb-character",',
-        '  "version": 1,',
+        '  "version": 2,',
         '  "character": {',
         '    "guid": ' .. Quote(guid) .. ',',
         '    "name": ' .. Quote(name) .. ',',
@@ -125,6 +166,7 @@ local function Capture()
         '  "clientBuild": ' .. Quote(Text(version) .. "." .. Text(build)) .. ',',
         '  "observedStats": {' .. table.concat(stats, ",") .. '},',
         '  "formIndex": ' .. (formOK and Number(form) or "null") .. ',',
+        '  "inventory": ' .. CaptureInventory(guid) .. ',',
         '  "equipment": {',
         table.concat(equipment, ",\n"),
         "  }",
