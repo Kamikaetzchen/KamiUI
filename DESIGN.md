@@ -61,7 +61,10 @@ explicit unlock confirmation, visible warnings and nonoverlapping totals. Browse
 the search controls. Open this view on each new AH visit; accepted
 searches switch back to results. It has two equal-width
 independently scrollable lists: Bookmarks on the left and non-bookmarked
-Recent searches on the right. Left-click repeats; right-click moves
+Recent searches on the right. Use the full sidebar-height content area
+(no chart or purchase bar), with 19 complete 21-unit rows per column,
+matching scrollbar height and an individual range counter below each list.
+Left-click repeats; right-click moves
 between lists. Display exact terms as rarity-colored [Item Name], with
 unknown/ambiguous names and free-text terms in muted gray. Preserve
 original expressions for replay, including /exact and combined terms.

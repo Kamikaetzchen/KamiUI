@@ -46,8 +46,9 @@ A planned test is not a confirmed bug.
 - [ ] Verify Auctions 0.19.2 packed SavedVariables in Forever: legacy
   migration, login/reload/logout, full scan, price history and cooldown
   persistence, corrupted snapshot preservation and normal AH actions.
-  Offline codec and full-data migration round-trip verified; in-game
-  validation pending.
+  Offline codec and full-data migration round-trip verified. Owner
+  confirmed initial in-game login and price history/chart after offline
+  migration; reload/logout and remaining cases pending.
 
 ### Current handoff (2026-12-10)
 
@@ -72,6 +73,9 @@ timing bookkeeping; /kami auctions debug retains purchase traces
 and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
+
+- [ ] Verify 0.19.3 Bookmarks / Recent searches: 19 complete rows per
+  column, scroll to the final entry, counts and replay/bookmark actions.
 
 - [ ] Verify Auctions 0.16.0 native category browser: empty-name Containers
   / Standard Containers / Bag, armor slots, name + category, pagination,

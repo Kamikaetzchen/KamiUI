@@ -758,8 +758,11 @@ function Module:SetPage(page)
     if page == "Auctions" then self:RequestOwnedAuctions() end
 end
 
-local SEARCH_HISTORY_ROWS = 10
-local SEARCH_HISTORY_HEIGHT = 23
+local SEARCH_HISTORY_HEIGHT = ROW_HEIGHT
+local SEARCH_HISTORY_HEADER = 22
+local SEARCH_HISTORY_FOOTER = 20
+local SEARCH_HISTORY_ROWS = math.floor((SIDEBAR_HEIGHT
+    - SEARCH_HISTORY_HEADER - SEARCH_HISTORY_FOOTER) / SEARCH_HISTORY_HEIGHT)
 
 -- Format each saved term independently without modifying its replay
 -- expression. Resolve exact names only from local market data.
@@ -1245,8 +1248,9 @@ local function CreateSearchColumn(frame, panel, name, left)
     title:SetText(name)
     column.rows = {}
     local list = CreateFrame("Frame", nil, column)
-    list:SetPoint("TOPLEFT", column, "TOPLEFT", 0, -22)
-    list:SetPoint("BOTTOMRIGHT", column, "BOTTOMRIGHT", -12, 0)
+    list:SetPoint("TOPLEFT", column, "TOPLEFT", 0, -SEARCH_HISTORY_HEADER)
+    list:SetPoint("TOPRIGHT", column, "TOPRIGHT", -12, -SEARCH_HISTORY_HEADER)
+    list:SetHeight(SEARCH_HISTORY_ROWS * SEARCH_HISTORY_HEIGHT)
     local function Scroll(delta)
         column.offset = (column.offset or 0) - delta * 3
         Module:RenderSearchHistory()
@@ -1331,13 +1335,17 @@ local function CreateSearchColumn(frame, panel, name, left)
     scrollbar:SetScript("OnMouseWheel", function(_, delta) Scroll(delta) end)
     column.scrollbar = scrollbar
     column.count = Label(column, 10, Palette.muted)
-    column.count:SetPoint("TOPRIGHT", column, "BOTTOMRIGHT", -4, -6)
+    column.count:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", 8, -6)
     return column
 end
 
 function Module:CreateSearchHistoryPanel(frame)
     local panel = CreateFrame("Frame", nil, frame)
-    panel:SetAllPoints(frame.list)
+    -- Results reserve room for the chart and Buy bar; saved searches
+    -- use the full content height, including the space below results.
+    panel:SetPoint("TOPLEFT", frame.list, "TOPLEFT")
+    panel:SetPoint("TOPRIGHT", frame.list, "TOPRIGHT")
+    panel:SetHeight(SIDEBAR_HEIGHT)
     frame.searchHistoryPanel = panel
     panel.bookmarks = CreateSearchColumn(frame, panel, "Bookmarks", true)
     panel.recent = CreateSearchColumn(frame, panel, "Recent searches", false)
