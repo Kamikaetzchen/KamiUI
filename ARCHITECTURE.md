@@ -26,7 +26,8 @@ layout and secure behavior separate.
 
 ## Character data
 
-`KamiUIDB` is the shared SavedVariables database. Canonical per-character
+`KamiUIDB` is the shared SavedVariables database (Auctions has an
+independent packed snapshot). Canonical per-character
 identity is the complete player GUID, not realm/name. Forever can temporarily
 hide realm names and restrict API values.
 
@@ -132,6 +133,15 @@ their layout or change scroll positions. OnShow restyling resolves the
 current parent again, including reparented native pages.
 
 ## Auctions
+
+Persist runtime schema 1 in separate `KamiUIAuctionsDB` SavedVariables.
+Storage format 1 uses data-only dictionary tokens and length-prefixed
+strings in ~64 KiB chunks to avoid the Lua constant table limit. Decode
+once into the existing runtime tables; encode on logout/reload, replace
+only on success, and remove legacy `KamiUIDB.auctions` only after a
+successful migration. Do not execute packed data or silently replace an
+unreadable snapshot. Files already over the compiler limit must be
+converted offline. All price and native identity semantics stay unchanged.
 
 Browse copies completed results before a bounded local metadata wait;
 never resubmit AH requests for item metadata. Native category/level/usable

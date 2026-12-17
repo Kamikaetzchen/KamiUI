@@ -43,6 +43,12 @@ A planned test is not a confirmed bug.
 
 ## Auctions
 
+- [ ] Verify Auctions 0.19.2 packed SavedVariables in Forever: legacy
+  migration, login/reload/logout, full scan, price history and cooldown
+  persistence, corrupted snapshot preservation and normal AH actions.
+  Offline codec and full-data migration round-trip verified; in-game
+  validation pending.
+
 ### Current handoff (2026-12-10)
 
 Single-commodity Sniper is usable in normal play; defer further latency

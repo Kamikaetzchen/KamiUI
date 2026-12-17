@@ -5,15 +5,6 @@ Module.results = {}
 Module.status = "Visit an auctioneer to search."
 Module.page = "Browse"
 
-function Module:GetDatabase()
-    return UI:GetDatabase("auctions", {
-        schemaVersion = 1,
-        markets = {},
-        lastFullRequest = 0,
-        searchHistory = {},
-    })
-end
-
 function Module:IsNumber(value)
     return UI:CanAccessValue(value) and type(value) == "number"
         and value == value and value > -math.huge and value < math.huge

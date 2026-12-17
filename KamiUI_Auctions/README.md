@@ -487,8 +487,22 @@ vendor-price and possible bait-listing warnings implemented in 0.8.0.
 
 ## Database
 
-Shared core SavedVariables: KamiUIDB.auctions (schemaVersion = 1).
-Persist after normal logout/reload. Market key is region, Forever
+Since 0.19.2, Auctions uses separate `KamiUIAuctionsDB` SavedVariables
+(`KamiUI_Auctions.lua`). Storage format 1 is a versioned stream of compact
+strings in ~64 KiB chunks, not a Lua table literal per item or day. A
+fixed dictionary encodes frequent fields; arbitrary keys, strings,
+booleans, finite numbers and nested tables round-trip without dropping
+fields or rounding prices/coverage. Decode data without executing code.
+Runtime schema 1 and `Module:GetDatabase()` remain unchanged. Load once
+per session; encode on normal logout/reload, replacing the snapshot only
+on success. Legacy `KamiUIDB.auctions` is removed only after successful
+packing. If both databases exist, prefer the packed one and retain the
+legacy copy; an unreadable snapshot is preserved and changes remain
+session-only. A legacy file already beyond the client's compiler limit
+requires offline conversion before login; back up both files first.
+No change to market retention, ItemKey identities, or auction actions.
+
+Market key is region, Forever
 ruleset, player faction; no unknown shared bucket. If identification
 fails, Browse works without saving prices. Neutral AH identification is
 not implemented; avoid scanning neutral AHs during this phase.
