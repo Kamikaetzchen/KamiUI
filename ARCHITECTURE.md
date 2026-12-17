@@ -170,10 +170,14 @@ changes or local timeout, retain the most readable single pass as
 partial observations without daily references. For stable fully traversed
 buffers, use readable/(readable+unreadable) listing counts per item ID
 to allow estimated references at >=75%; unknown unread IDs disqualify
-all. Preserve the best same-day coverage, with timestamp as tiebreaker;
-legacy complete references default to 100%. Daily lower quartiles feed
-a prior-14-day EMA (alpha .25, at least three distinct days, exclude
-today). Missing days do not generate observations. Estimated references
+all. Keep best coverage per four-hour UTC block, newest at equal
+coverage; compute one rounded median per day from occupied blocks only.
+Use minimum contributing coverage for its quality label, and persist
+the block count. Only the active day per market retains sample tables;
+finalized medians are not replaced by late observations. Existing daily
+references remain valid; a timestamped native current-day point can seed
+its block on upgrade. Daily medians of lower quartiles feed a prior-14-day
+EMA (alpha .25, at least three distinct days, exclude today). Missing days do not generate observations. Estimated references
 are not live quotes or purchase authorization. Stable captured data
 can be committed independently of subsequent native updates. A full
 scan has separate 600s reply and 300s read budgets; the silent 180s
@@ -246,7 +250,7 @@ with per-term /exact are serialized through the same query manager.
 Batch confirmed known keys with SearchForItemKeys, validate returned
 key membership, merge summary results by full signature and retain
 completed rows on failure. Inferred keys and free text use Browse.
-Matches returns only to a multi-key summary and invalidates the
+Back returns only to a multi-key summary and invalidates the
 detail purchase snapshot; use free-text search to discover variants.
 Manual commodity tier clicks select a cumulative eligible quantity
 from the unsorted-by-UI snapshot; highlights follow the actual

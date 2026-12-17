@@ -137,9 +137,11 @@ listings; cancellation remains available in the native AH.
 - Browse/History show a compact 14-UTC-day price line chart for the selected
   item, with real observation gaps, colored point quality, dashed current
   Usual and hover details. No history values are synthesized. Purchase
-  notices remain visible; Cancel/Unlock share a dedicated position beside
-  Strict, away from Buy. Sniper quantity, strict logic and hardware actions
-  are unchanged. Sell and Auctions use the full window width.
+  notices remain visible; the sidebar extends to the bottom, and the
+  sniper/buy footer aligns with the right-hand results and chart.
+  Cancel/Unlock share a dedicated position beside Strict, away from Buy;
+  totals use the remaining width. Sniper quantity, strict logic and
+  hardware actions are unchanged. Sell and Auctions use the full width.
 - Completed Browse results are copied once and wait up to 8 seconds for
   missing native item metadata before local filtering and price recording.
   Late item-key/item-info/extra-info events repair still-visible summary
@@ -189,7 +191,7 @@ listings; cancellation remains available in the native AH.
   locally. If no match is returned, try the base before the final
   " of " once and still require the full name. Never infer suffix IDs.
   Equal names with distinct keys show the four-field signature;
-  select a row to query that specific key. Matches is shown only when
+  select a row to query that specific key. Back is shown only when
   returning to a multi-key summary is useful. Single-match/direct
   details have no Back button or extra variant-discovery request;
   use a new free-text search to discover variants.
@@ -197,7 +199,7 @@ listings; cancellation remains available in the native AH.
   match automatically opens details; click a summary for other searches. Complete commodity pages are grouped by identical unit
   prices, sorted ascending. Equipment remains in native buyout buckets
   (no bid-only rows yet). Displayed quantities include own listings.
-  Only complete live detail results can authorize purchases; Matches
+  Only complete live detail results can authorize purchases; Back
   returns to a multi-key summary and invalidates the purchase snapshot.
   Result icons use the shared item-slot quality decoration, and the
   list has alternating subtle row backgrounds and thin gold top/bottom
@@ -447,7 +449,7 @@ listings; cancellation remains available in the native AH.
   prices. Only confirmed
   success decrements remaining quantity. Stop on completion,
   uncertain outcome, query failure, editing the search, manual search,
-  full scan, returning to Matches, leaving Browse or closing the window/AH.
+  full scan, returning to Back, leaving Browse or closing the window/AH.
   The maximum and target are fixed while running. Stopping does not
   undo a purchase already initiated by a click. Multi-item watchlists
   remain future work.
@@ -512,10 +514,18 @@ identity or buying authorization.
 Each observed item stores latest unit low, listed buyout quantity,
 timestamp and source (browse/full/partial), plus daily observed low/high
 and the quantity-weighted 25th percentile of observed unit prices
-for complete detail results or eligible full-scan groups. Keep each
-day's highest-coverage reference; equally complete observations use
-the newest. Legacy references count as complete. Browse lows do not
-modify references. Usual = EMA (alpha 0.25) replayed oldest to newest
+for complete detail results or eligible full-scan groups. Split each UTC
+day into six four-hour blocks. Keep the highest-coverage reference per
+block (newest at equal coverage); the rounded median of observed blocks
+is the daily reference. The weakest contributing coverage classifies
+the daily point; the tooltip shows its block count and minimum coverage.
+Persist only the active day's block samples per market and discard them
+on rollover/login while retaining daily medians and block counts.
+On upgrade, seed the current day only from a timestamped native sample;
+older daily points and imported history are unchanged. A new valid native
+reference supersedes an imported point; no fabricated sample times.
+Late samples for a finalized day update lows/highs but not its reference.
+Browse lows do not modify references. Usual = EMA (alpha 0.25) replayed oldest to newest
 over at least three reference days in the preceding 14 UTC days,
 excluding today. Seed with the oldest price; missing days are skipped
 and round only the final value to copper. Estimated references (~)

@@ -2,6 +2,7 @@ local UI = KamiUI
 local Module = UI:GetModule("Auctions")
 
 local DAY = 86400
+local REFERENCE_BLOCK = 4 * 3600
 local RETENTION = 30
 local USUAL_DAYS = 14
 local MIN_DAYS = 3
@@ -107,6 +108,73 @@ function Module:ReferencePrice(tiers, quantity)
     end
 end
 
+-- Persist only one day's block samples per market. Roll over as a unit,
+-- leaving already calculated daily medians intact even for unseen items.
+local function ReferenceBlocks(market, today)
+    if market.referenceBlockDay and market.referenceBlockDay > today then
+        return nil
+    end
+    if market.referenceBlockDay ~= today
+        or type(market.referenceBlocks) ~= "table" then
+        market.referenceBlockDay = today
+        market.referenceBlocks = {}
+    end
+    return market.referenceBlocks
+end
+
+local function BlockIndex(at)
+    return math.floor((at % DAY) / REFERENCE_BLOCK) + 1
+end
+
+local function RecordReference(market, key, day, today, at, price, coverage)
+    local active = ReferenceBlocks(market, today)
+    -- A late observation for an already finalized day must not replace
+    -- its median with a single sample. Latest/low/high remain independent.
+    if not active then return false end
+    local blocks = active[key]
+    if not blocks then
+        blocks = {}
+        active[key] = blocks
+        -- On upgrade, reuse today's last native sample if it has a real
+        -- timestamp. Do not mix imported Aux points or invent scan times.
+        local oldAt = day.referenceAt
+        local oldCoverage = day.referenceCoverage or 1
+        if not day.importedReference and not day.referenceBlockCount
+            and Module:IsNumber(day.reference) and day.reference > 0
+            and Module:IsNumber(oldAt) and math.floor(oldAt / DAY) == today
+            and Module:IsNumber(oldCoverage)
+            and oldCoverage >= 0.75 and oldCoverage <= 1 then
+            blocks[BlockIndex(oldAt)] = {
+                day.reference, oldCoverage, oldAt,
+            }
+        end
+    end
+    local index = BlockIndex(at)
+    local previous = blocks[index]
+    if previous and (coverage < previous[2]
+        or (coverage == previous[2] and at < previous[3])) then
+        return false
+    end
+    blocks[index] = { price, coverage, at }
+
+    local prices, minimumCoverage, latestAt = {}, 1, 0
+    for _, sample in pairs(blocks) do
+        prices[#prices + 1] = sample[1]
+        minimumCoverage = math.min(minimumCoverage, sample[2])
+        latestAt = math.max(latestAt, sample[3])
+    end
+    table.sort(prices)
+    local count = #prices
+    local left, right = math.floor((count + 1) / 2),
+        math.ceil((count + 1) / 2)
+    day.reference = math.floor((prices[left] + prices[right]) / 2 + 0.5)
+    day.referenceCoverage = minimumCoverage
+    day.referenceAt = latestAt
+    day.referenceBlockCount = count
+    day.importedReference = nil
+    return true
+end
+
 -- Do not persist seller names or auction IDs. Latest observed low and
 -- quantity are distinct from a daily reference. Summary searches
 -- may update the former but cannot overwrite the latter.
@@ -146,22 +214,16 @@ function Module:Record(scope, row, source, observedAt, reference, coverage)
         day.low = math.min(day.low or row.price, row.price)
         day.high = math.max(day.high or row.price, row.price)
     end
-    -- Prefer more complete observations on the same UTC day; only
-    -- equally complete observations compete by time. Legacy references
-    -- were complete and need no destructive SavedVariables migration.
+    -- The median gives each observed four-hour block equal weight,
+    -- regardless of how many sniper/detail requests took place in it.
+    -- Roll over on any new observation, including a browse-only low.
+    ReferenceBlocks(market, today)
     local savedReference = false
     if self:IsNumber(reference) and reference > 0 then
         coverage = coverage or 1
-        local previous = day.reference and (day.referenceCoverage or 1)
-        if self:IsNumber(coverage) and coverage > 0 and coverage <= 1
-            and (day.importedReference or not previous or coverage > previous
-                or (coverage == previous
-                    and (not day.referenceAt or observedAt >= day.referenceAt))) then
-            day.reference = reference
-            day.importedReference = nil
-            day.referenceAt = observedAt
-            day.referenceCoverage = coverage
-            savedReference = true
+        if self:IsNumber(coverage) and coverage >= 0.75 and coverage <= 1 then
+            savedReference = RecordReference(market, key, day, today,
+                observedAt, reference, coverage)
         end
     end
     for index in pairs(item.days) do
@@ -303,11 +365,20 @@ end
 
 -- Prune inactive records once per login, not in every tooltip or query.
 function Module:PrunePrices()
-    local cutoff = self:Now() - 90 * DAY
+    local now = self:Now()
+    local cutoff = now - 90 * DAY
+    local today = math.floor(now / DAY)
     for _, market in pairs(self:GetDatabase().markets) do
+        if market.referenceBlockDay ~= today then
+            market.referenceBlockDay = nil
+            market.referenceBlocks = nil
+        end
         for key, item in pairs(market.items) do
             if not item.seenAt or item.seenAt < cutoff then
                 market.items[key] = nil
+                if market.referenceBlocks then
+                    market.referenceBlocks[key] = nil
+                end
             end
         end
     end

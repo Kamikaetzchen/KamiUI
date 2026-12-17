@@ -87,8 +87,13 @@ function Module:CreatePriceChart(frame, list, width)
             GameTooltip:SetText(date("!%d.%m.%Y", self.data.day * DAY) .. " UTC")
             GameTooltip:AddLine(Module:Money(self.data.price))
             GameTooltip:AddLine(self.data.kind)
+            if self.data.blockCount then
+                GameTooltip:AddLine(string.format("Daily median: %d/6 blocks",
+                    self.data.blockCount))
+            end
             if self.data.coverage then
-                GameTooltip:AddLine(string.format("Coverage: %.1f%%",
+                GameTooltip:AddLine(string.format("%s: %.1f%%",
+                    self.data.blockCount and "Min. coverage" or "Coverage",
                     self.data.coverage * 100))
             end
             GameTooltip:Show()
@@ -138,7 +143,10 @@ function Module:RenderPriceChart(row, scope)
             local kind = not data.reference and "Observed low only"
                 or (data.importedReference and "Imported reference"
                     or coverage < 1 and "Estimated reference" or "Complete reference")
-            values[day] = { day = day, price = price, kind = kind, coverage = coverage }
+            values[day] = {
+                day = day, price = price, kind = kind, coverage = coverage,
+                blockCount = data.referenceBlockCount,
+            }
             low = math.min(low or price, price)
             high = math.max(high or price, price)
         end

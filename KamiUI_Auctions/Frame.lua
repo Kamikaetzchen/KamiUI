@@ -9,6 +9,7 @@ local Clock = GetTimePreciseSec or GetTime
 local WIDTH, HEIGHT = 960, 550
 local INSET = Styles.Metrics.windowContentInset
 local SIDEBAR_WIDTH, SIDEBAR_GAP = 218, 12
+local SIDEBAR_HEIGHT = HEIGHT - 91 - 8
 local CONTENT_WIDTH = WIDTH - 2 * INSET - SIDEBAR_WIDTH - SIDEBAR_GAP
 local ROWS, ROW_HEIGHT = 12, 21
 local TABS = { "Browse", "Sell", "Auctions", "History" }
@@ -657,8 +658,20 @@ function Module:UpdatePurchaseControls()
     local amount = plan and (plan.quoteTotal or plan.total)
         or preview and preview.total
     available = plan and plan.available or available
+    -- The exceptional actions keep their own slot; give totals the
+    -- remaining width instead of letting text overlap Cancel/Unlock.
+    local action = frame.buyUnlock:IsShown() and frame.buyUnlock
+        or frame.buyCancel:IsShown() and frame.buyCancel or frame.snipeStrict
+    if frame.totalAnchor ~= action then
+        frame.totalAnchor = action
+        frame.buyTotal:ClearAllPoints()
+        frame.buyTotal:SetPoint("LEFT", action, "RIGHT", 8, 0)
+        frame.buyTotal:SetPoint("RIGHT", frame.buyQuantity, "LEFT", -8, 0)
+    end
     frame.buyTotal:SetText((sniper and "Eligible: " or "Available: ")
-        .. (available or "-") .. "  |  Total: " .. self:Money(amount))
+        .. (available or "-")
+        .. (action == frame.snipeStrict and "  |  " or "\n")
+        .. "Total: " .. self:Money(amount))
     local displayed = plan or preview
     if frame.buyAverage and displayed and displayed.commodity and amount then
         frame.buyAverage:SetText("Avg / unit: "
@@ -685,7 +698,11 @@ function Module:UpdatePurchaseControls()
     Components:SetButtonText(frame.buyButton, plan and "Waiting..."
         or sniper and preview and ("Buy " .. preview.quantity) or "Buy")
     if self.purchaseBlocked then
-        frame.buyTotal:SetText("Purchase locked: check mail/gold, then unlock.")
+        frame.buyTotal:SetText("Purchase locked")
+        -- Preserve the full warning even when the totals area is narrow.
+        frame.buyNotice:SetText(self.purchaseNotice
+            or "Purchase locked: check mail/gold, then unlock.")
+        frame.buyNotice:Show()
     end
 end
 
@@ -874,7 +891,7 @@ function Module:SetSearchHistoryVisible(show)
     self:UpdateControls()
 end
 
-local FILTER_ROWS = 13
+local FILTER_ROWS = 17
 local QUALITY_NAMES = { "Any", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 
 local function FiltersBusy(panel)
@@ -951,9 +968,9 @@ function Module:RenderBrowseFilters(panel)
     panel.usable:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -top + 14)
     panel.reset:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -top + 15)
     tree:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -top - 12)
-    tree:SetHeight(412 - top - 12)
+    tree:SetHeight(SIDEBAR_HEIGHT - top - 12)
     local visibleRows = math.min(FILTER_ROWS,
-        math.floor((412 - top - 12 - 20) / 18))
+        math.floor((SIDEBAR_HEIGHT - top - 12 - 20) / 18))
     local items = { { name = "All", depth = 0 } }
     local function Add(nodes, depth)
         for _, node in ipairs(nodes) do
@@ -1048,7 +1065,7 @@ function Module:CreateFiltersPanel(frame, search, historical)
     local panel = CreateFrame("Frame", nil, frame)
     panel.history = historical == true
     panel:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET, -91)
-    panel:SetSize(SIDEBAR_WIDTH, 412)
+    panel:SetSize(SIDEBAR_WIDTH, SIDEBAR_HEIGHT)
     if historical then frame.historyFiltersPanel = panel
     else frame.filtersPanel = panel end
     local divider = panel:CreateTexture(nil, "ARTWORK")
@@ -1476,7 +1493,7 @@ function Module:CreateFrame()
     frame.scanButton = Button(frame, "Full scan", 140,
         function() Module:FullScan() end)
     frame.scanButton:SetPoint("LEFT", frame.searchButton, "RIGHT", 5, 0)
-    frame.back = Button(frame, "Matches", 65,
+    frame.back = Button(frame, "Back", 65,
         function() Module:BackToBrowse() end)
     frame.back:Hide()
     frame.searchHistoryButton = Button(frame, "Search history", 105, function()
@@ -1567,7 +1584,8 @@ function Module:CreateFrame()
     self:CreatePriceChart(frame, list, CONTENT_WIDTH)
 
     local buyBar = CreateFrame("Frame", nil, frame)
-    buyBar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", INSET, 8)
+    buyBar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT",
+        INSET + SIDEBAR_WIDTH + SIDEBAR_GAP, 8)
     buyBar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -INSET, 8)
     buyBar:SetHeight(26)
     frame.buyBar = buyBar
@@ -1602,15 +1620,16 @@ function Module:CreateFrame()
         Module:CancelPurchase()
     end)
     -- Fixed, separate slot to the right of Strict, never over Buy.
-    frame.buyUnlock = Button(buyBar, "Unlock", 120, function()
+    frame.buyUnlock = Button(buyBar, "Unlock", 108, function()
         Module:UnlockPurchase()
     end)
     frame.buyUnlock:Hide()
     frame.buyTotal = Label(buyBar, 10)
     frame.buyTotal:SetPoint("RIGHT", quantity, "LEFT", -8, 0)
     frame.buyTotal:SetJustifyH("RIGHT")
+    frame.buyTotal:SetWordWrap(true)
     frame.buyAverage = Label(buyBar, 10, Palette.muted)
-    frame.buyAverage:SetPoint("BOTTOMRIGHT", frame.buyTotal, "TOPRIGHT", 0, 1)
+    frame.buyAverage:SetPoint("BOTTOMRIGHT", quantity, "TOPLEFT", -8, 2)
     frame.buyAverage:Hide()
     frame.buyNotice = Label(buyBar, 10, { 1, 0.28, 0.28, 1 })
     frame.buyNotice:SetPoint("BOTTOMRIGHT", buyBar, "TOPRIGHT", 0, 19)
@@ -1620,7 +1639,7 @@ function Module:CreateFrame()
     frame.buyNotice:Hide()
 
     local snipePrice = CreateFrame("EditBox", nil, buyBar, "InputBoxTemplate")
-    snipePrice:SetSize(108, 24)
+    snipePrice:SetSize(88, 24)
     snipePrice:SetAutoFocus(false)
     snipePrice:SetMaxLetters(32)
     snipePrice:SetTextInsets(5, 5, 0, 0)
@@ -1636,7 +1655,7 @@ function Module:CreateFrame()
     snipePrice:SetScript("OnEditFocusLost", NormalizePrice)
     snipePrice:SetScript("OnEnterPressed", function(box) box:ClearFocus() end)
     snipePrice:SetScript("OnEscapePressed", function(box) box:ClearFocus() end)
-    frame.snipeButton = Button(buyBar, "Start", 60, function()
+    frame.snipeButton = Button(buyBar, "Start", 52, function()
         if Module.sniper then
             Module:StopSniping("Sniping stopped.")
         else
@@ -1669,12 +1688,12 @@ function Module:CreateFrame()
     frame.snipeStrict:SetScript("OnLeave", function() GameTooltip:Hide() end)
     frame.buyCancel:SetPoint("LEFT", frame.snipeStrict, "RIGHT", 12, 0)
     frame.buyUnlock:SetPoint("LEFT", frame.snipeStrict, "RIGHT", 12, 0)
-    frame.buyTotal:SetPoint("LEFT", frame.snipeStrict, "RIGHT", 142, 0)
+    frame.buyTotal:SetPoint("LEFT", frame.snipeStrict, "RIGHT", 8, 0)
     frame.snipeNotice = Label(buyBar, 10, Palette.muted)
     frame.snipeNotice:SetPoint("BOTTOMLEFT", buyBar, "TOPLEFT", 0, 3)
-    frame.snipeNotice:SetPoint("BOTTOMRIGHT", buyBar, "TOPLEFT", 430, 3)
+    frame.snipeNotice:SetPoint("BOTTOMRIGHT", buyBar, "TOPLEFT", 320, 3)
     frame.snipeNotice:SetJustifyH("LEFT")
-    frame.snipeNotice:SetWordWrap(false)
+    frame.snipeNotice:SetWordWrap(true)
     frame.snipeNotice:Hide()
     buyBar:Hide()
 

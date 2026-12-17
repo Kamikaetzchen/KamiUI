@@ -110,7 +110,7 @@ and query-error diagnostics. No purchase or scheduling changes.
   reject ambiguous variants/zero buyouts, check recovery/rejection
   counters and ensure no duplicate counts or incomplete key learning.
   Verify 75% per-ID coverage, unknown-ID and abandoned-pass guards,
-  same-day quality precedence, chronological EMA with alpha .25,
+  per-block quality precedence, chronological EMA with alpha .25,
   missing-day handling and legacy reference retention. Preserve
   600s reply / 300s local read budgets, bounded local rereads and
   900s cooldown, with the single manual silent-timeout exception.
@@ -212,6 +212,12 @@ and query-error diagnostics. No purchase or scheduling changes.
   target quantities and remaining quantities; schedule through the
   existing one-query manager and shared request budget. Preserve a
   manual click for every purchase. Evaluate UI and scan allocation.
+- [ ] Verify 0.19.0 daily reference median: six UTC blocks, coverage and
+  latest tiebreak within a block, equal weighting despite frequent sniping,
+  even/odd median rounding, legacy/imported points, midnight/reload,
+  minimum coverage and block count in chart, unchanged Usual and lows.
+  Verify full-height sidebar, aligned footer, Back label, and Cancel/Unlock
+  and totals/warning spacing in the narrower right-hand footer.
 - [ ] Verify 0.18.0 fixed-size AH, persistent independent sidebars, compact
   filters, conditional slots/required level, quality dropdown and checkbox,
   offline History metadata, legacy price bookmark review, widened Sell/

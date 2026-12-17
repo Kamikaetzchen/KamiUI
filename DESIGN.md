@@ -28,7 +28,8 @@ summary in chat. Single-item sniping lives in Browse. Browse/History
 show rarity-colored item names, quantity, lowest/unit price and percent
 of Usual; omit the redundant Usual / unit column. Use the freed width
 for item names. Keep the Usual value in tooltips and selected details.
-Usual uses a 25% EMA of earlier daily lower-quartile references.
+Usual uses a 25% EMA of earlier daily medians of four-hour block
+lower-quartile references; old daily reference values are preserved.
 History marks estimated references with ~ and observed lows with *.
 Exact Browse automatically opens a single resolved match, groups commodity
 price tiers and keeps equipment buckets distinct. Use a shared styled
@@ -51,8 +52,9 @@ Reset. Keep saved searches and bookmarks; legacy price-filter entries
 require review before replay. Sell and Auctions use the full width.
 A 14-day price line plot replaces the text block: real gaps, colored
 point quality, dashed Usual, hover provenance; no synthetic points.
-Keep Sniper/Buy controls, move Cancel/Unlock into a distinct slot beside
-Strict and preserve explicit unlock confirmation and visible warnings. Browse has a Search history / Results toggle beside
+Extend the sidebar to the bottom; align Sniper/Buy footer with results
+and chart. Cancel/Unlock occupy a distinct slot beside Strict; preserve
+explicit unlock confirmation, visible warnings and nonoverlapping totals. Browse has a Search history / Results toggle beside
 the search controls. Open this view on each new AH visit; accepted
 searches switch back to results. It has two equal-width
 independently scrollable lists: Bookmarks on the left and non-bookmarked
@@ -70,7 +72,7 @@ show deduplicated selectable summary rows. Exact names with
 one validated known ItemKey bypass Browse for commodities and gear;
 unknown or ambiguous exact names filter Browse by full name. Duplicate
 display names expose the native key signature for explicit selection.
-Show Matches only when the current detail came from a multi-key
+Show Back only when the current detail came from a multi-key
 summary. Remove the direct/single-result Back action. Keep the header
 free of market identity;
 unimplemented tabs explicitly say so. Anchor item tooltips at the cursor
