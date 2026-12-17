@@ -376,7 +376,7 @@ local function ParseSearch(expression)
     return terms
 end
 
-function Module:Search(expression)
+function Module:Search(expression, categoryPath)
     if self.sellPost then
         self:SetStatus("Finish the current posting first.")
         return
@@ -386,7 +386,15 @@ function Module:Search(expression)
         return
     end
     if self.sniper then self:StopSniping("Sniping stopped: Manual search.") end
+    local category = self:GetBrowseCategory(categoryPath)
+    if categoryPath and not category then
+        self:SetStatus("Saved category unavailable. Reset filters first.")
+        return
+    end
     local terms = ParseSearch(expression or "")
+    if #terms == 0 and category then
+        terms[1] = { name = "", exact = false }
+    end
     if #terms > 50 then
         self:SetStatus("Use at most 50 different search terms.")
         return
@@ -402,6 +410,8 @@ function Module:Search(expression)
         end
         signature = table.concat(parts, ";")
         recordedExpression = table.concat(names, "; ")
+        if category then signature = "\031" .. category.path .. "\031" .. signature end
+        self.resultCategoryPath = categoryPath
         if self.SetSearchHistoryVisible then self:SetSearchHistoryVisible(false) end
         if signature ~= self.purchaseSearchSignature then
             self.purchaseSearchSignature = signature
@@ -411,34 +421,36 @@ function Module:Search(expression)
         end
     end
     if #terms > 1 then
-        self:StartMultiSearch(terms)
+        self:StartMultiSearch(terms, category)
     elseif terms[1] then
-        self:SearchSingle(terms[1].name, terms[1].exact)
+        self:SearchSingle(terms[1].name, terms[1].exact, category)
     else
         self:SetStatus("Enter an item name.")
     end
     if signature and self.job then
-        self:RememberSearch(recordedExpression, signature)
+        self:RememberSearch(recordedExpression, signature, categoryPath)
     end
 end
 
-function Module:SearchSingle(query, exact)
+function Module:SearchSingle(query, exact, category)
     query = (query or ""):match("^%s*(.-)%s*$")
-    if query == "" then
+    if query == "" and not category then
         self:SetStatus("Enter an item name.")
         return
     end
-    if exact and self.ahOpen and not self.job and not self.queryUncertain then
+    if exact and not category and self.ahOpen and not self.job
+        and not self.queryUncertain then
         local row = self:ResolveKnownSearch(query)
         if row and self:OpenDetails(row, query) then return end
     end
     if self:StartJob("browse", query) then
         self.job.exactName = exact and query or nil
-        self.job.noAutoDetail = not exact
+        self.job.category = category
+        self.job.noAutoDetail = not exact or category ~= nil
     end
 end
 
-function Module:StartMultiSearch(terms)
+function Module:StartMultiSearch(terms, category)
     if not self.ahOpen or self.job or self.purchase
         or self.queryUncertain then
         self:SetStatus("Auction house is not ready for a new search.")
@@ -446,7 +458,8 @@ function Module:StartMultiSearch(terms)
     end
     local tasks, keys, signatures = {}, {}, {}
     for _, term in ipairs(terms) do
-        local row = term.exact and self:ResolveKnownSearch(term.name)
+        local row = not category and term.exact
+            and self:ResolveKnownSearch(term.name)
         -- Provisional snapshot keys need native confirmation, not a
         -- batch lookup that might silently omit them.
         local key, signature
@@ -469,7 +482,7 @@ function Module:StartMultiSearch(terms)
     end
     self.multiSearch = {
         tasks = tasks, index = 1, rows = {}, byKey = {},
-        scope = self:GetMarketKey(),
+        scope = self:GetMarketKey(), category = category,
     }
     self:NextMultiSearch()
 end
@@ -489,6 +502,7 @@ function Module:NextMultiSearch()
     end
     local job = self.job
     job.multi = multi
+    job.category = multi.category
     job.noAutoDetail = true
     job.exactName = task.exact and task.name or nil
     job.batchKeys = task.keys
@@ -599,10 +613,17 @@ local function BrowseMatches(job, rows)
         if not ReadableTable(row) or not ReadableTable(row.itemKey) then
             return false
         end
-        local info = API("GetItemKeyInfo", row.itemKey)
-        if not ReadableTable(info) or not Module:IsString(info.itemName)
-            or not info.itemName:lower():find(query, 1, true) then
+        if not Module:IsNumber(row.itemKey.itemID)
+            or not Module:MatchesBrowseCategory(job.category, row.itemKey.itemID)
+        then
             return false
+        end
+        if query ~= "" then
+            local info = API("GetItemKeyInfo", row.itemKey)
+            if not ReadableTable(info) or not Module:IsString(info.itemName)
+                or not info.itemName:lower():find(query, 1, true) then
+                return false
+            end
         end
     end
     return #rows > 0
@@ -1677,10 +1698,13 @@ function Module:Pump(job)
         elseif job.kind == "browse" and job.batchKeys then
             ok = Send("SearchForItemKeys", job.batchKeys, sorts)
         elseif job.kind == "browse" then
+            local category = job.category
             ok = Send("SendBrowseQuery", {
                 searchString = job.query, sorts = sorts,
                 minLevel = 0, maxLevel = 0,
-                filters = {}, itemClassFilters = {},
+                filters = category and category.implicitFilter
+                    and { category.implicitFilter } or {},
+                itemClassFilters = category and category.classFilters or {},
             })
         elseif job.kind == "detail" then
             ok = Send("SendSearchQuery", job.query.key, sorts, true)
@@ -1724,6 +1748,8 @@ function Module:Pump(job)
                 job.multi.index, #job.multi.tasks) or ""
             self:SetStatus(prefix .. (page and "Loading more matching items..."
                 or job.batchKeys and "Searching known item keys..."
+                or job.query == "" and job.category
+                    and ("Searching " .. job.category.path .. "...")
                 or "Searching for " .. job.query .. "..."))
         end
     elseif job.phase == "reply" and job.dirty then
@@ -2226,6 +2252,8 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.sniper = nil
     Module.sniperNotice = nil
     Module.purchaseSearchSignature = nil
+    Module.browseCategoryPath, Module.resultCategoryPath = nil, nil
+    Module.browseCategories, Module.browseCategoriesByPath = nil, nil
     Module.purchaseItemSignature = nil
     Module.purchaseNotice = Module.purchaseBlocked
         and "Purchase outcome unknown. Check mail and gold." or nil

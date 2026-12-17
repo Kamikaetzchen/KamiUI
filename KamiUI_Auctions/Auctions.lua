@@ -181,13 +181,15 @@ local function PruneSearches(history)
     end
 end
 
-function Module:RememberSearch(expression, signature)
-    if not self:IsString(expression) or #expression > 1024
+function Module:RememberSearch(expression, signature, categoryPath)
+    if type(expression) ~= "string" or #expression > 1024
+        or (expression == "" and not self:IsString(categoryPath))
         or not self:IsString(signature) then return end
     local db = SearchDatabase()
     local history = db.searchHistory
     local entry = history[signature] or {}
     entry.expression = expression
+    entry.categoryPath = categoryPath
     TouchSearch(db, entry)
     history[signature] = entry
     PruneSearches(history)
@@ -207,9 +209,11 @@ end
 function Module:GetSearchHistoryRows()
     local rows = {}
     for signature, entry in pairs(SearchDatabase().searchHistory) do
-        if type(entry) == "table" and self:IsString(entry.expression) then
+        if type(entry) == "table" and type(entry.expression) == "string"
+            and (entry.expression ~= "" or self:IsString(entry.categoryPath)) then
             rows[#rows + 1] = {
                 signature = signature, expression = entry.expression,
+                categoryPath = entry.categoryPath,
                 order = entry.order or 0,
                 bookmarked = entry.bookmarked == true,
             }

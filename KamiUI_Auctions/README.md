@@ -116,6 +116,17 @@ listings; cancellation remains available in the native AH.
   full scans or Sell price checks. No request until replay or Search.
   History of observed item prices remains a separate unchanged tab.
   Earlier searches cannot be reconstructed from price observations.
+- Browse Filters toggles a three-column native category/subcategory/slot
+  view, including Containers > Standard Containers > Bag. Select a parent
+  or All, then Search with an optional name. Native itemClassFilters and
+  implicit filters are passed to each Browse request. No request on filter
+  selection. Filtered exact and semicolon searches use Browse (not direct
+  or batch key shortcuts); validate nonempty generic updates by class,
+  subclass and inventory type as well as name. Category-only searches and
+  name-plus-category searches have distinct saved history/bookmark keys;
+  replay restores the category. External item clicks clear category filters.
+  Reset filters or start a new AH visit to search all categories. WoW Token
+  is excluded. Price, level, quality and capacity filters are future work.
 - Enter English item names, separated by semicolons. Inline completion
   is always active for the final term from two typed characters.
   Tab/Enter/Search accept the selected suffix and append /exact;

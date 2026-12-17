@@ -56,6 +56,12 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
+- [ ] Verify Auctions 0.16.0 native category browser: empty-name Containers
+  / Standard Containers / Bag, armor slots, name + category, pagination,
+  filtered exact and semicolon queries, empty results, history/bookmarks,
+  reset, native switch, item-click search and unchanged purchase guards.
+  Follow with level, quality, usability, price, % of Usual and bag slots.
+
 - [ ] Verify InfoPanel 0.1.11 clock left-click calendar and right-click
   stopwatch toggles, including first load and repeated clicks. Preserve
   local/server time hover and other InfoPanel actions.
