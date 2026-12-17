@@ -116,19 +116,30 @@ listings; cancellation remains available in the native AH.
   full scans or Sell price checks. No request until replay or Search.
   History of observed item prices remains a separate unchanged tab.
   Earlier searches cannot be reconstructed from price observations.
-- Browse Filters uses a flat, indented expandable category tree, with
-  native category/subcategory/slot paths, and additional range inputs.
-  Required level and Usable use native query filters. Item level, minimum
-  quality, price/unit (gold), rounded % of Usual, and bag slots are local
-  filters; empty bounds mean any. Unknown required values do not match.
-  Containers have a sortable Slots column using GetExtraBrowseInfo for
-  actual container/quiver item classes. The search name is optional with
-  filters. Native itemClassFilters and implicit filters are passed to each
-  Browse request. No request on filter selection. Filtered exact and
-  semicolon searches use Browse, not direct or batch key shortcuts.
-  Filter settings are part of saved search identity and replay. External
-  item clicks clear all filters; reset before sniping. A new AH visit
-  resets filters. WoW Token is excluded.
+- A fixed 960 x 550 window for all tabs. Browse and History have a
+  permanent compact sidebar: one-line required/item level and % of Usual
+  ranges, minimum-quality dropdown, Usable checkbox, conditional bag slots,
+  and a scrollable expandable category tree. Search/Apply commits filters;
+  Browse and History controls are independent. Reset clears filters; X clears
+  the name. No price range in the new UI; old price-filter bookmarks are
+  retained but require review and explicit Search before replay.
+  Browse uses native category/level/usable plus local item level, quality,
+  rounded % of Usual and capacity. History filters are local, using saved
+  or readable item metadata, including local item usability (not the AH
+  usability query). Unknown required values do not match. Offline History
+  may load native category definitions without opening the AH.
+  A sortable Required Level or Slots column appears in the relevant
+  categories; missing values remain unknown. Bag capacity uses the native
+  Browse API, saved capacity or local English tooltip in History.
+  No requests on filter selection. Filtered exact and semicolon searches
+  use Browse, not direct or batch key shortcuts. Save filter identity and
+  replay; item-click search clears Browse filters; reset before sniping.
+- Browse/History show a compact 14-UTC-day price line chart for the selected
+  item, with real observation gaps, colored point quality, dashed current
+  Usual and hover details. No history values are synthesized. Purchase
+  notices remain visible; Cancel/Unlock share a dedicated position beside
+  Strict, away from Buy. Sniper quantity, strict logic and hardware actions
+  are unchanged. Sell and Auctions use the full window width.
 - Completed Browse results are copied once and wait up to 8 seconds for
   missing native item metadata before local filtering and price recording.
   Late item-key/item-info/extra-info events repair still-visible summary

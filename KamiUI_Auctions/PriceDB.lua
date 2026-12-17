@@ -126,6 +126,10 @@ function Module:Record(scope, row, source, observedAt, reference, coverage)
     if self:IsString(row.link) then item.link = row.link end
     if self:IsNumber(row.icon) then item.icon = row.icon end
     if self:IsNumber(row.quality) then item.quality = row.quality end
+    if self:IsNumber(row.bagSlots) then item.bagSlots = row.bagSlots end
+    if self:IsNumber(row.requiredLevel) then
+        item.requiredLevel = row.requiredLevel
+    end
 
     if not item.seenAt or observedAt >= item.seenAt then
         item.latest = row.price
@@ -262,20 +266,26 @@ function Module:GetSuggestions(query, limit)
     return names
 end
 
-function Module:GetHistoryRows(filter)
-    local market = self:GetMarket(self:GetMarketKey())
+function Module:GetHistoryRows(filter, categoryPath, options)
+    local scope = self:GetMarketKey()
+    local market = self:GetMarket(scope)
+    local category = self:GetBrowseCategory(categoryPath)
     local rows = {}
-    if not market then return rows end
+    if not market or (categoryPath and not category) then return rows end
     local query = (filter or ""):lower()
     for key, item in pairs(market.items) do
         if query == "" or item.name:lower():find(query, 1, true)
             or tostring(item.itemID) == query then
-            rows[#rows + 1] = {
+            local row = {
                 itemID = item.itemID, name = item.name, key = key,
                 link = item.link, icon = item.icon, quality = item.quality,
                 price = item.latest, quantity = item.quantity,
                 seenAt = item.seenAt, source = item.source,
+                bagSlots = item.bagSlots, requiredLevel = item.requiredLevel,
             }
+            if self:MatchesHistoryFilters(row, category, options, scope) then
+                rows[#rows + 1] = row
+            end
         end
     end
     table.sort(rows, function(a, b)

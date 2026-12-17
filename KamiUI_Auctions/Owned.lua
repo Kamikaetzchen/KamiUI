@@ -4,12 +4,12 @@ local Components, Styles, Palette = UI.Components, UI.Styles, UI.Palette
 local GOLD = Palette.metallicTint.auctions
 local ROWS, HEIGHT = 15, 23
 local COLUMNS = {
-    { key = "name", title = "Item", x = 28, width = 222 },
-    { key = "quantity", title = "Qty", x = 254, width = 49 },
-    { key = "status", title = "Status", x = 309, width = 76 },
-    { key = "bid", title = "Bid", x = 389, width = 94 },
-    { key = "buyout", title = "Buyout / incoming", x = 487, width = 124 },
-    { key = "remaining", title = "Time left", x = 615, width = 81 },
+    { key = "name", title = "Item", x = 28, width = 362 },
+    { key = "quantity", title = "Qty", x = 394, width = 59 },
+    { key = "status", title = "Status", x = 459, width = 86 },
+    { key = "bid", title = "Bid", x = 549, width = 104 },
+    { key = "buyout", title = "Buyout / incoming", x = 657, width = 144 },
+    { key = "remaining", title = "Time left", x = 805, width = 101 },
 }
 
 local function API(name, ...)

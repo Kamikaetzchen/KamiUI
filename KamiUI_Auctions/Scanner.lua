@@ -687,6 +687,7 @@ function Module:FinishBrowseMetadata(job)
     for _, row in ipairs(job.browseRows) do
         if not row.name or row.isCommodity == nil then ResolveRow(row, true) end
         local slotsReady = self:ResolveBagSlots(row)
+        if row.name then self:ResolveRequiredLevel(row) end
         if not row.name or row.isCommodity == nil
             or (not slotsReady and self:IsBagCategory(
                 job.category and job.category.path, job.options)) then
@@ -719,6 +720,7 @@ function Module:FinishBrowseMetadata(job)
                     itemID = row.itemID, name = row.name, price = row.price,
                     quantity = row.quantity, link = row.link,
                     icon = row.icon, quality = row.quality,
+                    bagSlots = row.bagSlots, requiredLevel = row.requiredLevel,
                 }
             end
         end
@@ -2130,6 +2132,10 @@ local function OnBrowseMetadata(_, itemID)
                             Module:RememberItemKey(Module.resultScope, row)
                         end
                     end
+                end
+                if row.requiredLevel == nil
+                    and Module:ResolveRequiredLevel(row) ~= nil then
+                    changed = true
                 end
                 if row.bagSlots == nil and not row.notContainer then
                     if Module:ResolveBagSlots(row) and row.bagSlots then

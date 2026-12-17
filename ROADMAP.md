@@ -212,7 +212,12 @@ and query-error diagnostics. No purchase or scheduling changes.
   target quantities and remaining quantities; schedule through the
   existing one-query manager and shared request budget. Preserve a
   manual click for every purchase. Evaluate UI and scan allocation.
-- [ ] Price history plots; improve historical/reference presentation.
+- [ ] Verify 0.18.0 fixed-size AH, persistent independent sidebars, compact
+  filters, conditional slots/required level, quality dropdown and checkbox,
+  offline History metadata, legacy price bookmark review, widened Sell/
+  Auctions, 14-day chart gaps/quality/Usual/hover, and warning/Cancel/
+  Unlock placement at actual UI scale. Verify purchase/sniper behavior.
+  Later: optional plot range selector (1/7/14/30 days).
 - [ ] Verify 0.15.0 owned auctions against native AH: current-character
   active/sold rows, quantities, total bids/buyouts and incoming gold,
   exact or band-only times, countdown and delivery tooltip, refresh,

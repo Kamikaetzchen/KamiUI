@@ -29,6 +29,11 @@ end
 
 function Module:GetBrowseCategories()
     if self.browseCategories then return self.browseCategories end
+    if type(AuctionCategories) ~= "table" and self.page == "History"
+        and not self.ahOpen and not InCombatLockdown() then
+        -- Load only the native category definitions; do not open the AH.
+        UI:SafeCall(C_AddOns and C_AddOns.LoadAddOn, "Blizzard_AuctionHouseUI")
+    end
     if type(AuctionCategories) ~= "table" or #AuctionCategories == 0 then
         return nil
     end
@@ -97,8 +102,6 @@ end
 Module.browseRanges = {
     { label = "Required level", min = "minLevel", max = "maxLevel" },
     { label = "Item level", min = "minItemLevel", max = "maxItemLevel" },
-    { label = "Price / unit (gold)", min = "minPrice", max = "maxPrice",
-        decimal = true },
     { label = "% of Usual", min = "minPercent", max = "maxPercent",
         decimal = true },
     { label = "Bag slots", min = "minSlots", max = "maxSlots" },
@@ -162,6 +165,11 @@ function Module:BrowseOptionsSignature(options)
         parts[#parts + 1] = "quality=" .. options.quality
     end
     if options and options.usable then parts[#parts + 1] = "usable" end
+    -- Keep old bookmarks identifiable; never silently replay removed bounds.
+    if options and (options.minPrice or options.maxPrice) then
+        parts[#parts + 1] = "legacyPrice=" .. tostring(options.minPrice)
+            .. ":" .. tostring(options.maxPrice)
+    end
     return table.concat(parts, ",")
 end
 
@@ -181,6 +189,9 @@ function Module:BrowseOptionsText(options)
             "Epic", "Legendary"})[options.quality] .. "+"
     end
     if options and options.usable then parts[#parts + 1] = "Usable" end
+    if options and (options.minPrice or options.maxPrice) then
+        parts[#parts + 1] = "Legacy price filter"
+    end
     return table.concat(parts, "; ")
 end
 
@@ -246,7 +257,6 @@ function Module:MatchesBrowseOptions(row, options, scope)
     end
     local values = {
         { level, options.minItemLevel, options.maxItemLevel },
-        { price and price / 10000, options.minPrice, options.maxPrice },
         { price and usual and math.floor(price / usual * 100 + 0.5),
             options.minPercent, options.maxPercent },
         { row.bagSlots, options.minSlots, options.maxSlots },
@@ -260,4 +270,80 @@ function Module:MatchesBrowseOptions(row, options, scope)
     end
     if missing then return nil end
     return true
+end
+
+function Module:ResolveRequiredLevel(row, historical)
+    if self:IsNumber(row.requiredLevel) then return row.requiredLevel end
+    local level
+    if not historical and row.itemKey then
+        level = UI:SafeCall(C_AuctionHouse
+            and C_AuctionHouse.GetItemKeyRequiredLevel, row.itemKey)
+    end
+    if not self:IsNumber(level) then
+        local getInfo = GetItemInfo or (C_Item and C_Item.GetItemInfo)
+        local _, _, _, _, required = UI:SafeCall(getInfo, row.link or row.itemID)
+        level = required
+    end
+    if self:IsNumber(level) and level >= 0 and level % 1 == 0 then
+        row.requiredLevel = level
+        return level
+    end
+end
+
+-- Historical rows have no live native ItemKey. Use saved capacity or
+-- readable local item tooltip data, never issue a Browse query.
+function Module:ResolveHistoryBagSlots(row)
+    if self:IsNumber(row.bagSlots) then return row.bagSlots end
+    local instant = GetItemInfoInstant or (C_Item and C_Item.GetItemInfoInstant)
+    local _, _, _, _, _, classID = UI:SafeCall(instant, row.itemID)
+    local classes = Enum and Enum.ItemClass
+    if not classes or not self:IsNumber(classID) then return end
+    if classID ~= classes.Container and classID ~= classes.Quiver then
+        row.notContainer = true
+        return
+    end
+    local data = UI:SafeCall(C_TooltipInfo and C_TooltipInfo.GetItemByID,
+        row.itemID)
+    if not UI:CanAccessValue(data) or type(data) ~= "table"
+        or not UI:CanAccessValue(data.lines)
+        or type(data.lines) ~= "table" then return end
+    for _, line in ipairs(data.lines) do
+        local value = line.leftText
+        if self:IsString(value) then
+            local slots = tonumber(value:match("(%d+)%s+[Ss]lot"))
+            if slots and slots > 0 then
+                row.bagSlots = slots
+                return slots
+            end
+        end
+    end
+end
+
+function Module:MatchesHistoryFilters(row, category, options, scope)
+    if not self:MatchesBrowseCategory(category, row.itemID) then return false end
+    if not options then return true end
+    if options.minLevel or options.maxLevel then
+        local level = self:ResolveRequiredLevel(row, true)
+        if not self:IsNumber(level)
+            or (options.minLevel and level < options.minLevel)
+            or (options.maxLevel and level > options.maxLevel) then
+            return false
+        end
+    end
+    if options.usable then
+        local usable = UI:SafeCall(C_Item and C_Item.IsUsableItem,
+            row.link or row.itemID)
+        if not UI:CanAccessValue(usable) or usable ~= true then return false end
+        local required = self:ResolveRequiredLevel(row, true)
+        local level = UI:SafeCall(UnitLevel, "player")
+        if not self:IsNumber(required) or not self:IsNumber(level)
+            or required > level then return false end
+    end
+    if options.minSlots or options.maxSlots then self:ResolveHistoryBagSlots(row) end
+    if options.quality and not self:IsNumber(row.quality) then
+        local _, _, quality = UI:SafeCall(GetItemInfo
+            or (C_Item and C_Item.GetItemInfo), row.link or row.itemID)
+        if self:IsNumber(quality) then row.quality = quality end
+    end
+    return self:MatchesBrowseOptions(row, options, scope) == true
 end

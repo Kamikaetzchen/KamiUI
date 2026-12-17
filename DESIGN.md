@@ -41,15 +41,18 @@ Use shared item-slot quality decoration in result rows and one-unit
 subdued gold top/bottom list dividers, without side borders.
 Inline completion always selects the untyped part of known full names
 in the final semicolon term. Acceptance appends /exact, Escape cancels;
-bare terms use free-text Browse. No Exact checkbox. A Filters button
-replaces results with one flat, indented expandable native category tree
-on the left and range controls on the right. Parent rows select and expand;
-click selected parent again to collapse. No metallic buttons on tree rows.
-Required/item level, price in gold, % of Usual, bag slots, minimum quality
-and Usable; Reset filters or Search. No new slash syntax. A sortable Slots
-column appears for container searches. Display selected filters below
-results; distinguish pending selection. Preserve filter settings in saved
-searches and bookmarks. Hide purchase controls while editing filters. Browse has a Search history / Results toggle beside
+bare terms use free-text Browse. No Exact checkbox. Fixed 960 x 550
+window across all four tabs; a permanent 218-unit sidebar for Browse and
+History, with compact one-line ranges, quality dropdown, Usable checkbox,
+conditional bag slots, and flat expandable category tree. Independent
+History filters are local; no price range. Required Level / Slots columns
+are conditional and sortable. Clear-name X, explicit Search/Apply and
+Reset. Keep saved searches and bookmarks; legacy price-filter entries
+require review before replay. Sell and Auctions use the full width.
+A 14-day price line plot replaces the text block: real gaps, colored
+point quality, dashed Usual, hover provenance; no synthetic points.
+Keep Sniper/Buy controls, move Cancel/Unlock into a distinct slot beside
+Strict and preserve explicit unlock confirmation and visible warnings. Browse has a Search history / Results toggle beside
 the search controls. Open this view on each new AH visit; accepted
 searches switch back to results. It has two equal-width
 independently scrollable lists: Bookmarks on the left and non-bookmarked

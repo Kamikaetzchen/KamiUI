@@ -666,13 +666,13 @@ function Module:RenderSellInventory()
 end
 
 local function CreateInventory(panel)
-    Label(panel, 0, 0, 220, "Sellable inventory", 12, Palette.gold)
-    Label(panel, 0, -22, 185, "Item", 10, Palette.muted)
-    local heading = Label(panel, 178, -22, 35, "Qty", 10, Palette.muted)
+    Label(panel, 0, 0, 320, "Sellable inventory", 12, Palette.gold)
+    Label(panel, 0, -22, 285, "Item", 10, Palette.muted)
+    local heading = Label(panel, 278, -22, 35, "Qty", 10, Palette.muted)
     heading:SetJustifyH("RIGHT")
     local list = CreateFrame("Frame", nil, panel)
     list:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -40)
-    list:SetSize(216, INVENTORY_ROWS * INVENTORY_ROW_HEIGHT)
+    list:SetSize(316, INVENTORY_ROWS * INVENTORY_ROW_HEIGHT)
     list:EnableMouse(true)
     list:EnableMouseWheel(true)
     list:SetScript("OnMouseWheel", function(_, delta) ScrollInventory(-3 * delta) end)
@@ -681,7 +681,7 @@ local function CreateInventory(panel)
         local row = CreateFrame("Button", nil, list)
         row:SetPoint("TOPLEFT", list, "TOPLEFT", 0,
             -(i - 1) * INVENTORY_ROW_HEIGHT)
-        row:SetSize(216, INVENTORY_ROW_HEIGHT)
+        row:SetSize(316, INVENTORY_ROW_HEIGHT)
         Module:StyleListRow(row)
         row.selected = row:CreateTexture(nil, "BACKGROUND", nil, 1)
         row.selected:SetAllPoints()
@@ -693,9 +693,9 @@ local function CreateInventory(panel)
         })
         row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
         row.icon:EnableMouse(false)
-        row.name = Label(row, 29, -7, 147, "", 10)
+        row.name = Label(row, 29, -7, 247, "", 10)
         row.name:SetWordWrap(false)
-        row.count = Label(row, 178, -7, 35, "", 10)
+        row.count = Label(row, 278, -7, 35, "", 10)
         row.count:SetJustifyH("RIGHT")
         row:RegisterForClicks("LeftButtonUp")
         row:SetScript("OnClick", function(self)
@@ -741,7 +741,7 @@ local function CreateInventory(panel)
         ScrollInventory(-3 * delta)
     end)
     panel.inventoryScroll = slider
-    panel.inventoryCount = Label(panel, 0, -438, 225, "", 10, Palette.muted)
+    panel.inventoryCount = Label(panel, 0, -438, 325, "", 10, Palette.muted)
     -- Explain the local eligibility filters without spamming chat.
     local diagnostic = CreateFrame("Frame", nil, panel)
     diagnostic:SetAllPoints(panel.inventoryCount)
@@ -765,20 +765,20 @@ function Module:CreateSellPanel(frame)
     panel.building = true
     frame.sellPanel = panel
     CreateInventory(panel)
-    Label(panel, 240, 0, 475,
+    Label(panel, 340, 0, 575,
         "Shift-click a bag item or select one from the list.", 11, Palette.muted)
     panel.icon = Components:CreateItemDisplayButton(panel, {
         metallic = true, size = 42, frameColor = GOLD,
     })
-    panel.icon:SetPoint("TOPLEFT", panel, "TOPLEFT", 240, -26)
-    panel.name = Label(panel, 292, -30, 410, "No item selected", 14)
+    panel.icon:SetPoint("TOPLEFT", panel, "TOPLEFT", 340, -26)
+    panel.name = Label(panel, 392, -30, 570, "No item selected", 14)
     panel.name:SetWordWrap(false)
-    panel.stock = Label(panel, 292, -51, 410, "", 10, Palette.muted)
-    panel.refresh = Button(panel, 240, -82, 62, "Refresh", function()
+    panel.stock = Label(panel, 392, -51, 410, "", 10, Palette.muted)
+    panel.refresh = Button(panel, 340, -82, 62, "Refresh", function()
         Module:RefreshSellMarket()
     end)
     panel.undercutMode = false
-    panel.priceMode = Button(panel, 307, -82, 82, "Match Price", function()
+    panel.priceMode = Button(panel, 407, -82, 82, "Match Price", function()
         local base, source = panel.priceBase, panel.priceSource
         panel.undercutMode = not panel.undercutMode
         Module.sellArmed = nil
@@ -799,23 +799,23 @@ function Module:CreateSellPanel(frame)
         GameTooltip:Show()
     end)
     panel.priceMode:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    panel.clear = Button(panel, 394, -82, 50, "Clear", function()
+    panel.clear = Button(panel, 494, -82, 50, "Clear", function()
         Module:ClearSellSelection()
         Module:UpdateSellControls()
     end)
-    Label(panel, 240, -124, 195, "Market prices / unit", 12, Palette.gold)
+    Label(panel, 340, -124, 195, "Market prices / unit", 12, Palette.gold)
     local columns = {
         { key = "price", title = "Price", x = 2, width = 87 },
         { key = "quantity", title = "Qty", x = 92, width = 42 },
         { key = "percent", title = "% Usual", x = 137, width = 52 },
     }
     for _, col in ipairs(columns) do
-        local label = Label(panel, 240 + col.x, -146, col.width,
+        local label = Label(panel, 340 + col.x, -146, col.width,
             col.title, 10, Palette.muted)
         label:SetJustifyH("RIGHT")
     end
     local market = CreateFrame("Frame", nil, panel)
-    market:SetPoint("TOPLEFT", panel, "TOPLEFT", 240, -163)
+    market:SetPoint("TOPLEFT", panel, "TOPLEFT", 340, -163)
     market:SetSize(190, 10 * 20)
     panel.tiers = {}
     local function ScrollTiers(delta)
@@ -867,10 +867,10 @@ function Module:CreateSellPanel(frame)
     slider:EnableMouseWheel(true)
     slider:SetScript("OnMouseWheel", function(_, delta) ScrollTiers(delta) end)
     panel.tierScroll = slider
-    panel.extra = Label(panel, 240, -367, 194, "", 10, Palette.muted)
+    panel.extra = Label(panel, 340, -367, 194, "", 10, Palette.muted)
     -- Pinned historical reference, separate from actual market supply.
     local reference = CreateFrame("Button", nil, panel)
-    reference:SetPoint("TOPLEFT", panel, "TOPLEFT", 240, -386)
+    reference:SetPoint("TOPLEFT", panel, "TOPLEFT", 340, -386)
     reference:SetSize(190, 18)
     Module:StyleListRow(reference)
     reference.stripe:SetShown(true)
@@ -891,46 +891,46 @@ function Module:CreateSellPanel(frame)
         end
     end)
     panel.usualRow = reference
-    Label(panel, 450, -82, 250, "Create auction", 12, Palette.gold)
-    Label(panel, 450, -113, 90, "Quantity")
-    panel.quantity = Input(panel, 545, -108, 72, true)
+    Label(panel, 620, -82, 280, "Create auction", 12, Palette.gold)
+    Label(panel, 620, -113, 90, "Quantity")
+    panel.quantity = Input(panel, 715, -108, 72, true)
     panel.quantity:SetText("1")
-    panel.max = Button(panel, 624, -108, 65, "Max", function()
+    panel.max = Button(panel, 794, -108, 65, "Max", function()
         local selection = Module.sellSelection
         local live = selection and ReadSlot(selection.bag, selection.slot)
         if selection and SameSelection(selection, live) then
             panel.quantity:SetText(tostring(live.max))
         end
     end)
-    Label(panel, 450, -147, 90, "Price / unit")
-    panel.price = Input(panel, 545, -142, 144, false)
+    Label(panel, 620, -147, 90, "Price / unit")
+    panel.price = Input(panel, 715, -142, 144, false)
     panel.price:HookScript("OnTextChanged", function(_, userInput)
         if userInput then
             panel.priceBase, panel.priceSource = nil, nil
             Module:UpdateSellControls()
         end
     end)
-    Label(panel, 450, -201, 100, "Duration")
+    Label(panel, 620, -201, 100, "Duration")
     panel.duration, panel.durations = 2, {}
     for i, name in ipairs(DURATIONS) do
         local index = i
-        panel.durations[i] = Button(panel, 450 + (i - 1) * 81,
+        panel.durations[i] = Button(panel, 620 + (i - 1) * 81,
             -218, 77, name, function()
                 panel.duration = index
                 Module.sellArmed = nil
                 Module:UpdateSellControls()
             end)
     end
-    panel.vendor = Label(panel, 450, -254, 250, "")
-    panel.usual = Label(panel, 450, -275, 250, "")
-    panel.suggested = Label(panel, 450, -296, 250, "")
-    panel.total = Label(panel, 450, -322, 250, "")
-    panel.deposit = Label(panel, 450, -343, 250, "")
-    panel.warning = Label(panel, 450, -365, 250, "", 11, Palette.gold)
+    panel.vendor = Label(panel, 620, -254, 250, "")
+    panel.usual = Label(panel, 620, -275, 250, "")
+    panel.suggested = Label(panel, 620, -296, 250, "")
+    panel.total = Label(panel, 620, -322, 250, "")
+    panel.deposit = Label(panel, 620, -343, 250, "")
+    panel.warning = Label(panel, 620, -365, 250, "", 11, Palette.gold)
     panel.warning:SetWordWrap(true)
-    panel.reason = Label(panel, 240, -407, 310, "", 10, Palette.muted)
+    panel.reason = Label(panel, 340, -407, 380, "", 10, Palette.muted)
     panel.reason:SetWordWrap(true)
-    panel.post = Button(panel, 565, -407, 128, "Post", function()
+    panel.post = Button(panel, 735, -407, 128, "Post", function()
         Module:BeginSell()
     end)
     panel.building = false
