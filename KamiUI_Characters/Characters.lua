@@ -1002,6 +1002,10 @@ local function UpdatePlayerInfo(frame)
 
     frame.name:SetText(name)
     frame.header:SetCached(not isCurrent)
+    if frame.WoWDBExportButton then
+        frame.WoWDBExportButton:SetShown(isCurrent)
+        Components:SetButtonFrameColor(frame.WoWDBExportButton, tint)
+    end
 
     local classLabel = className
 
@@ -4793,6 +4797,22 @@ local function CreateFrameUI()
     })
     frame.close = close
     Components:CreateHeaderCachedIndicator(header, close)
+
+    local export = CreateFrame("Button", nil, header)
+    Components:StyleButton(export, { metallic = true, text = "Export" })
+    header:PlaceAction(export, "right", close, 60)
+    export:SetFrameLevel(close:GetFrameLevel() + 1)
+    export:SetScript("OnClick", function()
+        local _, _, isCurrent = Module:GetViewedCharacter()
+        if isCurrent then addon.ShowWoWDBExport(frame) end
+    end)
+    export:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
+        GameTooltip:SetText("Export to WoWDB")
+        GameTooltip:Show()
+    end)
+    export:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    frame.WoWDBExportButton = export
 
     local modelPanel = CreateFrame("Frame", nil, characterPane, "BackdropTemplate")
     modelPanel:SetPoint("TOP", characterPane, "TOP", 0,

@@ -1,5 +1,17 @@
 # KamiUI - Characters
 
+## WoWDB export (0.6.0)
+
+Export beside the header close button copies a live character snapshot into
+an independently selectable text window. Copy JSON with Ctrl+A / Ctrl+C,
+then paste into WoWDB Gear Planner. No SavedVariables or network requests.
+Only the logged-in character outside combat is supported; incomplete item
+reads abort the export rather than silently clearing a slot. The version 1
+payload includes GUID, name, class, level, realm, race, build, all 19 planner
+slots (explicit nulls for empty slots), item strings, observed primary stats
+and form index. Ammo, talents, buffs, and rating profiles are deferred.
+Observed stats are not gear-only values. In-game verification pending.
+
 ## Spell school damage
 
 Under Modifiers, retain the native Spell Damage and Spell Healing rows.

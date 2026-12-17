@@ -19,6 +19,13 @@ A planned test is not a confirmed bug.
 - [ ] Review native quest reward icon styling separately, preserving
   native actions and protected controls.
 
+## WoWDB integration
+
+- [ ] Verify Characters 0.6.0 live export beside the close button, full
+  selection/copy, GUID, all occupied and empty slots, enchants in item
+  strings, combat and incomplete-data rejection, cached character view,
+  and repeated import into WoWDB. No background sync client.
+
 ## Open investigations
 
 - [ ] Chat: investigate local channel numbering starting at 5 and
