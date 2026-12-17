@@ -837,7 +837,9 @@ local function FormatSearchHistory(items)
     end
 end
 
-local function RenderSearchColumn(column, items)
+-- Scrolling only consumes the session-local formatted row snapshot.
+local function RenderSearchColumn(column)
+    local items = column.items or {}
     local maximum = math.max(0, #items - SEARCH_HISTORY_ROWS)
     local offset = math.max(0, math.min(column.offset or 0, maximum))
     column.offset = offset
@@ -877,8 +879,10 @@ function Module:RenderSearchHistory()
         local target = item.bookmarked and bookmarks or recent
         target[#target + 1] = item
     end
-    RenderSearchColumn(panel.bookmarks, bookmarks)
-    RenderSearchColumn(panel.recent, recent)
+    panel.bookmarks.items = bookmarks
+    panel.recent.items = recent
+    RenderSearchColumn(panel.bookmarks)
+    RenderSearchColumn(panel.recent)
 end
 
 function Module:SetSearchHistoryVisible(show)
@@ -1253,7 +1257,7 @@ local function CreateSearchColumn(frame, panel, name, left)
     list:SetHeight(SEARCH_HISTORY_ROWS * SEARCH_HISTORY_HEIGHT)
     local function Scroll(delta)
         column.offset = (column.offset or 0) - delta * 3
-        Module:RenderSearchHistory()
+        RenderSearchColumn(column)
     end
     list:EnableMouse(true)
     list:EnableMouseWheel(true)
@@ -1329,7 +1333,7 @@ local function CreateSearchColumn(frame, panel, name, left)
     scrollbar:SetScript("OnValueChanged", function(_, value)
         if column.syncing then return end
         column.offset = math.floor(value + 0.5)
-        Module:RenderSearchHistory()
+        RenderSearchColumn(column)
     end)
     scrollbar:EnableMouseWheel(true)
     scrollbar:SetScript("OnMouseWheel", function(_, delta) Scroll(delta) end)

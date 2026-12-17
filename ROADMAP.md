@@ -76,6 +76,9 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 - [ ] Verify 0.19.3 Bookmarks / Recent searches: 19 complete rows per
   column, scroll to the final entry, counts and replay/bookmark actions.
+- [ ] Verify 0.19.4 smooth saved-search scrolling on a large market:
+  mouse wheel and scrollbar redraw only the active cached column;
+  reopening/history changes refresh colors and recency.
 
 - [ ] Verify Auctions 0.16.0 native category browser: empty-name Containers
   / Standard Containers / Bag, armor slots, name + category, pagination,

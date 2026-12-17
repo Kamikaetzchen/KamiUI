@@ -106,7 +106,9 @@ listings; cancellation remains available in the native AH.
   switches between results and recorded search expressions. Bookmarks (left) and non-bookmarked
   recent searches (right) have independent scroll positions. Both show
   up to 19 complete 21-unit rows, extending into the hidden chart and
-  Buy bar space, with individual counters below. Left-click
+  Buy bar space, with individual counters below. Format and cache the
+  history rows in memory when opening the view or changing a bookmark;
+  scrolling only draws the active column from its cached rows. Left-click
   reruns a search, right-click moves it between lists. Both sort by
   recency order (no timestamps). Migrate old timestamps to ordinal
   values once, preserving bookmarks and order. Exact terms display as
