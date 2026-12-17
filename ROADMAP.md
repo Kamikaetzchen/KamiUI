@@ -212,6 +212,9 @@ and query-error diagnostics. No purchase or scheduling changes.
   target quantities and remaining quantities; schedule through the
   existing one-query manager and shared request budget. Preserve a
   manual click for every purchase. Evaluate UI and scan allocation.
+- [ ] Verify 0.19.1 compact Browse/History layout: 14 full rows, status
+  counter, filter-context hover, shared red clear button, chart labels
+  and spacing for simultaneous purchase/sniper notices and totals.
 - [ ] Verify 0.19.0 daily reference median: six UTC blocks, coverage and
   latest tiebreak within a block, equal weighting despite frequent sniping,
   even/odd median rounding, legacy/imported points, midnight/reload,

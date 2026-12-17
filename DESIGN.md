@@ -50,7 +50,10 @@ History filters are local; no price range. Required Level / Slots columns
 are conditional and sortable. Clear-name X, explicit Search/Apply and
 Reset. Keep saved searches and bookmarks; legacy price-filter entries
 require review before replay. Sell and Auctions use the full width.
-A 14-day price line plot replaces the text block: real gaps, colored
+Show 14 complete 21-unit result rows, with the range counter in the
+status line and filter context in the search row (full text on hover).
+Use the shared red close button for clearing the name.
+A compact 14-day price line plot replaces the text block: real gaps, colored
 point quality, dashed Usual, hover provenance; no synthetic points.
 Extend the sidebar to the bottom; align Sniper/Buy footer with results
 and chart. Cancel/Unlock occupy a distinct slot beside Strict; preserve

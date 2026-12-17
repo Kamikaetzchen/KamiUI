@@ -134,6 +134,11 @@ listings; cancellation remains available in the native AH.
   No requests on filter selection. Filtered exact and semicolon searches
   use Browse, not direct or batch key shortcuts. Save filter identity and
   replay; item-click search clears Browse filters; reset before sniping.
+- Browse/History display 14 whole 21-unit result rows. The visible range
+  counter sits at the right of the status line; filter context moves to
+  the search row with a full-text hover. The search clear action uses the
+  shared red close glyph. Compact chart spacing retains a separate footer
+  for purchase notices and controls.
 - Browse/History show a compact 14-UTC-day price line chart for the selected
   item, with real observation gaps, colored point quality, dashed current
   Usual and hover details. No history values are synthesized. Purchase

@@ -11,7 +11,8 @@ local INSET = Styles.Metrics.windowContentInset
 local SIDEBAR_WIDTH, SIDEBAR_GAP = 218, 12
 local SIDEBAR_HEIGHT = HEIGHT - 91 - 8
 local CONTENT_WIDTH = WIDTH - 2 * INSET - SIDEBAR_WIDTH - SIDEBAR_GAP
-local ROWS, ROW_HEIGHT = 12, 21
+local ROWS, ROW_HEIGHT = 14, 21
+local COUNTER_WIDTH = 112
 local TABS = { "Browse", "Sell", "Auctions", "History" }
 local COLUMNS = {
     { key = "name", title = "Item", x = 28, width = 300 },
@@ -546,6 +547,10 @@ function Module:UpdateControls()
     local frame = self.frame
     if not frame then return end
     frame.status:SetText(self:GetFullScanStatus() or self.status)
+    local showCounter = (self.page == "Browse" or self.page == "History")
+        and not self.showSearchHistory
+    frame.status:SetWidth(WIDTH - 2 * INSET
+        - (showCounter and COUNTER_WIDTH + 12 or 0))
     local ready = self.ahOpen and not self.nativeMode
         and not self.job and not self.purchase and not self.sellPost
         and not self.queryUncertain
@@ -578,8 +583,11 @@ function Module:UpdateControls()
                 and ((changed and "Next search: " or "Category: ")
                     .. (path or "All") .. (optionText ~= ""
                         and " | " .. optionText or "")) or "")
-            frame.filterSummary:SetShown((self.page == "Browse"
-                or self.page == "History") and not self.showSearchHistory)
+            local showSummary = (active or changed)
+                and (self.page == "Browse" or self.page == "History")
+                and not self.showSearchHistory
+            frame.filterSummary:SetShown(showSummary and true or false)
+            frame.filterSummaryHover:SetShown(showSummary and true or false)
         end
     end
     local remaining = self:FullScanRemaining()
@@ -1452,21 +1460,25 @@ function Module:CreateFrame()
             Module:ApplyHistoryFilters()
         end
     end
-    frame.clearSearch = Button(search, "x", 19, function()
-        if Module.page == "Browse" and (Module.job or Module.purchase
-            or Module.sniper or Module.sellPost) then return end
-        CancelCompletion()
-        search:SetText("")
-        search:ClearFocus()
-        if Module.page == "History" then
-            Module.historyFilter = ""
-            Module:Refresh()
-        else
-            Module.searchText = ""
-        end
-    end)
-    frame.clearSearch:SetHeight(18)
-    frame.clearSearch:SetPoint("RIGHT", search, "RIGHT", -3, 0)
+    frame.clearSearch = Components:CreateWindowCloseButton(search, {
+        metallic = true, frameColor = GOLD_TINT,
+        width = 19, height = 18, artSize = 18, crossSize = 10,
+        point = "RIGHT", x = -3, y = 0,
+        clicks = { "LeftButtonUp" },
+        onClick = function()
+            if Module.page == "Browse" and (Module.job or Module.purchase
+                or Module.sniper or Module.sellPost) then return end
+            CancelCompletion()
+            search:SetText("")
+            search:ClearFocus()
+            if Module.page == "History" then
+                Module.historyFilter = ""
+                Module:Refresh()
+            else
+                Module.searchText = ""
+            end
+        end,
+    })
     search:SetScript("OnEnterPressed", Search)
     search:SetScript("OnTabPressed", function()
         if Module.page == "Browse" then AcceptCompletion() end
@@ -1575,12 +1587,31 @@ function Module:CreateFrame()
     frame.scrollbar = scrollbar
 
     frame.counter = Label(frame, 10, Palette.muted)
-    frame.counter:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", 0, -6)
+    frame.counter:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -INSET, -70)
+    frame.counter:SetWidth(COUNTER_WIDTH)
+    frame.counter:SetJustifyH("RIGHT")
+    frame.counter:SetWordWrap(false)
+    -- Keep the filter context visible without reserving a list footer.
+    -- The right side of the search row is free even with Back visible.
     frame.filterSummary = Label(frame, 10, Palette.gold)
-    frame.filterSummary:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -6)
-    frame.filterSummary:SetWidth(CONTENT_WIDTH - 130)
-    frame.filterSummary:SetJustifyH("LEFT")
+    frame.filterSummary:SetPoint("RIGHT", frame, "TOPRIGHT", -INSET, -52)
+    frame.filterSummary:SetWidth(200)
+    frame.filterSummary:SetJustifyH("RIGHT")
     frame.filterSummary:SetWordWrap(false)
+    local summaryHover = CreateFrame("Frame", nil, frame)
+    summaryHover:SetAllPoints(frame.filterSummary)
+    summaryHover:EnableMouse(true)
+    summaryHover:SetScript("OnEnter", function(owner)
+        local text = frame.filterSummary:GetText()
+        if not text or text == "" then return end
+        GameTooltip:SetOwner(owner, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:SetText("Search filters")
+        GameTooltip:AddLine(text, 1, 0.84, 0, true)
+        GameTooltip:Show()
+    end)
+    summaryHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    summaryHover:Hide()
+    frame.filterSummaryHover = summaryHover
     self:CreatePriceChart(frame, list, CONTENT_WIDTH)
 
     local buyBar = CreateFrame("Frame", nil, frame)
@@ -1632,8 +1663,8 @@ function Module:CreateFrame()
     frame.buyAverage:SetPoint("BOTTOMRIGHT", quantity, "TOPLEFT", -8, 2)
     frame.buyAverage:Hide()
     frame.buyNotice = Label(buyBar, 10, { 1, 0.28, 0.28, 1 })
-    frame.buyNotice:SetPoint("BOTTOMRIGHT", buyBar, "TOPRIGHT", 0, 19)
-    frame.buyNotice:SetPoint("BOTTOMLEFT", buyBar, "TOPLEFT", 0, 19)
+    frame.buyNotice:SetPoint("BOTTOMRIGHT", buyBar, "TOPRIGHT", 0, 16)
+    frame.buyNotice:SetPoint("BOTTOMLEFT", buyBar, "TOPLEFT", 0, 16)
     frame.buyNotice:SetJustifyH("RIGHT")
     frame.buyNotice:SetWordWrap(true)
     frame.buyNotice:Hide()

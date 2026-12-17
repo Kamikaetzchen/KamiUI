@@ -25,8 +25,8 @@ end
 
 function Module:CreatePriceChart(frame, list, width)
     local panel = CreateFrame("Frame", nil, frame)
-    panel:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -22)
-    panel:SetSize(width, 92)
+    panel:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 0, -6)
+    panel:SetSize(width, 72)
     frame.priceChart = panel
     panel.title = Label(panel, 11)
     panel.title:SetPoint("TOPLEFT", 0, 0)
@@ -57,8 +57,8 @@ function Module:CreatePriceChart(frame, list, width)
     info:SetScript("OnLeave", function() GameTooltip:Hide() end)
     panel.plot = CreateFrame("Frame", nil, panel)
     local plot = panel.plot
-    plot:SetPoint("TOPLEFT", 72, -20)
-    plot:SetSize(width - 82, 50)
+    plot:SetPoint("TOPLEFT", 72, -17)
+    plot:SetSize(width - 82, 38)
     panel.high, panel.low = Label(panel, 9, Palette.muted), Label(panel, 9, Palette.muted)
     panel.high:SetPoint("TOPRIGHT", plot, "TOPLEFT", -6, 2)
     panel.low:SetPoint("BOTTOMRIGHT", plot, "BOTTOMLEFT", -6, -2)
