@@ -66,6 +66,12 @@ function Module:StartSniping(expression, priceText, quantity, strict)
         Reject("Auction house not ready.")
         return
     end
+    local options, reason = self:GetBrowseOptionsFromUI()
+    if not options then Reject(reason); return end
+    if self.browseCategoryPath or self:BrowseOptionsSignature(options) ~= "" then
+        Reject("Reset Browse filters before sniping.")
+        return
+    end
     local name = expression and not expression:find(";", 1, true)
         and expression:match("^%s*(.-)%s*/[eE][xX][aA][cC][tT]%s*$")
     if not name or name == "" or name:find("/", 1, true) then

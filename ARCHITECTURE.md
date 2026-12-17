@@ -133,6 +133,12 @@ current parent again, including reparented native pages.
 
 ## Auctions
 
+Browse copies completed results before a bounded local metadata wait;
+never resubmit AH requests for item metadata. Native category/level/usable
+filters are request inputs; local ranges filter summary rows only after
+recording genuine observations. Unknown filter inputs do not match. Late
+metadata events repair current summary rows only, not purchase snapshots.
+
 The independent Auctions module owns one asynchronous native AH query
 at a time. Gate submissions on native readiness and a local rolling
 request cap of 100 attempts per minute, without a fixed inter-request

@@ -42,11 +42,14 @@ subdued gold top/bottom list dividers, without side borders.
 Inline completion always selects the untyped part of known full names
 in the final semicolon term. Acceptance appends /exact, Escape cancels;
 bare terms use free-text Browse. No Exact checkbox. A Filters button
-replaces the results with three scrollable native category levels; select
-parent/child or All, Reset filters, then Search. No new slash syntax.
-Display the selected category below results; distinguish pending selection.
-Preserve filters in saved searches and bookmarks. Hide purchase controls
-while editing filters. Browse has a Search history / Results toggle beside
+replaces results with one flat, indented expandable native category tree
+on the left and range controls on the right. Parent rows select and expand;
+click selected parent again to collapse. No metallic buttons on tree rows.
+Required/item level, price in gold, % of Usual, bag slots, minimum quality
+and Usable; Reset filters or Search. No new slash syntax. A sortable Slots
+column appears for container searches. Display selected filters below
+results; distinguish pending selection. Preserve filter settings in saved
+searches and bookmarks. Hide purchase controls while editing filters. Browse has a Search history / Results toggle beside
 the search controls. Open this view on each new AH visit; accepted
 searches switch back to results. It has two equal-width
 independently scrollable lists: Bookmarks on the left and non-bookmarked

@@ -116,17 +116,24 @@ listings; cancellation remains available in the native AH.
   full scans or Sell price checks. No request until replay or Search.
   History of observed item prices remains a separate unchanged tab.
   Earlier searches cannot be reconstructed from price observations.
-- Browse Filters toggles a three-column native category/subcategory/slot
-  view, including Containers > Standard Containers > Bag. Select a parent
-  or All, then Search with an optional name. Native itemClassFilters and
-  implicit filters are passed to each Browse request. No request on filter
-  selection. Filtered exact and semicolon searches use Browse (not direct
-  or batch key shortcuts); validate nonempty generic updates by class,
-  subclass and inventory type as well as name. Category-only searches and
-  name-plus-category searches have distinct saved history/bookmark keys;
-  replay restores the category. External item clicks clear category filters.
-  Reset filters or start a new AH visit to search all categories. WoW Token
-  is excluded. Price, level, quality and capacity filters are future work.
+- Browse Filters uses a flat, indented expandable category tree, with
+  native category/subcategory/slot paths, and additional range inputs.
+  Required level and Usable use native query filters. Item level, minimum
+  quality, price/unit (gold), rounded % of Usual, and bag slots are local
+  filters; empty bounds mean any. Unknown required values do not match.
+  Containers have a sortable Slots column using GetExtraBrowseInfo for
+  actual container/quiver item classes. The search name is optional with
+  filters. Native itemClassFilters and implicit filters are passed to each
+  Browse request. No request on filter selection. Filtered exact and
+  semicolon searches use Browse, not direct or batch key shortcuts.
+  Filter settings are part of saved search identity and replay. External
+  item clicks clear all filters; reset before sniping. A new AH visit
+  resets filters. WoW Token is excluded.
+- Completed Browse results are copied once and wait up to 8 seconds for
+  missing native item metadata before local filtering and price recording.
+  Late item-key/item-info/extra-info events repair still-visible summary
+  rows without another AH query; unknown filtered rows excluded after
+  the deadline require a fresh search. Do not modify detail/purchase rows.
 - Enter English item names, separated by semicolons. Inline completion
   is always active for the final term from two typed characters.
   Tab/Enter/Search accept the selected suffix and append /exact;

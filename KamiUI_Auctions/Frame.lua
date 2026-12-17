@@ -12,6 +12,7 @@ local ROWS, ROW_HEIGHT = 15, 23
 local TABS = { "Browse", "Sell", "Auctions", "History" }
 local COLUMNS = {
     { key = "name", title = "Item", x = 28, width = 382 },
+    { key = "slots", title = "Slots", x = 360, width = 50 },
     { key = "quantity", title = "Qty", x = 414, width = 66 },
     { key = "price", title = "Lowest / unit", x = 484, width = 108 },
     { key = "percent", title = "% of usual", x = 596, width = 100 },
@@ -132,6 +133,12 @@ function Module:UpdateColumnLabels()
     local frame = self.frame
     if not frame then return end
     local state = SortState(self)
+    local slots = self.page == "Browse" and not self.detailItem
+        and self:IsBagCategory(self.resultCategoryPath, self.resultBrowseOptions)
+    frame.columnLabels.slots:GetParent():SetShown(slots == true)
+    if state.key == "slots" and not slots then
+        state.key, state.ascending = "price", true
+    end
     for _, column in ipairs(COLUMNS) do
         local title = column.title
         if column.key == "price" and self.page == "Browse"
@@ -147,6 +154,7 @@ end
 
 function Module:SortRows()
     local rows = self.viewRows or {}
+    self:UpdateColumnLabels()
     local state = SortState(self)
     local key, ascending = state.key, state.ascending
     local scope = self:ViewScope()
@@ -161,6 +169,8 @@ function Module:SortRows()
             value = row.price and row.price > 0 and row.price or nil
         elseif key == "quantity" then
             value = row.quantity
+        elseif key == "slots" then
+            value = row.bagSlots
         else
             local item = self:GetHistoryItem(row, scope)
             local usual
@@ -276,6 +286,8 @@ function Module:RenderRows()
     local frame = self.frame
     if not frame or not frame:IsShown() then return end
     local rows = self.viewRows or {}
+    local slots = self.page == "Browse" and not self.detailItem
+        and self:IsBagCategory(self.resultCategoryPath, self.resultBrowseOptions)
     self.offset = math.max(0, math.min(self.offset or 0, #rows - ROWS))
     for index, row in ipairs(frame.rows) do
         local data = rows[self.offset + index]
@@ -293,6 +305,9 @@ function Module:RenderRows()
                 or ("Item " .. data.itemID))
             Styles:SetTextColor(row.cells.name, self:ItemRarityColor(
                 data.quality, data.link or data.itemID))
+            row.cells.name:SetWidth(slots and 325 or 382)
+            row.cells.slots:SetShown(slots == true)
+            row.cells.slots:SetText(data.bagSlots or "-")
             row.cells.quantity:SetText(tostring(data.quantity or 0))
             row.cells.price:SetText(self:Money(data.price))
             local item = self:GetHistoryItem(data, self:ViewScope())
@@ -534,18 +549,29 @@ function Module:UpdateControls()
     end
     frame.searchButton:SetEnabled(ready == true)
     if frame.filtersButton then
+        local options = self:GetBrowseOptionsFromUI()
+        local active = self.browseCategoryPath
+            or self:BrowseOptionsSignature(options) ~= ""
         Components:SetButtonText(frame.filtersButton,
-            self.showFilters and "Results" or self.browseCategoryPath
-                and "Filters *" or "Filters")
+            self.showFilters and "Results" or active and "Filters *" or "Filters")
         frame.filtersButton:SetEnabled(ready == true and not self.sniper)
         frame.filtersPanel.search:SetEnabled(ready == true and not self.sniper)
         frame.filtersPanel.reset:SetEnabled(ready == true and not self.sniper)
+        frame.filtersPanel.quality:SetEnabled(ready == true and not self.sniper)
+        frame.filtersPanel.usable:SetEnabled(ready == true and not self.sniper)
+        for _, input in pairs(frame.filtersPanel.inputs) do
+            input:SetEnabled(ready == true and not self.sniper)
+        end
         if frame.filterSummary then
             local path = self.browseCategoryPath
-            local changed = path ~= self.resultCategoryPath
-            frame.filterSummary:SetText((path or changed)
+            local optionText = self:BrowseOptionsText(options)
+            local changed = path ~= self.resultCategoryPath or
+                self:BrowseOptionsSignature(options) ~=
+                    self:BrowseOptionsSignature(self.resultBrowseOptions)
+            frame.filterSummary:SetText((active or changed)
                 and ((changed and "Next search: " or "Category: ")
-                    .. (path or "All")) or "")
+                    .. (path or "All") .. (optionText ~= ""
+                        and " | " .. optionText or "")) or "")
             frame.filterSummary:SetShown(self.page == "Browse"
                 and not self.showFilters and not self.showSearchHistory)
         end
@@ -675,6 +701,7 @@ function Module:SetPage(page)
     self.showFilters = false
     frame.searchHistoryPanel:Hide()
     frame.filtersPanel:Hide()
+    for _, input in pairs(frame.filtersPanel.inputs) do input:ClearFocus() end
     frame.filtersButton:SetShown(page == "Browse")
     frame.searchHistoryButton:SetShown(page == "Browse")
     if page == "Sell" then self.sellInventoryDirty = true end
@@ -765,6 +792,11 @@ local function FormatSearchHistory(items)
             display = (display ~= "" and display .. "  " or "")
                 .. ColorSearchText("[" .. entry.categoryPath .. "]", Palette.gold)
         end
+        local optionsText = Module:BrowseOptionsText(entry.options)
+        if optionsText ~= "" then
+            display = (display ~= "" and display .. "  " or "")
+                .. ColorSearchText("[" .. optionsText .. "]", Palette.gold)
+        end
         entry.displayExpression = display
     end
 end
@@ -822,6 +854,7 @@ function Module:SetSearchHistoryVisible(show)
     self.showSearchHistory = show == true
     self.showFilters = false
     frame.filtersPanel:Hide()
+    for _, input in pairs(frame.filtersPanel.inputs) do input:ClearFocus() end
     frame.list:SetShown(not self.showSearchHistory)
     frame.counter:SetShown(not self.showSearchHistory)
     frame.details:SetShown(not self.showSearchHistory)
@@ -834,127 +867,112 @@ function Module:SetSearchHistoryVisible(show)
     self:UpdateControls()
 end
 
-local FILTER_ROWS = 14
+local FILTER_ROWS = 15
+local FILTER_TREE_WIDTH = 270
+local QUALITY_NAMES = { "Any", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 
-local function CreateFilterColumn(panel, index, title)
-    local width = (WIDTH - 2 * INSET - 20) / 3
-    local column = CreateFrame("Frame", nil, panel)
-    column:SetPoint("TOPLEFT", panel, "TOPLEFT", (index - 1) * (width + 10), 0)
-    column:SetSize(width, 316)
-    local heading = Label(column, 12, Palette.gold)
-    heading:SetPoint("TOPLEFT", 0, 0)
-    heading:SetText(title)
-    column.rows = {}
-    local function Scroll(delta)
-        column.offset = (column.offset or 0) - delta * 3
-        Module:RenderBrowseFilters()
-    end
-    column:EnableMouse(true)
-    column:EnableMouseWheel(true)
-    column:SetScript("OnMouseWheel", function(_, delta) Scroll(delta) end)
-    for i = 1, FILTER_ROWS do
-        local row = Button(column, "", width - 12, function(button)
-            if Module.job or Module.purchase or Module.sellPost
-                or Module.sniper or Module.nativeMode then return end
-            Module.browseCategoryPath = button.categoryPath
-            for j = index + 1, 3 do panel.columns[j].offset = 0 end
-            Module:RenderBrowseFilters()
-            Module:UpdateControls()
-        end)
-        row:SetPoint("TOPLEFT", column, "TOPLEFT", 0, -22 - (i - 1) * 21)
-        row:SetHeight(20)
-        row:EnableMouseWheel(true)
-        row:SetScript("OnMouseWheel", function(_, delta) Scroll(delta) end)
-        column.rows[i] = row
-    end
-    local slider = CreateFrame("Slider", nil, column)
-    slider:SetOrientation("VERTICAL")
-    slider:SetPoint("TOPRIGHT", column, "TOPRIGHT", 0, -22)
-    slider:SetPoint("BOTTOMRIGHT", column, "BOTTOMRIGHT", 0, 0)
-    slider:SetMinMaxValues(0, 1)
-    slider:SetValueStep(1)
-    if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
-    Components:StyleScrollBar(slider)
-    slider:SetScript("OnValueChanged", function(_, value)
-        if column.syncing then return end
-        column.offset = math.floor(value + 0.5)
-        Module:RenderBrowseFilters()
-    end)
-    column.slider = slider
-    return column
+local function FiltersBusy()
+    return Module.job or Module.purchase or Module.sellPost
+        or Module.sniper or Module.nativeMode
 end
 
 function Module:RenderBrowseFilters()
     local panel = self.frame and self.frame.filtersPanel
     if not panel or not panel:IsShown() then return end
     local categories = self:GetBrowseCategories()
-    local selected = self:GetBrowseCategory(self.browseCategoryPath)
-    local chain, node = {}, selected
-    while node do
-        table.insert(chain, 1, node)
-        node = node.parent
-    end
-    local groups = { categories or {},
-        chain[1] and chain[1].children or {},
-        chain[2] and chain[2].children or {} }
-    for i, column in ipairs(panel.columns) do
-        local items = groups[i]
-        local count = #items
-        -- The first row selects the parent (or all categories).
-        local parent = chain[i - 1]
-        local hasAll = i == 1 or count > 0
-        local total = count + (hasAll and 1 or 0)
-        local maximum = math.max(0, total - FILTER_ROWS)
-        column.offset = math.max(0, math.min(column.offset or 0, maximum))
-        for j, row in ipairs(column.rows) do
-            local k = column.offset + j
-            local all = hasAll and k == 1
-            local entry = items[k - (hasAll and 1 or 0)]
-            row:SetShown(all or entry ~= nil)
-            if all or entry then
-                local path = all and (parent and parent.path or nil)
-                    or (entry and entry.path)
-                row.categoryPath = path
-                Components:SetButtonText(row, all and "All" or entry.name)
-                Components:SetButtonSelected(row,
-                    all and (selected == parent)
-                        or not all and chain[i] == entry)
-                row:SetEnabled(not self.job and not self.purchase
-                    and not self.sellPost and not self.sniper
-                    and not self.nativeMode)
-            end
+    local tree = panel.tree
+    local items = { { name = "All", depth = 0 } }
+    local function Add(nodes, depth)
+        for _, node in ipairs(nodes) do
+            items[#items + 1] = { name = node.name, path = node.path,
+                depth = depth, hasChildren = #node.children > 0 }
+            if tree.expanded[node.path] then Add(node.children, depth + 1) end
         end
-        column.syncing = true
-        column.slider:SetMinMaxValues(0, math.max(1, maximum))
-        column.slider:SetValue(column.offset)
-        column.slider:SetShown(maximum > 0)
-        column.syncing = false
     end
+    Add(categories or {}, 0)
+    local maximum = math.max(0, #items - FILTER_ROWS)
+    tree.offset = math.max(0, math.min(tree.offset or 0, maximum))
+    for i, row in ipairs(tree.rows) do
+        local entry = items[tree.offset + i]
+        row.entry = entry
+        row:SetShown(entry ~= nil)
+        if entry then
+            local selected = self.browseCategoryPath == entry.path
+            self:SetListRowStripe(row, tree.offset + i)
+            row.selected:SetShown(selected)
+            row.label:SetPoint("LEFT", row, "LEFT", 20 + entry.depth * 15, 0)
+            row.label:SetText(entry.name)
+            Styles:SetTextColor(row.label,
+                selected and Palette.gold or Palette.text)
+            row.arrow:SetPoint("LEFT", row, "LEFT", 5 + entry.depth * 15, 0)
+            row.arrow:SetText(entry.hasChildren
+                and (tree.expanded[entry.path] and "-" or "+") or "")
+            row:SetEnabled(not FiltersBusy())
+        end
+    end
+    tree.syncing = true
+    tree.slider:SetMinMaxValues(0, math.max(1, maximum))
+    tree.slider:SetValue(tree.offset)
+    tree.slider:SetShown(maximum > 0)
+    tree.syncing = false
     panel.summary:SetText(not categories and "Native categories unavailable."
         or "Category: " .. (self.browseCategoryPath or "All"))
 end
 
 function Module:SetBrowseCategory(path)
     self.browseCategoryPath = path
-    if self.frame and self.frame.filtersPanel then
-        for _, column in ipairs(self.frame.filtersPanel.columns) do
-            column.offset = 0
+    local panel = self.frame and self.frame.filtersPanel
+    if panel then
+        local tree = panel.tree
+        tree.offset, tree.expanded = 0, {}
+        local node = self:GetBrowseCategory(path)
+        while node do
+            tree.expanded[node.path] = true
+            node = node.parent
         end
         self:RenderBrowseFilters()
     end
 end
 
+function Module:GetBrowseOptionsFromUI()
+    local panel = self.frame and self.frame.filtersPanel
+    if not panel then return self.browseOptions or {} end
+    local options = { quality = panel.qualityValue, usable = panel.usableValue }
+    for key, input in pairs(panel.inputs) do options[key] = input:GetText() end
+    return self:NormalizeBrowseOptions(options)
+end
+
+function Module:SetBrowseOptions(options)
+    self.browseOptions = options or {}
+    local panel = self.frame and self.frame.filtersPanel
+    if not panel then return end
+    for key, input in pairs(panel.inputs) do
+        input:SetText(options and options[key] ~= nil
+            and tostring(options[key]) or "")
+        input:ClearFocus()
+    end
+    panel.qualityValue = options and options.quality
+    panel.usableValue = options and options.usable == true
+    Components:SetButtonText(panel.quality,
+        QUALITY_NAMES[(panel.qualityValue or 0) + 1] .. (panel.qualityValue
+            and "+" or ""))
+    Components:SetButtonText(panel.usable,
+        panel.usableValue and "Usable only: On" or "Usable only: Off")
+    Components:SetButtonSelected(panel.usable, panel.usableValue == true)
+end
+
 function Module:SetFiltersVisible(show)
     local frame = self.frame
     if not frame or not frame.filtersPanel or self.page ~= "Browse" then return end
-    if show and (self.nativeMode or self.job or self.purchase
-        or self.sellPost or self.sniper) then return end
+    if show and FiltersBusy() then return end
     self.showFilters = show == true
     if show then
         self.showSearchHistory = false
         frame.searchHistoryPanel:Hide()
         frame.CancelCompletion()
         frame.search:ClearFocus()
+    else
+        for _, input in pairs(frame.filtersPanel.inputs) do input:ClearFocus() end
     end
     local results = not self.showFilters and not self.showSearchHistory
     frame.list:SetShown(results)
@@ -969,24 +987,148 @@ function Module:CreateFiltersPanel(frame, search)
     local panel = CreateFrame("Frame", nil, frame)
     panel:SetAllPoints(frame.list)
     frame.filtersPanel = panel
-    panel.columns = {
-        CreateFilterColumn(panel, 1, "Category"),
-        CreateFilterColumn(panel, 2, "Subcategory"),
-        CreateFilterColumn(panel, 3, "Type / Slot"),
-    }
+    local tree = CreateFrame("Frame", nil, panel)
+    tree:SetPoint("TOPLEFT", 0, 0)
+    tree:SetSize(FILTER_TREE_WIDTH, 325)
+    tree.rows, tree.expanded = {}, {}
+    panel.tree = tree
+    local heading = Label(tree, 12, Palette.gold)
+    heading:SetPoint("TOPLEFT", 0, 0)
+    heading:SetText("Categories")
+    local function Scroll(delta)
+        tree.offset = (tree.offset or 0) - delta * 3
+        Module:RenderBrowseFilters()
+    end
+    tree:EnableMouse(true)
+    tree:EnableMouseWheel(true)
+    tree:SetScript("OnMouseWheel", function(_, delta) Scroll(delta) end)
+    for i = 1, FILTER_ROWS do
+        local row = CreateFrame("Button", nil, tree)
+        row:SetPoint("TOPLEFT", 0, -22 - (i - 1) * 20)
+        row:SetSize(FILTER_TREE_WIDTH - 12, 19)
+        Module:StyleListRow(row)
+        row.selected = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+        row.selected:SetAllPoints()
+        row.selected:SetColorTexture(1, 0.84, 0, 0.16)
+        row.label = Label(row, 11)
+        row.label:SetPoint("LEFT", 20, 0)
+        row.label:SetPoint("RIGHT", -3, 0)
+        row.label:SetJustifyH("LEFT")
+        row.label:SetWordWrap(false)
+        row.arrow = Label(row, 11, Palette.gold)
+        row.arrow:SetPoint("LEFT", 5, 0)
+        row:SetScript("OnClick", function(button)
+            local entry = button.entry
+            if FiltersBusy() or not entry then return end
+            if entry.path and entry.hasChildren then
+                if Module.browseCategoryPath == entry.path then
+                    tree.expanded[entry.path] = not tree.expanded[entry.path]
+                else
+                    tree.expanded[entry.path] = true
+                end
+            end
+            Module.browseCategoryPath = entry.path
+            Module:RenderBrowseFilters()
+            Module:UpdateControls()
+        end)
+        row:EnableMouseWheel(true)
+        row:SetScript("OnMouseWheel", function(_, delta) Scroll(delta) end)
+        tree.rows[i] = row
+    end
+    local slider = CreateFrame("Slider", nil, tree)
+    slider:SetOrientation("VERTICAL")
+    slider:SetPoint("TOPRIGHT", 0, -22)
+    slider:SetPoint("BOTTOMRIGHT", 0, 2)
+    slider:SetMinMaxValues(0, 1)
+    slider:SetValueStep(1)
+    if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+    Components:StyleScrollBar(slider)
+    slider:SetScript("OnValueChanged", function(_, value)
+        if tree.syncing then return end
+        tree.offset = math.floor(value + 0.5)
+        Module:RenderBrowseFilters()
+    end)
+    tree.slider = slider
+
+    local right = CreateFrame("Frame", nil, panel)
+    right:SetPoint("TOPLEFT", panel, "TOPLEFT", FILTER_TREE_WIDTH + 18, 0)
+    right:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 43)
+    local title = Label(right, 12, Palette.gold)
+    title:SetPoint("TOPLEFT", 0, 0)
+    title:SetText("Additional filters")
+    local minLabel, maxLabel = Label(right, 10, Palette.muted),
+        Label(right, 10, Palette.muted)
+    minLabel:SetPoint("TOPLEFT", 180, -22)
+    maxLabel:SetPoint("TOPLEFT", 270, -22)
+    minLabel:SetText("Min")
+    maxLabel:SetText("Max")
+    panel.inputs = {}
+    for i, range in ipairs(self.browseRanges) do
+        local y = -40 - (i - 1) * 31
+        local label = Label(right, 11)
+        label:SetPoint("TOPLEFT", 0, y - 5)
+        label:SetText(range.label)
+        for j, key in ipairs({ range.min, range.max }) do
+            local input = CreateFrame("EditBox", nil, right, "InputBoxTemplate")
+            input:SetSize(80, 24)
+            input:SetPoint("TOPLEFT", 180 + (j - 1) * 90, y)
+            input:SetAutoFocus(false)
+            input:SetMaxLetters(12)
+            input:SetTextInsets(5, 5, 0, 0)
+            Components:StyleInput(input, {
+                metallic = true, frameColor = GOLD_TINT,
+            })
+            input:SetScript("OnEnterPressed", function(box)
+                box:ClearFocus()
+                search()
+            end)
+            input:SetScript("OnEscapePressed", function(box) box:ClearFocus() end)
+            panel.inputs[key] = input
+        end
+    end
+    local qualityLabel = Label(right, 11)
+    qualityLabel:SetPoint("TOPLEFT", 0, -203)
+    qualityLabel:SetText("Minimum quality")
+    panel.quality = Button(right, "Any", 170, function(_, mouse)
+        if FiltersBusy() then return end
+        local n = panel.qualityValue or 0
+        n = (n + (mouse == "RightButton" and 5 or 1)) % 6
+        panel.qualityValue = n > 0 and n or nil
+        Components:SetButtonText(panel.quality,
+            QUALITY_NAMES[n + 1] .. (n > 0 and "+" or ""))
+        Module:UpdateControls()
+    end)
+    panel.quality:SetPoint("TOPLEFT", 180, -198)
+    panel.quality:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    panel.usable = Button(right, "Usable only: Off", 170, function()
+        if FiltersBusy() then return end
+        panel.usableValue = not panel.usableValue
+        Components:SetButtonText(panel.usable, panel.usableValue
+            and "Usable only: On" or "Usable only: Off")
+        Components:SetButtonSelected(panel.usable, panel.usableValue)
+        Module:UpdateControls()
+    end)
+    panel.usable:SetPoint("TOPLEFT", 180, -232)
+    local hint = Label(right, 10, Palette.muted)
+    hint:SetPoint("TOPLEFT", 0, -270)
+    hint:SetWidth(390)
+    hint:SetJustifyH("LEFT")
+    hint:SetText("Empty = any. Prices in gold (e.g. 1.25).\n"
+        .. "Quality: left/right click to cycle. Unknown values do not match.")
     panel.summary = Label(panel, 11, Palette.gold)
-    panel.summary:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -325)
+    panel.summary:SetPoint("TOPLEFT", 0, -325)
     panel.summary:SetWidth(WIDTH - 2 * INSET)
     panel.summary:SetJustifyH("LEFT")
     panel.reset = Button(panel, "Reset filters", 105, function()
-        if Module.job or Module.purchase or Module.sellPost
-            or Module.sniper or Module.nativeMode then return end
+        if FiltersBusy() then return end
         Module:SetBrowseCategory(nil)
+        Module:SetBrowseOptions({})
         Module:UpdateControls()
     end)
-    panel.reset:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -345)
+    panel.reset:SetPoint("TOPLEFT", 0, -345)
     panel.search = Button(panel, "Search", 95, search)
-    panel.search:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -345)
+    panel.search:SetPoint("TOPRIGHT", 0, -345)
+    self:SetBrowseOptions(self.browseOptions or {})
     panel:Hide()
 end
 
@@ -1045,7 +1187,8 @@ local function CreateSearchColumn(frame, panel, name, left)
             frame.search:ClearFocus()
             frame.search:HighlightText(0, 0)
             Module:SetBrowseCategory(data.categoryPath)
-            Module:Search(data.expression, data.categoryPath)
+            Module:SetBrowseOptions(data.options or {})
+            Module:Search(data.expression, data.categoryPath, data.options)
         end)
         row:SetScript("OnEnter", function(self)
             if not self.data then return end
@@ -1200,7 +1343,10 @@ function Module:CreateFrame()
         if Module.page == "Browse" then
             AcceptCompletion()
             search:ClearFocus()
-            Module:Search(Module.searchText, Module.browseCategoryPath)
+            local options, reason = Module:GetBrowseOptionsFromUI()
+            if not options then Module:SetStatus(reason); return end
+            Module.browseOptions = options
+            Module:Search(Module.searchText, Module.browseCategoryPath, options)
         end
     end
     search:SetScript("OnEnterPressed", Search)
@@ -1470,6 +1616,7 @@ function Module:CreateFrame()
         end
     end)
     frame:SetScript("OnHide", function()
+        for _, input in pairs(frame.filtersPanel.inputs) do input:ClearFocus() end
         frame.buyQuantity:ClearFocus()
         frame.search:ClearFocus()
         CancelCompletion()
@@ -1527,6 +1674,7 @@ function Module:SearchClickedItem(link, name)
     self.frame.search:ClearFocus()
     self.frame.search:HighlightText(0, 0)
     self:SetBrowseCategory(nil)
+    self:SetBrowseOptions({})
     self:Search(expression)
     return true
 end

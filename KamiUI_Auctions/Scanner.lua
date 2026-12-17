@@ -376,7 +376,7 @@ local function ParseSearch(expression)
     return terms
 end
 
-function Module:Search(expression, categoryPath)
+function Module:Search(expression, categoryPath, rawOptions)
     if self.sellPost then
         self:SetStatus("Finish the current posting first.")
         return
@@ -386,13 +386,17 @@ function Module:Search(expression, categoryPath)
         return
     end
     if self.sniper then self:StopSniping("Sniping stopped: Manual search.") end
+    local options, reason = self:NormalizeBrowseOptions(rawOptions)
+    if not options then self:SetStatus(reason); return end
+    local optionSignature = self:BrowseOptionsSignature(options)
+    local filtered = categoryPath ~= nil or optionSignature ~= ""
     local category = self:GetBrowseCategory(categoryPath)
     if categoryPath and not category then
         self:SetStatus("Saved category unavailable. Reset filters first.")
         return
     end
     local terms = ParseSearch(expression or "")
-    if #terms == 0 and category then
+    if #terms == 0 and filtered then
         terms[1] = { name = "", exact = false }
     end
     if #terms > 50 then
@@ -411,7 +415,10 @@ function Module:Search(expression, categoryPath)
         signature = table.concat(parts, ";")
         recordedExpression = table.concat(names, "; ")
         if category then signature = "\031" .. category.path .. "\031" .. signature end
-        self.resultCategoryPath = categoryPath
+        if optionSignature ~= "" then
+            signature = "\030" .. optionSignature .. "\030" .. signature
+        end
+        self.resultCategoryPath, self.resultBrowseOptions = categoryPath, options
         if self.SetSearchHistoryVisible then self:SetSearchHistoryVisible(false) end
         if signature ~= self.purchaseSearchSignature then
             self.purchaseSearchSignature = signature
@@ -421,36 +428,36 @@ function Module:Search(expression, categoryPath)
         end
     end
     if #terms > 1 then
-        self:StartMultiSearch(terms, category)
+        self:StartMultiSearch(terms, category, options, filtered)
     elseif terms[1] then
-        self:SearchSingle(terms[1].name, terms[1].exact, category)
+        self:SearchSingle(terms[1].name, terms[1].exact, category, options, filtered)
     else
         self:SetStatus("Enter an item name.")
     end
     if signature and self.job then
-        self:RememberSearch(recordedExpression, signature, categoryPath)
+        self:RememberSearch(recordedExpression, signature, categoryPath, options)
     end
 end
 
-function Module:SearchSingle(query, exact, category)
+function Module:SearchSingle(query, exact, category, options, filtered)
     query = (query or ""):match("^%s*(.-)%s*$")
-    if query == "" and not category then
+    if query == "" and not filtered then
         self:SetStatus("Enter an item name.")
         return
     end
-    if exact and not category and self.ahOpen and not self.job
+    if exact and not filtered and self.ahOpen and not self.job
         and not self.queryUncertain then
         local row = self:ResolveKnownSearch(query)
         if row and self:OpenDetails(row, query) then return end
     end
     if self:StartJob("browse", query) then
         self.job.exactName = exact and query or nil
-        self.job.category = category
-        self.job.noAutoDetail = not exact or category ~= nil
+        self.job.category, self.job.options = category, options
+        self.job.noAutoDetail = not exact or filtered
     end
 end
 
-function Module:StartMultiSearch(terms, category)
+function Module:StartMultiSearch(terms, category, options, filtered)
     if not self.ahOpen or self.job or self.purchase
         or self.queryUncertain then
         self:SetStatus("Auction house is not ready for a new search.")
@@ -458,7 +465,7 @@ function Module:StartMultiSearch(terms, category)
     end
     local tasks, keys, signatures = {}, {}, {}
     for _, term in ipairs(terms) do
-        local row = not category and term.exact
+        local row = not filtered and term.exact
             and self:ResolveKnownSearch(term.name)
         -- Provisional snapshot keys need native confirmation, not a
         -- batch lookup that might silently omit them.
@@ -482,7 +489,7 @@ function Module:StartMultiSearch(terms, category)
     end
     self.multiSearch = {
         tasks = tasks, index = 1, rows = {}, byKey = {},
-        scope = self:GetMarketKey(), category = category,
+        scope = self:GetMarketKey(), category = category, options = options,
     }
     self:NextMultiSearch()
 end
@@ -502,7 +509,7 @@ function Module:NextMultiSearch()
     end
     local job = self.job
     job.multi = multi
-    job.category = multi.category
+    job.category, job.options = multi.category, multi.options
     job.noAutoDetail = true
     job.exactName = task.exact and task.name or nil
     job.batchKeys = task.keys
@@ -520,14 +527,14 @@ local function NameFromLink(link)
     end
 end
 
-local function ResolveRow(row)
+local function ResolveRow(row, noRequest)
     -- Do not let a cached commodity flag survive failed revalidation.
     row.isCommodity = nil
     local info = API("GetItemKeyInfo", row.itemKey)
     if not ReadableTable(info) or not Module:IsString(info.itemName)
         or not Module:IsNumber(info.itemID)
         or info.itemID ~= row.itemID then
-        if C_Item and C_Item.RequestLoadItemDataByID then
+        if not noRequest and C_Item and C_Item.RequestLoadItemDataByID then
             UI:SafeCall(C_Item.RequestLoadItemDataByID, row.itemID)
         end
         return false
@@ -630,6 +637,7 @@ local function BrowseMatches(job, rows)
 end
 
 function Module:ReadBrowse(job)
+    if job.browseRows then return end
     local results = API("GetBrowseResults")
     if not ReadableTable(results) then
         self:FinishJob(job, "Could not read auction results.", true)
@@ -655,16 +663,46 @@ function Module:ReadBrowse(job)
                     price = result.minPrice, quantity = result.totalQuantity,
                     seenAt = now, source = "browse",
                 }
-                if ResolveRow(row)
-                    and job.scope and job.scope == self:GetMarketKey() then
-                    self:RememberItemKey(job.scope, row)
-                end
+                ResolveRow(row)
+                self:ResolveBagSlots(row)
                 rows[#rows + 1] = row
             else
                 invalid = invalid + 1
             end
         else
             invalid = invalid + 1
+        end
+    end
+    -- Copy the completed native buffer once. Waiting for item metadata
+    -- never sends another AH query or reads a replacement result buffer.
+    job.browseRows, job.browseInvalid = rows, invalid
+    job.browseMetadataDeadline = GetTime() + 8
+    job.phase = "browseMetadata"
+    self:FinishBrowseMetadata(job)
+end
+
+function Module:FinishBrowseMetadata(job)
+    if self.job ~= job then return end
+    local pending = 0
+    for _, row in ipairs(job.browseRows) do
+        if not row.name or row.isCommodity == nil then ResolveRow(row, true) end
+        local slotsReady = self:ResolveBagSlots(row)
+        if not row.name or row.isCommodity == nil
+            or (not slotsReady and self:IsBagCategory(
+                job.category and job.category.path, job.options)) then
+            pending = pending + 1
+        end
+    end
+    if pending > 0 and GetTime() < job.browseMetadataDeadline then
+        self:SetStatus("Loading item data: " .. pending .. " remaining...")
+        self:Wake(job, 0.25)
+        return
+    end
+    local rows, invalid = job.browseRows, job.browseInvalid
+    local now = self:Now()
+    if job.scope and job.scope == self:GetMarketKey() then
+        for _, row in ipairs(rows) do
+            if row.name then self:RememberItemKey(job.scope, row) end
         end
     end
     -- Merge duplicate price-history identities only in the observation
@@ -690,9 +728,18 @@ function Module:ReadBrowse(job)
             self:Record(job.scope, row, "browse", now)
         end
     end
+    -- Apply local ranges after recording all genuine native observations.
+    local filteredRows, unknown = {}, 0
+    for _, row in ipairs(rows) do
+        local matches = self:MatchesBrowseOptions(row, job.options, job.scope)
+        if matches then
+            filteredRows[#filteredRows + 1] = row
+        elseif matches == nil then unknown = unknown + 1 end
+    end
+    rows = filteredRows
     -- Exact means the complete display name, including any suffix.
     -- Learn all native keys before filtering; never guess a suffix ID.
-    local unresolved = 0
+    local unresolved = unknown
     if job.exactName then
         local exactRows = {}
         local name = job.exactName:lower()
@@ -713,6 +760,7 @@ function Module:ReadBrowse(job)
             if baseName and baseName ~= "" then
                 -- Reuse the same job, preserving combined-search ownership.
                 job.query = baseName
+                job.browseRows = nil
                 job.suffixFallback = true
                 job.phase, job.sent, job.dirty = "ready", false, false
                 job.deadline = GetTime() + 15
@@ -776,7 +824,10 @@ function Module:ReadBrowse(job)
     self.resultScope = job.scope
     local message = string.format("%d item keys found.", #rows)
     if invalid > 0 or unresolved > 0 then
-        message = message .. " Unreadable rows skipped."
+        message = message .. " Unreadable/filter-unknown rows skipped."
+    end
+    if pending > 0 then
+        message = message .. " Some item data still pending."
     end
     if not job.scope then message = message .. " Market unknown; not saved." end
     self:FinishJob(job, message, false, true)
@@ -1609,6 +1660,10 @@ function Module:Pump(job)
         self:FinishJob(job, "Market changed; scan discarded.", job.sent)
         return
     end
+    if job.phase == "browseMetadata" then
+        self:FinishBrowseMetadata(job)
+        return
+    end
     if job.kind == "full" and job.phase == "reply"
         and now >= job.sentAt + FULL_SILENT_TIMEOUT
         and not job.silenceChecked then
@@ -1698,12 +1753,16 @@ function Module:Pump(job)
         elseif job.kind == "browse" and job.batchKeys then
             ok = Send("SearchForItemKeys", job.batchKeys, sorts)
         elseif job.kind == "browse" then
-            local category = job.category
+            local category, options = job.category, job.options or {}
+            local filters = category and category.implicitFilter
+                and { category.implicitFilter } or {}
+            if options.usable then
+                filters[#filters + 1] = Enum.AuctionHouseFilter.UsableOnly
+            end
             ok = Send("SendBrowseQuery", {
                 searchString = job.query, sorts = sorts,
-                minLevel = 0, maxLevel = 0,
-                filters = category and category.implicitFilter
-                    and { category.implicitFilter } or {},
+                minLevel = options.minLevel or 0, maxLevel = options.maxLevel or 0,
+                filters = filters,
                 itemClassFilters = category and category.classFilters or {},
             })
         elseif job.kind == "detail" then
@@ -2043,6 +2102,54 @@ UI:RegisterEvent("OWNED_AUCTIONS_UPDATED", function()
     end
 end)
 
+-- Late metadata for rows still displayed may be repaired after the
+-- bounded wait. Do not touch frozen detail/purchase rows or requery.
+local lateBrowseIDs, lateBrowseQueued = {}, false
+local function OnBrowseMetadata(_, itemID)
+    if not Module.ahOpen or Module.nativeMode or Module.closingAH
+        or not Module:IsNumber(itemID) or Module.job then return end
+    if Module.detailItem or Module.purchase then return end
+    lateBrowseIDs[itemID] = true
+    if lateBrowseQueued then return end
+    lateBrowseQueued = true
+    local rows = Module.results
+    C_Timer.After(0, function()
+        local ids = lateBrowseIDs
+        lateBrowseIDs, lateBrowseQueued = {}, false
+        if Module.results ~= rows or Module.job or Module.purchase
+            or Module.detailItem or not Module.ahOpen or Module.nativeMode
+            or Module.closingAH or Module.queryUncertain then return end
+        local changed = false
+        for _, row in ipairs(rows) do
+            if ids[row.itemID] and row.source == "browse" then
+                if not row.name or row.isCommodity == nil then
+                    if ResolveRow(row, true) then
+                        changed = true
+                        if Module.resultScope
+                            and Module.resultScope == Module:GetMarketKey() then
+                            Module:RememberItemKey(Module.resultScope, row)
+                        end
+                    end
+                end
+                if row.bagSlots == nil and not row.notContainer then
+                    if Module:ResolveBagSlots(row) and row.bagSlots then
+                        changed = true
+                    end
+                end
+            end
+        end
+        if changed and Module.page == "Browse" and Module.SortRows then
+            Module.viewRows = rows
+            Module:SortRows()
+            Module:RenderRows()
+        end
+    end)
+end
+
+UI:RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED", OnBrowseMetadata)
+UI:RegisterEvent("EXTRA_BROWSE_INFO_RECEIVED", OnBrowseMetadata)
+UI:RegisterEvent("GET_ITEM_INFO_RECEIVED", OnBrowseMetadata)
+
 UI:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
     function() Signal("browse") end)
 UI:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED",
@@ -2253,6 +2360,8 @@ UI:RegisterEvent("AUCTION_HOUSE_SHOW", function()
     Module.sniperNotice = nil
     Module.purchaseSearchSignature = nil
     Module.browseCategoryPath, Module.resultCategoryPath = nil, nil
+    Module.resultBrowseOptions = nil
+    if Module.SetBrowseOptions then Module:SetBrowseOptions({}) end
     Module.browseCategories, Module.browseCategoriesByPath = nil, nil
     Module.purchaseItemSignature = nil
     Module.purchaseNotice = Module.purchaseBlocked

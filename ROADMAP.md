@@ -60,7 +60,13 @@ and query-error diagnostics. No purchase or scheduling changes.
   / Standard Containers / Bag, armor slots, name + category, pagination,
   filtered exact and semicolon queries, empty results, history/bookmarks,
   reset, native switch, item-click search and unchanged purchase guards.
-  Follow with level, quality, usability, price, % of Usual and bag slots.
+  Owner confirmed category search; cold-cache names resolved only after
+  repeat search in 0.16.0.
+- [ ] Verify 0.17.0 expandable category tree, all range filters separately
+  and combined, native usable/required level, Slots column and sorting,
+  unknown metadata and reference handling, 8s bounded metadata wait and
+  late event repair, filter history replay, reset, exact/multi searches,
+  sniper guard and unchanged detail/purchase behavior.
 
 - [ ] Verify InfoPanel 0.1.11 clock left-click calendar and right-click
   stopwatch toggles, including first load and repeated clicks. Preserve
