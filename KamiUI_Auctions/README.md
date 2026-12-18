@@ -492,18 +492,25 @@ vendor-price and possible bait-listing warnings implemented in 0.8.0.
 ## Database
 
 Since 0.19.2, Auctions uses separate `KamiUIAuctionsDB` SavedVariables
-(`KamiUI_Auctions.lua`). Storage format 1 is a versioned stream of compact
-strings in ~64 KiB chunks, not a Lua table literal per item or day. A
-fixed dictionary encodes frequent fields; arbitrary keys, strings,
-booleans, finite numbers and nested tables round-trip without dropping
-fields or rounding prices/coverage. Decode data without executing code.
-Runtime schema 1 and `Module:GetDatabase()` remain unchanged. Load once
-per session; encode on normal logout/reload, replacing the snapshot only
-on success. Legacy `KamiUIDB.auctions` is removed only after successful
-packing. If both databases exist, prefer the packed one and retain the
-legacy copy; an unreadable snapshot is preserved and changes remain
-session-only. A legacy file already beyond the client's compiler limit
-requires offline conversion before login; back up both files first.
+(`KamiUI_Auctions.lua`). Runtime schema 1 and `Module:GetDatabase()`
+remain unchanged. Storage format 1 is a versioned stream of data-only
+dictionary tokens and length-prefixed strings in ~64 KiB chunks.
+Version 0.19.5 introduces storage format 2: small root/market headers
+plus 1024 stable hash buckets per price, ItemKey or block collection.
+Only modified buckets are queued for encoding (unchanged catalogue
+observations are skipped); never execute packed data or discard fields.
+Prepare queued work on the main thread in best-effort 0.25 ms slices
+outside combat and instances, pausing during AH jobs, sniper, purchases,
+posting and Aux import. Generation changes restart interrupted buckets.
+On logout/reload finish any pending buckets synchronously and write
+small metadata headers. The previous snapshot is replaced only upon
+success; unreadable data is preserved. Upgrade format 1 or readable
+legacy `KamiUIDB.auctions` automatically without discarding history.
+The first upgrade may need to prepare all buckets. Do not remove a
+legacy table until the successful save. If both databases exist, prefer
+the packed one and keep the legacy copy. An oversized legacy Lua file
+that cannot load requires offline conversion first.
+WoW still writes the complete SavedVariables file on logout/reload.
 No change to market retention, ItemKey identities, or auction actions.
 
 Market key is region, Forever

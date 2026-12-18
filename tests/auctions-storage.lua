@@ -72,7 +72,12 @@ assert(not pcall(codec.Encode, cycle))
 assert(not pcall(codec.Encode, { x = math.huge }))
 
 -- Run the actual runtime persistence adapter against stubbed WoW globals.
-local module, messages, logout
+local module, messages, logout, update
+local clock, inCombat, inInstance = 0, false, false
+GetTimePreciseSec = function() clock = clock + 0.00015; return clock end
+IsInInstance = function() return inInstance end
+InCombatLockdown = function() return inCombat end
+UnitAffectingCombat = function() return inCombat end
 local function Start(core, saved)
     KamiUIDB, KamiUIAuctionsDB = core, saved
     module, messages = {}, {}
@@ -87,7 +92,9 @@ local function Start(core, saved)
                 assert(event == "PLAYER_LOGOUT")
             end,
             SetScript = function(_, event, fn)
-                assert(event == "OnEvent"); logout = fn
+                if event == "OnEvent" then logout = fn
+                elseif event == "OnUpdate" then update = fn
+                else error("Unexpected script") end
             end,
         }
     end
@@ -105,8 +112,9 @@ assert(KamiUIAuctionsDB == nil)
 db.bad = nil
 logout()
 assert(old.auctions == nil and old.elsewhere.value == 2)
-Equal(db, codec.Decode(KamiUIAuctionsDB))
 local snapshot = KamiUIAuctionsDB
+assert(snapshot.formatVersion == 2)
+Equal(db, Start({}, snapshot):GetDatabase())
 
 -- Packed login, mutation, failed save, successful save, reload.
 m = Start(old, snapshot)
@@ -134,5 +142,179 @@ assert(m:SaveDatabase() and dual.auctions.marker)
 m = Start({}, nil)
 assert(m:GetDatabase().schemaVersion == 1)
 assert(m:SaveDatabase())
-assert(codec.Decode(KamiUIAuctionsDB).lastFullRequest == 0)
+assert(Start({}, KamiUIAuctionsDB):GetDatabase().lastFullRequest == 0)
+-- Upgrade the whole-table packed format and prepare buckets before logout.
+m = Start({}, packed)
+Equal(db, m:GetDatabase())
+local encode = codec.Encode
+local bulk = 0
+codec.Encode = function(value, checkpoint)
+    if checkpoint then bulk = bulk + 1 end
+    return encode(value, checkpoint)
+end
+inCombat = true
+update()
+assert(bulk == 0)
+inCombat, inInstance = false, true
+update()
+assert(bulk == 0)
+inInstance = false
+m.job = {}
+update()
+assert(bulk == 0)
+m.job = nil
+for _ = 1, 200 do update() end
+local prepared = bulk
+assert(prepared == 3)
+assert(m:SaveDatabase() and bulk == prepared)
+local upgraded = KamiUIAuctionsDB
+assert(upgraded.formatVersion == 2)
+m = Start({}, upgraded)
+Equal(db, m:GetDatabase())
+
+-- No changes: encode only tiny headers, and retain every packed bucket.
+bulk = 0
+assert(m:SaveDatabase() and bulk == 0)
+local before = KamiUIAuctionsDB
+local scope = "EU|Normal|Horde"
+local market = m:GetDatabase().markets[scope]
+local item = market.items["12008:example"]
+item.latest = 40000
+m:StorageRecordChanged(market, "items", "12008:example")
+update() -- Suspend encoding in the middle of a bucket.
+assert(bulk == 1)
+item.latest = 50000
+m:StorageRecordChanged(market, "items", "12008:example")
+inInstance = true
+update()
+assert(bulk == 1)
+inInstance = false
+for _ = 1, 200 do update() end
+assert(bulk == 2) -- stale generation restarted
+assert(m:SaveDatabase() and bulk == 2)
+local after = KamiUIAuctionsDB
+local beforeSections = before.markets[scope].sections
+local afterSections = after.markets[scope].sections
+for field, groups in pairs(beforeSections) do
+    for i, group in pairs(groups) do
+        assert((afterSections[field][i] == group) == (field ~= "items"))
+    end
+end
+m = Start({}, after)
+market = m:GetDatabase().markets[scope]
+assert(market.items["12008:example"].latest == 50000)
+
+-- Whole collection reset, last-minute insertion/deletion and no-loss
+-- failure handling for a corrupt dirty bucket.
+market.referenceBlocks = {}
+m:StorageCollectionChanged(market, "referenceBlocks")
+market.items["12008:example"] = nil
+m:StorageRecordChanged(market, "items", "12008:example")
+market.items.new = { latest = 9 }
+m:StorageRecordChanged(market, "items", "new")
+market.items.new.bad = function() end
+m:StorageRecordChanged(market, "items", "new")
+assert(not m:SaveDatabase() and KamiUIAuctionsDB == after)
+market.items.new.bad = nil
+m:StorageRecordChanged(market, "items", "new")
+inCombat = true -- logout must still flush
+assert(m:SaveDatabase())
+inCombat = false
+local final = KamiUIAuctionsDB
+m = Start({}, final)
+market = m:GetDatabase().markets[scope]
+assert(next(market.referenceBlocks) == nil)
+assert(market.items["12008:example"] == nil and market.items.new.latest == 9)
+assert(market.itemKeys.example["12008:23:-2:0"].isCommodity == false)
+codec.Encode = encode
+
+-- Real PriceDB write hooks: creation, detail/full references, native
+-- ItemKeys, rollover and inactivity pruning must reach the new snapshot.
+local fixture = { schemaVersion = 1, markets = {}, searchHistory = {} }
+m = Start({}, encode(fixture))
+m.IsNumber = function(_, v) return type(v) == "number" end
+m.IsString = function(_, v) return type(v) == "string" and v ~= "" end
+KamiUI.CanAccessValue = function() return true end
+local now = 20804 * 86400
+m.Now = function() return now end
+assert(loadfile(root .. "PriceDB.lua"))()
+local row = { itemID = 123, name = "Test Item", price = 100, quantity = 5,
+    itemKey = { itemID=123, itemLevel=0, itemSuffix=0, battlePetSpeciesID=0 },
+    isCommodity = true, quality=2, icon=10 }
+assert(m:Record(scope, row, "full", now, 100, 1))
+m:RememberItemKey(scope, row)
+assert(m:SaveDatabase())
+local saved = KamiUIAuctionsDB
+local expected = m:GetDatabase()
+m = Start({}, saved)
+Equal(expected, m:GetDatabase())
+m.IsNumber = function(_, v) return type(v) == "number" end
+m.IsString = function(_, v) return type(v) == "string" and v ~= "" end
+KamiUI.CanAccessValue = function() return true end
+m.Now = function() return now end
+assert(loadfile(root .. "PriceDB.lua"))()
+local keyBefore = saved.markets[scope].sections.itemKeys
+m:RememberItemKey(scope, row) -- identical data is not re-encoded
+now = now + 86400
+row.price = 120
+assert(m:Record(scope, row, "full", now, 120, 0.95))
+assert(m:SaveDatabase())
+for i, group in pairs(keyBefore) do
+    assert(KamiUIAuctionsDB.markets[scope].sections.itemKeys[i] == group)
+end
+expected = m:GetDatabase()
+local recordKey = "123:test item"
+assert(expected.markets[scope].items[recordKey].days[20804].reference==100)
+assert(expected.markets[scope].items[recordKey].days[20805].reference==120)
+saved = KamiUIAuctionsDB
+m = Start({}, saved)
+Equal(expected, m:GetDatabase())
+m.Now = function() return now + 91 * 86400 end
+assert(loadfile(root .. "PriceDB.lua"))()
+m:PrunePrices()
+assert(m:SaveDatabase())
+expected = m:GetDatabase()
+assert(next(expected.markets[scope].items) == nil)
+assert(expected.markets[scope].referenceBlocks == nil)
+saved = KamiUIAuctionsDB
+m = Start({}, saved)
+Equal(expected, m:GetDatabase())
+
+-- Actual Aux command: import both new and existing historical records.
+m.IsNumber = function(_, v) return type(v) == "number" end
+m.IsString = function(_, v) return type(v) == "string" and v ~= "" end
+m.Now = function() return now end
+m.GetMarketKey = function() return scope end
+KamiUI.RegisterCommand = function() end
+assert(loadfile(root .. "PriceDB.lua"))()
+assert(loadfile(root .. "ImportAux.lua"))()
+aux = {
+    account = { items = { [456] = "Aux Item#data" } },
+    faction = { ["EU-Normal|Horde"] = {
+        history_version = 3,
+        history = { ["456:0"] = "20805#20#25#2#20804@30#" },
+    } },
+}
+m:ImportAuxHistory()
+assert(not m.auxImport)
+expected = m:GetDatabase()
+assert(expected.markets[scope].items["456:aux item"].days[20804].reference==30)
+assert(expected.markets[scope].items["456:aux item"].days[20805].reference==25)
+assert(expected.markets[scope].auxHistoryImported)
+assert(m:SaveDatabase())
+saved = KamiUIAuctionsDB
+m = Start({}, saved)
+Equal(expected, m:GetDatabase())
+aux = nil
+
+-- A market replaced while its old bucket is pending must discard the
+-- old generation rather than trying to encode its obsolete records.
+market = m:GetDatabase().markets[scope]
+market.items["456:aux item"].bad = function() end
+m:StorageRecordChanged(market, "items", "456:aux item")
+m:GetDatabase().markets[scope] = { items = { new = { latest = 8 } } }
+assert(m:SaveDatabase())
+expected = m:GetDatabase()
+m = Start({}, KamiUIAuctionsDB)
+Equal(expected, m:GetDatabase())
 print("Auctions storage tests passed")

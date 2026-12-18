@@ -68,6 +68,9 @@ local function ImportRow(market, id, name, packed, today)
         item.source = "import"
         changed = true
     end
+    if item and latestDay then
+        Module:StorageRecordChanged(market, "items", key)
+    end
     return changed, added
 end
 

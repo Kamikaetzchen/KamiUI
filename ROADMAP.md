@@ -74,6 +74,12 @@ and query-error diagnostics. No purchase or scheduling changes.
 
 ### Remaining validation
 
+- [ ] Verify 0.19.5 incremental auction storage: automatic format-1
+  upgrade, no-change and single-item reload, full-scan dirty queue,
+  combat/instance pause, rollover/import/deletions and last-minute
+  logout flushing. Offline round-trip and mutation tests; verify actual
+  frame times and client persistence in Forever.
+
 - [ ] Verify 0.19.3 Bookmarks / Recent searches: 19 complete rows per
   column, scroll to the final entry, counts and replay/bookmark actions.
 - [ ] Verify 0.19.4 smooth saved-search scrolling on a large market:

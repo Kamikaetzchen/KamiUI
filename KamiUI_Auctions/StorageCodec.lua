@@ -31,10 +31,11 @@ local function KeyType(key)
     return kind == "string" or kind == "number" or kind == "boolean"
 end
 
-function Codec.Encode(db)
+function Codec.Encode(db, checkpoint)
     assert(type(db) == "table", "Expected an auction database")
     local chunks, buffer, bytes, total = {}, {}, 0, 0
     local active, numbers = {}, {}
+    local tokens = 0
     local function Flush()
         if bytes == 0 then return end
         chunks[#chunks + 1] = table.concat(buffer)
@@ -47,6 +48,13 @@ function Codec.Encode(db)
         if bytes + #token > CHUNK_BYTES then Flush() end
         buffer[#buffer + 1] = token
         bytes = bytes + #token
+        if checkpoint then
+            tokens = tokens + 1
+            if tokens >= 32 then
+                tokens = 0
+                checkpoint()
+            end
+        end
     end
     local function Encode(value, depth)
         local kind = type(value)

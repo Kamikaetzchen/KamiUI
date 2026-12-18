@@ -23,6 +23,7 @@ function Module:GetMarket(scope, create)
     local markets = self:GetDatabase().markets
     if create and not markets[scope] then
         markets[scope] = { items = {} }
+        self:StorageMarketCreated(scope, markets[scope])
     end
     return markets[scope]
 end
@@ -61,7 +62,7 @@ function Module:RememberItemKey(scope, row)
     local previous = market.itemKeys[name][signature]
     -- A snapshot reconstruction must not replace a native identity.
     if row.inferred and previous and not previous.inferred then return end
-    market.itemKeys[name][signature] = {
+    local record = {
         inferred = row.inferred == true or nil,
         itemID = key.itemID, itemKey = key, name = row.name,
         isCommodity = row.isCommodity,
@@ -69,6 +70,31 @@ function Module:RememberItemKey(scope, row)
         quality = self:IsNumber(row.quality) and row.quality or nil,
         link = self:IsString(row.link) and row.link or nil,
     }
+    -- Identical catalogue observations need not dirty another bucket.
+    -- Compare all fields, including any old optional/unknown fields.
+    local equal = type(previous) == "table"
+    if equal then
+        for field, value in pairs(record) do
+            if field == "itemKey" then
+                local oldKey = previous.itemKey
+                if type(oldKey) ~= "table" then equal = false; break end
+                for k, v in pairs(value) do
+                    if oldKey[k] ~= v then equal = false; break end
+                end
+                for k in pairs(oldKey) do
+                    if value[k] == nil then equal = false; break end
+                end
+            elseif previous[field] ~= value then
+                equal = false; break
+            end
+        end
+        for field in pairs(previous) do
+            if record[field] == nil then equal = false; break end
+        end
+    end
+    if equal then return end
+    market.itemKeys[name][signature] = record
+    self:StorageRecordChanged(market, "itemKeys", name)
 end
 
 -- Return only a single unambiguous known identity. Existing price
@@ -118,6 +144,7 @@ local function ReferenceBlocks(market, today)
         or type(market.referenceBlocks) ~= "table" then
         market.referenceBlockDay = today
         market.referenceBlocks = {}
+        Module:StorageCollectionChanged(market, "referenceBlocks")
     end
     return market.referenceBlocks
 end
@@ -148,6 +175,7 @@ local function RecordReference(market, key, day, today, at, price, coverage)
                 day.reference, oldCoverage, oldAt,
             }
         end
+        Module:StorageRecordChanged(market, "referenceBlocks", key)
     end
     local index = BlockIndex(at)
     local previous = blocks[index]
@@ -156,6 +184,7 @@ local function RecordReference(market, key, day, today, at, price, coverage)
         return false
     end
     blocks[index] = { price, coverage, at }
+    Module:StorageRecordChanged(market, "referenceBlocks", key)
 
     local prices, minimumCoverage, latestAt = {}, 1, 0
     for _, sample in pairs(blocks) do
@@ -229,6 +258,7 @@ function Module:Record(scope, row, source, observedAt, reference, coverage)
     for index in pairs(item.days) do
         if index < today - RETENTION + 1 then item.days[index] = nil end
     end
+    self:StorageRecordChanged(market, "items", key)
     return savedReference
 end
 
@@ -372,12 +402,15 @@ function Module:PrunePrices()
         if market.referenceBlockDay ~= today then
             market.referenceBlockDay = nil
             market.referenceBlocks = nil
+            self:StorageCollectionChanged(market, "referenceBlocks")
         end
         for key, item in pairs(market.items) do
             if not item.seenAt or item.seenAt < cutoff then
                 market.items[key] = nil
-                if market.referenceBlocks then
+                self:StorageRecordChanged(market, "items", key)
+                if market.referenceBlocks and market.referenceBlocks[key] then
                     market.referenceBlocks[key] = nil
+                    self:StorageRecordChanged(market, "referenceBlocks", key)
                 end
             end
         end

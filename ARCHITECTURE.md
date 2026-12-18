@@ -135,13 +135,18 @@ current parent again, including reparented native pages.
 ## Auctions
 
 Persist runtime schema 1 in separate `KamiUIAuctionsDB` SavedVariables.
-Storage format 1 uses data-only dictionary tokens and length-prefixed
-strings in ~64 KiB chunks to avoid the Lua constant table limit. Decode
-once into the existing runtime tables; encode on logout/reload, replace
-only on success, and remove legacy `KamiUIDB.auctions` only after a
-successful migration. Do not execute packed data or silently replace an
-unreadable snapshot. Files already over the compiler limit must be
-converted offline. All price and native identity semantics stay unchanged.
+Storage format 2 partitions the three large market collections into
+stable 1024 hash buckets, each encoded in format 1 data-only chunks.
+Record mutations mark their bucket, including removals and Aux imports;
+collection replacement invalidates queued work. Prepare dirty buckets
+with a cooperative 0.25 ms main-thread budget outside combat, instances
+and active AH work; generation changes restart interrupted traversal.
+On logout/reload synchronously finish outstanding buckets and encode
+small metadata headers, replace the previous snapshot only on success.
+Read format 1 and legacy raw tables; clear legacy only after successful
+save. Do not execute packed data or silently replace unreadable storage.
+Over-limit legacy files must be converted offline. All price and native
+identity semantics stay unchanged.
 
 Browse copies completed results before a bounded local metadata wait;
 never resubmit AH requests for item metadata. Native category/level/usable
