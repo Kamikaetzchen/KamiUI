@@ -673,7 +673,16 @@ local function GetClassCategory(item)
     return category
 end
 
+local function IsKeyringButton(button)
+    local keyring = KEYRING_CONTAINER
+        or (Enum and Enum.BagIndex and Enum.BagIndex.Keyring)
+    local bag = button.KamiCachedBag
+    return (bag and bag.isKeyring)
+        or (keyring ~= nil and button.KamiBagID == keyring)
+end
+
 local function GetItemCategory(button)
+    if IsKeyringButton(button) then return nil end
     local link = button.itemLink
     if IsUtilityGear(link) then return "utility" end
     if IsProfessionTool(button) then return "tools" end
@@ -1819,7 +1828,8 @@ function Module:Layout()
     for _, button in ipairs(frame.activeButtons or frame.itemButtons) do
         local category = GetItemCategory(button)
         button.KamiItemCategory = category
-        if category ~= "utility" and members[button] then
+        if category ~= "utility" and members[button]
+            and not IsKeyringButton(button) then
             category = "sets"
         end
         if category then
