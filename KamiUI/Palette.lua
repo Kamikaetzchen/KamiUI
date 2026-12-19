@@ -174,6 +174,39 @@ Palette.difficulty = {
     veryHard = HexColor(0xFF2626, 1.00),
 }
 
+-- Ordered { position, RGBA } stops, clamped outside the gradient.
+function Palette:GradientColor(value, stops)
+    if value <= stops[1][1] then return stops[1][2] end
+    for i = 2, #stops do
+        local left, right = stops[i - 1], stops[i]
+        if value <= right[1] then
+            local t = (value - left[1]) / (right[1] - left[1])
+            local color = {}
+            for channel = 1, 4 do
+                local a = left[2][channel] or 1
+                local b = right[2][channel] or 1
+                color[channel] = a + (b - a) * t
+            end
+            return color
+        end
+    end
+    return stops[#stops][2]
+end
+
+local cooldownStops = {
+    { 0, Palette.difficulty.easy },
+    { 0.5, Palette.difficulty.normal },
+    { 0.75, Palette.difficulty.hard },
+    { 1, Palette.difficulty.veryHard },
+}
+
+function Palette:GetCooldownColor(remaining, duration)
+    if remaining == nil then return self.muted end
+    if remaining <= 0 then return self.difficulty.easy end
+    if not duration or duration <= 0 then return self.difficulty.normal end
+    return self:GradientColor(remaining / duration, cooldownStops)
+end
+
 Palette.class = RAID_CLASS_COLORS or {}
 Palette.power = PowerBarColor or {}
 

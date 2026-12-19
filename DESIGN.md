@@ -408,8 +408,10 @@ The owner confirmed map, quest and gossip window behavior and alignment.
 
 ### Professions rollout
 
-Show selected tracked recipe cooldowns in the subtitle: green Ready,
-yellow remaining time or muted Unknown. Preserve native categories.
+Show selected tracked recipe cooldowns above the requirements, with a
+gold label and a shared green/yellow/orange/red duration gradient.
+Unknown duration uses yellow; unknown timer uses muted text.
+Preserve native categories.
 Use saved shared timers for cached characters; update only the visible
 selected recipe each second and refresh controls on cooldown transitions.
 Block crafting while a known cooldown is running.
@@ -468,6 +470,7 @@ Place a short hourglass Ready/Total cell between Rested XP and Performance.
 Use green when at least one group is ready, yellow for running cooldowns,
 neutral gray for unknown/no timers. Hover lists character in class color,
 cooldown name and right-aligned remaining time; ready first, unknown last.
+Use the same duration gradient as the Professions detail row.
 Do not repeat the panel's Ready/Total count in the tooltip.
 Include short cooldowns permanently. Indent learned recipe names beneath
 shared cooldown groups; count independent groups, not recipes.

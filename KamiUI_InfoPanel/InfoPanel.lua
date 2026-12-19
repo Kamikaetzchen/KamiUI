@@ -1055,13 +1055,12 @@ local function ShowProfessionCooldownTooltip(owner)
         local r = color and (color.r or color[1]) or 1
         local g = color and (color.g or color[2]) or 1
         local b = color and (color.b or color[3]) or 1
-        local status, sr, sg, sb = "Unknown", 0.65, 0.65, 0.65
-        if entry.remaining == 0 then
-            status, sr, sg, sb = "Ready", 0.2, 1, 0.2
-        elseif entry.remaining then
-            status, sr, sg, sb =
-                FormatRestedTime(entry.remaining), 1, 0.82, 0
-        end
+        local status = entry.remaining == nil and "Unknown"
+            or entry.remaining == 0 and "Ready"
+            or FormatRestedTime(entry.remaining)
+        local timerColor = Palette:GetCooldownColor(
+            entry.remaining, entry.duration)
+        local sr, sg, sb = timerColor[1], timerColor[2], timerColor[3]
         local name = string.format("|cff%02x%02x%02x%s|r - %s",
             math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
             math.floor(b * 255 + 0.5), entry.character, entry.name)

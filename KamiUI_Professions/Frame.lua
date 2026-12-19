@@ -1982,6 +1982,15 @@ local function CreateCraftingPage(frame)
     Styles:ApplyText(description, 9, Palette.muted)
     frame.description = description
 
+    local cooldownText = detailContent:CreateFontString(
+        nil, "OVERLAY", "GameFontNormalSmall"
+    )
+    cooldownText:SetJustifyH("LEFT")
+    Styles:ApplyText(cooldownText, 9, Palette.gold)
+    cooldownText:SetHeight(12)
+    cooldownText:Hide()
+    frame.cooldownText = cooldownText
+
     local requirementsText = detailContent:CreateFontString(
         nil,
         "OVERLAY",
@@ -2932,17 +2941,19 @@ end
 
 function Module:WatchRecipeCooldown(recipeID, name)
     local frame = self.frame
-    local base = frame.recipeSubTitle:GetText() or ""
     local function Update()
-        local remaining, tracked = SelectedCooldown(recipeID, name)
+        local remaining, tracked, duration = SelectedCooldown(recipeID, name)
         if not tracked then return false end
-        local status = "|cffaaaaaaUnknown|r"
-        if remaining == 0 then
-            status = "|cff55ff55Ready|r"
-        elseif remaining and remaining > 0 then
-            status = "|cffffd100" .. FormatCraftDuration(remaining) .. "|r"
-        end
-        frame.recipeSubTitle:SetText(base .. "  -  Cooldown: " .. status)
+        local status = remaining == nil and "Unknown"
+            or remaining == 0 and "Ready"
+            or FormatCraftDuration(remaining)
+        local color = Palette:GetCooldownColor(remaining, duration)
+        frame.cooldownText:SetText(string.format(
+            "Cooldown: |cff%02x%02x%02x%s|r",
+            math.floor(color[1] * 255 + 0.5),
+            math.floor(color[2] * 255 + 0.5),
+            math.floor(color[3] * 255 + 0.5), status))
+        frame.cooldownText:Show()
         return true, remaining
     end
     local tracked, previous = Update()
@@ -2989,6 +3000,8 @@ function Module:RefreshRecipeDetails()
     frame.outputAHLabel:Hide()
     frame.outputAHPrice:Hide()
     frame.description:SetText("")
+    frame.cooldownText:Hide()
+    frame.cooldownText:SetText("")
     frame.requirementsText:Hide()
     frame.requirementsText:SetText("")
     frame.reagentsTitle:Hide()
@@ -3333,19 +3346,29 @@ function Module:RefreshRecipeDetails()
         requirementsText = FormatRecipeRequirements(requirements)
     end
     local hasRequirements = requirementsText ~= ""
+    local detailAnchor = frame.description
+    local hasCooldown = frame.cooldownText:IsShown()
+    if hasCooldown then
+        frame.cooldownText:ClearAllPoints()
+        frame.cooldownText:SetPoint("TOPLEFT", detailAnchor,
+            "BOTTOMLEFT", 0, -12)
+        frame.cooldownText:SetPoint("TOPRIGHT", detailAnchor,
+            "BOTTOMRIGHT", 0, -12)
+        detailAnchor = frame.cooldownText
+    end
 
     if hasRequirements then
         frame.requirementsText:ClearAllPoints()
         frame.requirementsText:SetPoint(
             "TOPLEFT",
-            frame.description,
+            detailAnchor,
             "BOTTOMLEFT",
             0,
             -12
         )
         frame.requirementsText:SetPoint(
             "TOPRIGHT",
-            frame.description,
+            detailAnchor,
             "BOTTOMRIGHT",
             0,
             -12
@@ -3364,7 +3387,7 @@ function Module:RefreshRecipeDetails()
     frame.reagentsTitle:SetPoint(
         "TOPLEFT",
         hasRequirements and frame.requirementsText
-            or frame.description,
+            or detailAnchor,
         "BOTTOMLEFT",
         0,
         -12
@@ -3378,6 +3401,7 @@ function Module:RefreshRecipeDetails()
         frame.description:GetStringHeight() or 0
     )
 
+    if hasCooldown then y = y + 24 end
     if hasRequirements then
         y = y
             + 12

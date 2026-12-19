@@ -111,3 +111,49 @@ current = "Realm::Transient"
 cd:CaptureRecipes(171, recipes)
 assert(db.professionCooldowns.characters[current] == nil)
 print("Profession cooldown tests passed")
+
+-- Match observed duration to the native timer and retain it across
+-- refreshes of the same expiry, including shared and offline reads.
+current = "Player-1-CCCC"
+live = 171
+remaining[1], remaining[2] = 100, 100
+spells[1] = { startTime = GetTime() - 100, duration = 200,
+    isEnabled = true }
+spells[2] = nil
+cd:CaptureRecipes(171, recipes)
+local value, tracked, total = cd:GetRecipeStatus(current, 2,
+    recipes[2].name, true)
+assert(value == 100 and tracked and total == 200)
+spells[1] = nil
+now = now + 50
+remaining[1], remaining[2] = 50, 50
+cd:CaptureRecipes(171, recipes)
+value, tracked, total = cd:GetRecipeStatus(current, 2,
+    recipes[2].name, false)
+assert(value == 50 and tracked and total == 200)
+for _, row in ipairs(cd:GetEntries()) do
+    if row.key == current and row.group == "transmute" then
+        assert(row.remaining == 50 and row.duration == 200)
+    end
+end
+remaining[1], remaining[2] = 400, 400
+cd:CaptureRecipes(171, recipes)
+value, tracked, total = cd:GetRecipeStatus(current, 2,
+    recipes[2].name, false)
+assert(value == 400 and tracked and total == nil)
+
+dofile("KamiUI/Palette.lua")
+local palette = KamiUI.Palette
+local function equalColor(a, b)
+    for i = 1, 4 do assert(math.abs(a[i] - b[i]) < 0.00001) end
+end
+equalColor(palette:GetCooldownColor(49, 49), palette.difficulty.veryHard)
+equalColor(palette:GetCooldownColor(36.75, 49), palette.difficulty.hard)
+equalColor(palette:GetCooldownColor(24.5, 49), palette.difficulty.normal)
+equalColor(palette:GetCooldownColor(0, 49), palette.difficulty.easy)
+equalColor(palette:GetCooldownColor(10), palette.difficulty.normal)
+equalColor(palette:GetCooldownColor(nil), palette.muted)
+local midway = palette:GetCooldownColor(12.25, 49)
+assert(midway[1] < palette.difficulty.normal[1])
+assert(midway[1] > palette.difficulty.easy[1])
+print("Cooldown duration and gradient tests passed")

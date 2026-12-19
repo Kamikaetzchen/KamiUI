@@ -70,7 +70,7 @@ local function SpellRemaining(id)
     if duration == 0 then return 0 end
     -- Ignore the global cooldown and transient short spell lockouts.
     if duration <= 3 then return nil end
-    return math.max(0, start + duration - GetTime())
+    return math.max(0, start + duration - GetTime()), duration
 end
 
 local function RecipeRemaining(id)
@@ -81,22 +81,38 @@ local function RecipeRemaining(id)
     -- Only called for a confirmed learned recipe in its live trade skill.
     -- The trade skill API returns nil when a recipe is not on cooldown.
     if remaining == nil then
-        local spell = SpellRemaining(id)
-        return spell or 0
+        local spell, duration = SpellRemaining(id)
+        return spell or 0, duration
     end
-    if Number(remaining) and remaining >= 0 then return remaining end
+    if Number(remaining) and remaining >= 0 then
+        local spell, duration = SpellRemaining(id)
+        if spell and math.abs(spell - remaining) <= 2 then
+            return remaining, duration
+        end
+        return remaining
+    end
 end
 
-local function Update(entry, remaining, allowReady)
+local function Update(entry, remaining, allowReady, duration)
     if not Number(remaining) or remaining < 0 then return end
     if remaining == 0 then
         -- A closed profession can return an empty spell cooldown even when
         -- its trade skill cooldown is still running. Keep that snapshot.
         if allowReady or not entry.expiresAt or entry.expiresAt <= Now() then
             entry.expiresAt = 0
+            entry.duration = nil
         end
     else
-        entry.expiresAt = Now() + math.ceil(remaining)
+        local expiresAt = Now() + math.ceil(remaining)
+        if Number(duration) and duration > 3
+            and duration + 2 >= remaining then
+            entry.duration = duration
+        elseif not entry.expiresAt
+            or math.abs(entry.expiresAt - expiresAt) > 2 then
+            -- Do not carry duration across a new or unrelated cooldown.
+            entry.duration = nil
+        end
+        entry.expiresAt = expiresAt
     end
 end
 
@@ -116,8 +132,9 @@ function Cooldowns:CaptureRecipes(professionID, recipes)
         if group then
             local entry = old[id] or {}
             entry.name, entry.group = recipe.name, group
-            Update(entry, RecipeRemaining(id),
-                type(api.GetRecipeCooldown) == "function")
+            local remaining, duration = RecipeRemaining(id)
+            Update(entry, remaining,
+                type(api.GetRecipeCooldown) == "function", duration)
             found[id] = entry
         end
     end
@@ -164,7 +181,8 @@ local function RefreshSpecial(record)
                     Update(entry, 0, true)
                 elseif duration > 3 then
                     Update(entry,
-                        math.max(0, start + duration - GetTime()), true)
+                        math.max(0, start + duration - GetTime()), true,
+                        duration)
                 end
             end
             record.special.salt = entry
@@ -176,7 +194,8 @@ local function RefreshSpecial(record)
     if known == true then
         local entry = record.special.study or
             { name = "Dedicated Study", group = "study" }
-        Update(entry, SpellRemaining(STUDY_SPELL), true)
+        local remaining, duration = SpellRemaining(STUDY_SPELL)
+        Update(entry, remaining, true, duration)
         record.special.study = entry
     elseif known == false then
         record.special.study = nil
@@ -207,14 +226,15 @@ function Cooldowns:RefreshKnown(prune)
         for id, entry in pairs(recipes) do
             local known = KnownSpell(id)
             if professionID == liveID then
-                Update(entry, RecipeRemaining(id),
-                    type(api.GetRecipeCooldown) == "function")
+                local remaining, duration = RecipeRemaining(id)
+                Update(entry, remaining,
+                    type(api.GetRecipeCooldown) == "function", duration)
             else
-                local remaining = SpellRemaining(id)
+                local remaining, duration = SpellRemaining(id)
                 if Number(remaining) and remaining > 0 then
-                    Update(entry, remaining, false)
+                    Update(entry, remaining, false, duration)
                 elseif known == true then
-                    Update(entry, remaining, false)
+                    Update(entry, remaining, false, duration)
                 end
             end
         end
@@ -291,24 +311,32 @@ function Cooldowns:GetRecipeStatus(key, recipeID, name, live)
     local group = RecipeGroup(name)
     if not group then return nil, false end
     local record = DB().characters[key]
-    local remaining
+    local remaining, duration
+    local now = Now()
+    local function Consider(value, total)
+        if not Number(value) or value < 0 then return end
+        if remaining == nil or value > remaining + 2 then
+            remaining, duration = value, total
+        elseif math.abs(value - remaining) <= 2 then
+            remaining = math.max(remaining, value)
+            duration = duration or total
+        end
+    end
     if record then
         for _, recipes in pairs(record.professions) do
             for _, entry in pairs(recipes) do
                 if entry.group == group and entry.expiresAt ~= nil then
-                    remaining = math.max(remaining or 0,
-                        entry.expiresAt - Now(), 0)
+                    Consider(math.max(entry.expiresAt - now, 0),
+                        entry.duration)
                 end
             end
         end
     end
     if live then
-        local native = RecipeRemaining(recipeID)
-        if Number(native) and native >= 0 then
-            remaining = math.max(remaining or 0, native)
-        end
+        local native, total = RecipeRemaining(recipeID)
+        Consider(native, total)
     end
-    return remaining, true
+    return remaining, true, duration
 end
 
 function Cooldowns:GetEntries()
@@ -320,15 +348,23 @@ function Cooldowns:GetEntries()
             local row = groups[entry.group]
             if not row then
                 row = { name = entry.name, group = entry.group,
-                    key = key, expiresAt = entry.expiresAt, recipes = {} }
+                    key = key, expiresAt = entry.expiresAt,
+                    duration = entry.duration, recipes = {} }
                 groups[entry.group] = row
             else
                 -- An active shared cooldown wins over ready/unknown readings.
                 if entry.expiresAt and entry.expiresAt > now then
-                    row.expiresAt = math.max(row.expiresAt or 0,
-                        entry.expiresAt)
+                    if not row.expiresAt
+                        or entry.expiresAt > row.expiresAt + 2 then
+                        row.expiresAt = entry.expiresAt
+                        row.duration = entry.duration
+                    elseif math.abs(row.expiresAt - entry.expiresAt) <= 2 then
+                        row.expiresAt = math.max(row.expiresAt, entry.expiresAt)
+                        row.duration = row.duration or entry.duration
+                    end
                 elseif row.expiresAt == nil then
                     row.expiresAt = entry.expiresAt
+                    row.duration = entry.duration
                 end
             end
             row.recipes[entry.name] = true
