@@ -817,7 +817,9 @@ yellow, 137.5% difficulty orange, 175% difficulty red. Clamp outside
 this range and use muted text for unknown references. Color the rounded
 displayed percentage only; do not change price calculations.
 
-Show one item tooltip line: AH Price: 33s39c (155% of 21s50c).
+Show one AH price per item in a tooltip, e.g. 33s39c (155% of 21s50c).
+Recipe tooltips display separate output and recipe prices in their native
+item sections; deduplicate each item independently.
 Hold Shift over a concrete live or cached Bags/Bank stack to show
 AH Price (10x): 3g33s90c (155% of 2g15s), using its actual count.
 Update only the existing AH price font string on Shift transitions;

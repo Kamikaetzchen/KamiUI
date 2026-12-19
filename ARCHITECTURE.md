@@ -401,6 +401,9 @@ unless changing it is the requested task.
 
 Professions and Tooltips optionally resolve Auctions through the core
 module registry; use its link/ID price lookup, not raw SavedVariables.
+Tooltips use the active native item section during SellPrice processing,
+including appended recipe sections. Deduplicate owned price and disenchant
+lines by item identity and clear them on tooltip rebuild.
 The explicit Aux v3 migration fills missing daily references only and
 never replaces native latest observations. Imported points may be daily
 lows rather than quartiles; native references always replace them.

@@ -1988,6 +1988,69 @@ local function GetTooltipStackCount(owner, link)
 end
 
 local auctionPriceLines = setmetatable({}, { __mode = "k" })
+local auctionItemLines = setmetatable({}, { __mode = "k" })
+local auctionClearHooks = setmetatable({}, { __mode = "k" })
+
+local function AuctionItemKey(link)
+    local id, name = link:match("|Hitem:(%d+)[^|]*|h%[(.-)%]|h")
+    return id and (id .. ":" .. name) or link
+end
+
+local function AuctionLineMatches(tooltip, entry)
+    if not entry or not tooltip.NumLines
+        or entry.index > tooltip:NumLines() then return false end
+    local line = GetTooltipLine(tooltip, "left", entry.index)
+    local text = line and line.GetText and UI:SafeCall(line.GetText, line)
+    return UI:CanAccessValue(text) and text == entry.text
+end
+
+local function AuctionItemLines(tooltip, link)
+    if not auctionClearHooks[tooltip] and tooltip.HookScript
+        and tooltip.HasScript and tooltip:HasScript("OnTooltipCleared") then
+        tooltip:HookScript("OnTooltipCleared", function(self)
+            auctionItemLines[self] = nil
+            auctionPriceLines[self] = nil
+        end)
+        auctionClearHooks[tooltip] = true
+    end
+    local items = auctionItemLines[tooltip]
+    if not items then
+        items = {}
+        auctionItemLines[tooltip] = items
+    end
+    local key = AuctionItemKey(link)
+    local entry = items[key] or {}
+    items[key] = entry
+    return entry
+end
+
+local function ResolveAuctionLink(tooltip, data)
+    local link, id
+    if UI:CanAccessValue(data) and type(data) == "table" then
+        link, id = data.hyperlink, data.id
+    end
+    if UI:CanAccessValue(link) and type(link) == "string"
+        and link:match("|Hitem:%d+") then return link end
+    if not UI:CanAccessValue(id) or type(id) ~= "number" then id = nil end
+    local _, ownerLink = UI:SafeCall(tooltip.GetItem, tooltip)
+    if UI:CanAccessValue(ownerLink) and type(ownerLink) == "string"
+        and (not id or tonumber(ownerLink:match("|Hitem:(%d+)")) == id) then
+        return ownerLink
+    end
+    -- Some appended recipe sections only expose an item ID. Recipes
+    -- cannot have random suffixes; do not generalize this fallback to gear.
+    if id then
+        local getInstant = C_Item and C_Item.GetItemInfoInstant
+            or GetItemInfoInstant
+        local _, _, _, _, _, classID = UI:SafeCall(getInstant, id)
+        if UI:CanAccessValue(classID) and classID == 9 then
+            local getInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+            local _, recipeLink = UI:SafeCall(getInfo, id)
+            if UI:CanAccessValue(recipeLink)
+                and type(recipeLink) == "string" then return recipeLink end
+        end
+    end
+end
 
 local function AuctionMoney(auctions, value)
     return (auctions:Money(value):gsub("%s+", ""))
@@ -2046,32 +2109,14 @@ function Module:AppendAuctionPrice(tooltip, data)
     if not auctions or not auctions.GetItemPrices or not tooltip
         or not tooltip.AddLine
         or (tooltip.IsForbidden and tooltip:IsForbidden()) then return end
-    local link = UI:CanAccessValue(data) and type(data) == "table"
-        and data.hyperlink
-    if not UI:CanAccessValue(link) or type(link) ~= "string" then
-        link = nil
-        if tooltip.GetItem then
-            local _, value = UI:SafeCall(tooltip.GetItem, tooltip)
-            if UI:CanAccessValue(value) and type(value) == "string" then
-                link = value
-            end
-        end
-    end
+    local link = ResolveAuctionLink(tooltip, data)
     -- Require an actual item hyperlink to avoid pricing an unknown suffix.
     if not link or not link:match("|Hitem:%d+") then return end
     local latest, usual = auctions:GetItemPrices(link)
     local hasPrice = auctions:IsNumber(latest) and latest > 0
-    local hasAH, hasDE
-    for index = 1, tooltip.NumLines and tooltip:NumLines() or 0 do
-        local line = GetTooltipLine(tooltip, "left", index)
-        local value = line and line.GetText and UI:SafeCall(line.GetText, line)
-        if UI:CanAccessValue(value) and type(value) == "string" then
-            local plain = StripColorCodes(value)
-            if plain:match("^AH Price:")
-                or plain:match("^AH Price %(%d+x%):") then hasAH = true end
-            if plain:match("^Disenchant Value:") then hasDE = true end
-        end
-    end
+    local lines = AuctionItemLines(tooltip, link)
+    local hasAH = AuctionLineMatches(tooltip, lines.price)
+    local hasDE = AuctionLineMatches(tooltip, lines.disenchant)
     if hasPrice and not hasAH then
         local owner = tooltip.GetOwner
             and UI:SafeCall(tooltip.GetOwner, tooltip)
@@ -2079,22 +2124,27 @@ function Module:AppendAuctionPrice(tooltip, data)
         local count = IsShiftKeyDown() and stack or 1
         local text = FormatAuctionPrice(auctions, latest, usual, count)
         tooltip:AddLine(text, 1, 1, 1)
-        if stack > 1 and tooltip.NumLines and tooltip.GetItem then
-            auctionPriceLines[tooltip] = {
+        if tooltip.NumLines then
+            local entry = {
                 owner = owner, link = link, index = tooltip:NumLines(),
                 latest = latest, usual = usual, text = text,
             }
-        else
-            auctionPriceLines[tooltip] = nil
+            lines.price = entry
+            if stack > 1 and tooltip.GetItem then
+                auctionPriceLines[tooltip] = entry
+            end
         end
     end
     if hasDE or not auctions.GetDisenchantInfo then return end
     local value, distribution = auctions:GetDisenchantInfo(link)
     if not distribution then return end
-    tooltip:AddLine(Colorize("Disenchant Value:", Palette.gold) .. " "
+    local text = Colorize("Disenchant Value:", Palette.gold) .. " "
         .. (value > 0 and AuctionMoney(auctions, value)
-            or Colorize("0c", Palette.muted)),
-        1, 1, 1)
+            or Colorize("0c", Palette.muted))
+    tooltip:AddLine(text, 1, 1, 1)
+    if tooltip.NumLines then
+        lines.disenchant = { text = text, index = tooltip:NumLines() }
+    end
     for _, event in ipairs(distribution) do
         local quantity = event.minimum == event.maximum
             and tostring(event.minimum)
@@ -2124,12 +2174,18 @@ local function InstallAuctionPricePlacement()
         end
         local info = UI:SafeCall(tooltip.GetProcessingTooltipInfo, tooltip)
         if not UI:CanAccessValue(info) or type(info) ~= "table" then return end
-        if not UI:CanAccessValue(info.append) or info.append then return end
         local data = info.tooltipData
         if not UI:CanAccessValue(data) or type(data) ~= "table"
-            or not UI:CanAccessValue(data.type) or data.type ~= types.Item
-            or not UI:CanAccessValue(data.hyperlink)
-            or type(data.hyperlink) ~= "string" then return end
+            or not UI:CanAccessValue(data.type)
+            or data.type ~= types.Item then return end
+        -- Appended item sections (recipe output or the recipe itself)
+        -- have their own native price row and must use their own identity.
+        if not UI:CanAccessValue(info.append) then return end
+        if info.append
+            and (not UI:CanAccessValue(data.hyperlink)
+                or type(data.hyperlink) ~= "string")
+            and (not UI:CanAccessValue(data.id)
+                or type(data.id) ~= "number") then return end
         Module:AppendAuctionPrice(tooltip, data)
     end)
     Module.auctionPricePlacementInstalled = true

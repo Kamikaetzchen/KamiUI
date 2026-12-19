@@ -275,6 +275,9 @@ and query-error diagnostics. No purchase or scheduling changes.
   initial manual posting, suggestions and warnings. Review broader gear
   comparisons, bids/multisell and special items.
   Retain the native AH fallback.
+- [ ] Verify separate AH prices for recipe and crafted output (e.g.
+  Formula: Wizard Oil), including native Sell Price positions, missing
+  prices, repeat hover and no duplicate lines.
 - [ ] Verify Tooltips 0.4.2 Shift stack AH pricing in live and cached
   Bags/Bank: hold before hovering, press/release while hovering,
   both Shift keys, quantity changes and recycled/empty slots, no
