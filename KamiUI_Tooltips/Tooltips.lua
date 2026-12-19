@@ -2123,7 +2123,21 @@ function Module:AppendAuctionPrice(tooltip, data)
     local link = ResolveAuctionLink(tooltip, data)
     -- Require an actual item hyperlink to avoid pricing an unknown suffix.
     if not link or not link:match("|Hitem:%d+") then return end
-    local latest, usual = auctions:GetItemPrices(link)
+    -- Recipe hyperlinks may carry the crafted item's display name.
+    -- Resolve recipes by ID; preserve suffix names for other items.
+    local priceItem = link
+    local id = tonumber(link:match("|Hitem:(%d+)"))
+    if UI:CanAccessValue(data) and type(data) == "table"
+        and UI:CanAccessValue(data.id) and type(data.id) == "number" then
+        id = data.id
+    end
+    local getInstant = C_Item and C_Item.GetItemInfoInstant
+        or GetItemInfoInstant
+    local _, _, _, _, _, classID = UI:SafeCall(getInstant, id)
+    if UI:CanAccessValue(classID) and classID == 9 then
+        priceItem = id
+    end
+    local latest, usual = auctions:GetItemPrices(priceItem)
     local hasPrice = auctions:IsNumber(latest) and latest > 0
     local lines = AuctionItemLines(tooltip, link)
     local hasAH = AuctionLineMatches(tooltip, lines.price)
