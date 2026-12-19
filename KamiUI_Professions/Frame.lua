@@ -878,6 +878,13 @@ local function AcquireRecipeRow(frame, index)
     Styles:ApplyText(craftable, 9, Palette.text)
     row.craftable = craftable
 
+    local cooldown = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    cooldown:SetJustifyH("RIGHT")
+    cooldown:SetWordWrap(false)
+    Styles:ApplyText(cooldown, 9, Palette.gold)
+    cooldown:Hide()
+    row.cooldown = cooldown
+
     local highlight = row:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints()
     Styles:SetColor(
@@ -2165,6 +2172,7 @@ function Module:CreateFrame()
     frame:SetScript("OnHide", function()
         Module:StopLocationRequirementWatch()
         Module:StopRecipeCooldownWatch()
+        Module:StopRecipeListCooldownWatch()
         Module.craftBatch = nil
         Module.viewCharacterKey = nil
         Module.cachedProfessionID = nil
@@ -2723,6 +2731,49 @@ function Module:GetDisplayedCachedProfession()
         or nil
 end
 
+function Module:RefreshRecipeListCooldowns()
+    local frame = self.frame
+    if not frame or not frame:IsShown()
+        or not frame.craftingPage:IsShown() then return false end
+    local key, _, current = GetViewedCharacter()
+    local live = current and not self:GetDisplayedCachedProfession()
+    local active = false
+    for _, row in ipairs(frame.recipeRows) do
+        if row:IsShown() and row.recipeID then
+            local remaining, _, duration = UI.ProfessionCooldowns:GetRecipeStatus(
+                key, row.recipeID, row.text:GetText(), live)
+            local anchor = row.craftable:IsShown() and row.craftable or row
+            row.text:ClearAllPoints()
+            row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+            if remaining and remaining > 0 then
+                active = true
+                row.cooldown:ClearAllPoints()
+                row.cooldown:SetPoint("RIGHT", anchor,
+                    anchor == row and "RIGHT" or "LEFT",
+                    -6, 0)
+                row.cooldown:SetText(FormatCraftDuration(remaining))
+                Styles:SetTextColor(row.cooldown,
+                    Palette:GetCooldownColor(remaining, duration))
+                row.cooldown:Show()
+                row.text:SetPoint("RIGHT", row.cooldown, "LEFT", -4, 0)
+            else
+                row.cooldown:Hide()
+                row.text:SetPoint("RIGHT", anchor,
+                    anchor == row and "RIGHT" or "LEFT",
+                    anchor == row and -6 or -4, 0)
+            end
+        end
+    end
+    return active
+end
+
+function Module:StopRecipeListCooldownWatch()
+    if self.recipeListCooldownTicker then
+        self.recipeListCooldownTicker:Cancel()
+        self.recipeListCooldownTicker = nil
+    end
+end
+
 function Module:RefreshRecipeList()
     local frame = self.frame
 
@@ -2756,6 +2807,7 @@ function Module:RefreshRecipeList()
         row.categoryID = nil
         row.recipeID = nil
         row.cachedRecipe = nil
+        row.cooldown:Hide()
         row:ClearAllPoints()
         row:SetPoint(
             "TOPLEFT",
@@ -2859,6 +2911,15 @@ function Module:RefreshRecipeList()
 
     for index = rowIndex + 1, #frame.recipeRows do
         frame.recipeRows[index]:Hide()
+    end
+
+    self:StopRecipeListCooldownWatch()
+    if self:RefreshRecipeListCooldowns() then
+        self.recipeListCooldownTicker = C_Timer.NewTicker(1, function()
+            if not self:RefreshRecipeListCooldowns() then
+                self:StopRecipeListCooldownWatch()
+            end
+        end)
     end
 
     frame.recipeContent:SetWidth(
