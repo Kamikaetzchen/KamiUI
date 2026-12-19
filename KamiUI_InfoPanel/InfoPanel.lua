@@ -1049,9 +1049,7 @@ end
 
 local function ShowProfessionCooldownTooltip(owner)
     PrepareTooltip(owner, "Profession Cooldowns")
-    local entries, ready = GetProfessionCooldowns()
-    GameTooltip:AddLine(string.format("%d of %d ready", ready, #entries),
-        0.75, 0.75, 0.75)
+    local entries = GetProfessionCooldowns()
     for _, entry in ipairs(entries) do
         local color = Palette:GetClassColor(entry.classFile)
         local r = color and (color.r or color[1]) or 1

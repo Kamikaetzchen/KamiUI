@@ -462,6 +462,7 @@ Place a short hourglass Ready/Total cell between Rested XP and Performance.
 Use green when at least one group is ready, yellow for running cooldowns,
 neutral gray for unknown/no timers. Hover lists character in class color,
 cooldown name and right-aligned remaining time; ready first, unknown last.
+Do not repeat the panel's Ready/Total count in the tooltip.
 No crafting actions or profit calculations in the InfoPanel.
 
 The existing clock cell opens/closes Blizzard's calendar on left-click
