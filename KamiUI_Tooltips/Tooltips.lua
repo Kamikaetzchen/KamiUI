@@ -2029,10 +2029,21 @@ local function ResolveAuctionLink(tooltip, data)
     if UI:CanAccessValue(data) and type(data) == "table" then
         link, id = data.hyperlink, data.id
     end
+    local _, ownerLink = UI:SafeCall(tooltip.GetItem, tooltip)
+    -- Recipe tooltips can expose the crafted item's link in callbacks.
+    -- Price the recipe itself, not the embedded product.
+    if UI:CanAccessValue(ownerLink) and type(ownerLink) == "string"
+        and ownerLink:match("|Hitem:%d+") then
+        local getInstant = C_Item and C_Item.GetItemInfoInstant
+            or GetItemInfoInstant
+        local _, _, _, _, _, classID = UI:SafeCall(getInstant, ownerLink)
+        if UI:CanAccessValue(classID) and classID == 9 then
+            return ownerLink
+        end
+    end
     if UI:CanAccessValue(link) and type(link) == "string"
         and link:match("|Hitem:%d+") then return link end
     if not UI:CanAccessValue(id) or type(id) ~= "number" then id = nil end
-    local _, ownerLink = UI:SafeCall(tooltip.GetItem, tooltip)
     if UI:CanAccessValue(ownerLink) and type(ownerLink) == "string"
         and (not id or tonumber(ownerLink:match("|Hitem:(%d+)")) == id) then
         return ownerLink
