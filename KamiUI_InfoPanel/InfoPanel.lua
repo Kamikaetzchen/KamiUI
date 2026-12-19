@@ -19,6 +19,7 @@ local slotOrder = {
     "durability",
     "gold",
     "rested",
+    "professioncd",
     "latency",
     "clock",
 }
@@ -1040,7 +1041,43 @@ local function ShowSpeedTooltip(owner)
     GameTooltip:Show()
 end
 
+local function GetProfessionCooldowns()
+    local cooldowns = UI.ProfessionCooldowns
+    if cooldowns then return cooldowns:GetEntries() end
+    return {}, 0
+end
+
+local function ShowProfessionCooldownTooltip(owner)
+    PrepareTooltip(owner, "Profession Cooldowns")
+    local entries, ready = GetProfessionCooldowns()
+    GameTooltip:AddLine(string.format("%d of %d ready", ready, #entries),
+        0.75, 0.75, 0.75)
+    for _, entry in ipairs(entries) do
+        local color = Palette:GetClassColor(entry.classFile)
+        local r = color and (color.r or color[1]) or 1
+        local g = color and (color.g or color[2]) or 1
+        local b = color and (color.b or color[3]) or 1
+        local status, sr, sg, sb = "Unknown", 0.65, 0.65, 0.65
+        if entry.remaining == 0 then
+            status, sr, sg, sb = "Ready", 0.2, 1, 0.2
+        elseif entry.remaining then
+            status, sr, sg, sb =
+                FormatRestedTime(entry.remaining), 1, 0.82, 0
+        end
+        local name = string.format("|cff%02x%02x%02x%s|r - %s",
+            math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
+            math.floor(b * 255 + 0.5), entry.character, entry.name)
+        GameTooltip:AddDoubleLine(name, status, 1, 1, 1, sr, sg, sb)
+    end
+    if #entries == 0 then
+        GameTooltip:AddLine("Open your professions once to discover cooldowns.",
+            0.65, 0.65, 0.65, true)
+    end
+    GameTooltip:Show()
+end
+
 local tooltipHandlers = {
+    professioncd = ShowProfessionCooldownTooltip,
     speed = ShowSpeedTooltip,
     rested = ShowRestedTooltip,
     bags = ShowBagsTooltip,
@@ -1602,6 +1639,21 @@ function Module:Refresh()
             showAll = true,
         }
     ))
+    local entries, ready = GetProfessionCooldowns()
+    local color = "|cffaaaaaa"
+    if ready > 0 then
+        color = "|cff55ff55"
+    else
+        for _, entry in ipairs(entries) do
+            if entry.remaining and entry.remaining > 0 then
+                color = "|cffffd100"
+                break
+            end
+        end
+    end
+    self.texts.professioncd:SetText(string.format(
+        "|TInterface\\Icons\\INV_Relics_Hourglass:13:13:0:2|t %s%d/%d|r",
+        color, ready, #entries))
     self.texts.latency:SetText(string.format("     %d ms", latency))
     self.texts.clock:SetText(string.format(
         "|TInterface\\Icons\\INV_Misc_PocketWatch_01:13:13:0:2:64:64:4:60:4:60|t %s",
@@ -1719,6 +1771,10 @@ function Module:Initialize()
     self.lastRestedSnapshot = GetTime()
     self.ticker = C_Timer.NewTicker(1, function()
         Module:Refresh()
+        local hover = Module.hoverFrames.professioncd
+        if hover and GameTooltip:IsOwned(hover) then
+            ShowProfessionCooldownTooltip(hover)
+        end
         -- Record occasional fresh snapshots without updating SavedVariables
         -- every frame/second. Login, logout, XP and rest changes save instantly.
         if GetTime() - Module.lastRestedSnapshot >= 60 then

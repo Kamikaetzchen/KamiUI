@@ -368,6 +368,9 @@ function Module:SnapshotCurrentProfession()
     saved.recipeCacheVersion = RECIPE_CACHE_VERSION
 
     professions[professionID] = saved
+    if UI.ProfessionCooldowns then
+        UI.ProfessionCooldowns:CaptureRecipes(professionID, discoveredRecipes)
+    end
 end
 
 local function HasCompleteRecipeCache(profession)
@@ -787,3 +790,4 @@ function Module:InitializeData()
 end
 
 Module:InitializeData()
+if UI.ProfessionCooldowns then UI.ProfessionCooldowns:Initialize() end

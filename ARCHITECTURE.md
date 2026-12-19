@@ -47,6 +47,12 @@ hide realm names and restrict API values.
   Existing snapshots remain valid; login and opening the bank refresh
   the new field. Unknown binding is excluded from AH valuation.
 - Read existing character/equipment/XP caches rather than duplicating them.
+- Profession cooldowns store small GUID-keyed expiry snapshots in
+  `professionCooldowns`; recipe discovery reuses the learned recipe cache.
+  Refresh only tracked recipes and item/spell cooldowns on relevant events.
+  Short transmutes are hidden by default; long transmutes share one row.
+  Read native seconds, not hardcoded durations; missing API data stays
+  unknown. The InfoPanel only reads saved timers and refreshes its tooltip.
 - Offline data are snapshots, not live server data. Rested XP is an estimate;
   do not present estimated values as authoritative.
 - Unknown or inaccessible data must not silently overwrite valid snapshots.

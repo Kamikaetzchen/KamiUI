@@ -178,6 +178,7 @@ UI.Layout = {
             speed = 72,
             xp = 78,
             rested = 72,
+            professioncd = 62,
             levelup = 72,
             bags = 52,
             durability = 52,

@@ -1,0 +1,108 @@
+local db, events, queue = {}, {}, {}
+local current = "Player-1-AAAA"
+local now = 1000000
+local live = 171
+local rank = 300
+local itemCount = 1
+local itemDuration = 0
+local remaining = {}
+local known = {}
+local spells = {}
+KamiUI = {
+    GetDatabase = function(_, key, defaults)
+        db[key] = db[key] or defaults
+        return db[key]
+    end,
+    GetCurrentCharacterKey = function() return current end,
+    GetCurrentCharacterName = function() return current end,
+    CanAccessValue = function() return true end,
+    SafeCall = function(_, fn, ...)
+        if not fn then return nil end
+        local ok, a, b, c, d, e, f, g = pcall(fn, ...)
+        if ok then return a, b, c, d, e, f, g end
+    end,
+    RegisterEvent = function(_, event, callback) events[event] = callback end,
+    RegisterCommand = function(_, _, _, callback) queue.command = callback end,
+    Print = function() end,
+}
+function GetServerTime() return now end
+function GetTime() return now - 900000 end
+function UnitClass() return "Druid", "DRUID" end
+function GetProfessions() return 1, 2 end
+function GetProfessionInfo(index)
+    return "Skill", 1, rank, 300, 0, 0, index == 1 and 165 or 171
+end
+C_Timer = { After = function(_, fn) queue[#queue+1] = fn end }
+C_TradeSkillUI = {
+    GetRecipeCooldown = function(id)
+        if remaining[id] == "error" then error("unavailable") end
+        return remaining[id]
+    end,
+    GetChildProfessionInfo = function() return { professionID = live } end,
+}
+C_Spell = { GetSpellCooldown = function(id) return spells[id] end }
+C_SpellBook = { IsSpellKnown = function(id) return known[id] == true end }
+C_Item = { GetItemCount = function() return itemCount end }
+C_Container = { GetItemCooldown = function()
+    return GetTime(), itemDuration, 1
+end }
+dofile("KamiUI_Professions/Cooldowns.lua")
+local cd = KamiUI.ProfessionCooldowns
+cd:Initialize()
+local recipes = {
+    [1] = { name = "Transmute: Arcanite" },
+    [2] = { name = "Transmute: Water to Air" },
+    [3] = { name = "Transmute: Iron to Gold" },
+    [4] = { name = "Transmute: Mithril to Truesilver" },
+    [5] = { name = "Transmute: Elemental Fire" },
+    [6] = { name = "Healing Potion" },
+}
+local function expect(n, ready)
+    local rows, count = cd:GetEntries()
+    assert(#rows == n, "unexpected total " .. #rows)
+    assert(count == ready, "unexpected ready " .. count)
+    return rows
+end
+cd:CaptureRecipes(171, recipes)
+expect(1, 1)
+remaining[1], remaining[2] = 100, 100
+cd:CaptureRecipes(171, recipes)
+assert(expect(1, 0)[1].remaining == 100)
+live = 0
+known[1] = true
+spells[1] = { startTime = 0, duration = 0, isEnabled = true }
+cd:RefreshKnown()
+assert(expect(2, 1)[2].remaining == 100)
+-- Item timer & optional study are based on observed native cooldowns.
+known[1225469] = true
+spells[1225469] = { startTime = GetTime(), duration = 200, isEnabled = true }
+itemDuration = 50
+cd:RefreshKnown()
+local rows = expect(3, 0)
+assert(rows[1].group == "salt" and rows[3].group == "study")
+-- Character switch: offline expiry and learned recipe discovery.
+current = "Player-1-BBBB"
+remaining[7] = "error"
+cd:CaptureRecipes(197, { [7] = { name = "Mooncloth" } })
+assert(expect(4, 0)[4].remaining == nil)
+now = now + 101
+rows = expect(4, 2)
+assert(rows[1].remaining == 0 and rows[2].remaining == 0)
+assert(rows[4].remaining == nil)
+queue.command("on")
+expect(7, 5)
+queue.command("off")
+expect(4, 2)
+-- Empty snapshot and API failures preserve the last valid timer.
+current = "Player-1-AAAA"
+cd:CaptureRecipes(171, {})
+expect(4, 2)
+-- Unlearning alchemy prunes its recipe snapshots.
+GetProfessions = function() return 1 end
+cd:RefreshKnown(true)
+expect(3, 0)
+-- Non-GUID identity cannot create a duplicate record.
+current = "Realm::Transient"
+cd:CaptureRecipes(171, recipes)
+assert(db.professionCooldowns.characters[current] == nil)
+print("Profession cooldown tests passed")

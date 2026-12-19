@@ -458,6 +458,12 @@ side insets, with matching 22 x 22 character and close buttons.
 
 ### InfoPanel rollout
 
+Place a short hourglass Ready/Total cell between Rested XP and Performance.
+Use green when at least one group is ready, yellow for running cooldowns,
+neutral gray for unknown/no timers. Hover lists character in class color,
+cooldown name and right-aligned remaining time; ready first, unknown last.
+No crafting actions or profit calculations in the InfoPanel.
+
 The existing clock cell opens/closes Blizzard's calendar on left-click
 and native stopwatch on right-click, using their load-on-demand helpers.
 Keep the local/server time tooltip and add click hints. Preserve the clock

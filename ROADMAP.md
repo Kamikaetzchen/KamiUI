@@ -32,6 +32,12 @@ A planned test is not a confirmed bug.
 
 ## Open investigations
 
+- [ ] Verify profession cooldowns in Forever: learn/open Alchemy, craft
+  a transmute, close the window and switch characters; verify shared
+  long cooldown, offline expiry, Salt Shaker, Mooncloth, Dedicated Study,
+  short transmute grouping, and tooltip width. Native API behavior is
+  not yet verified in-game.
+
 - [ ] Chat: investigate local channel numbering starting at 5 and
   unexpected French trade channels using the owner's in-game output
   of `/dump {GetChannelList()}`. No confirmed KamiUI bug.
