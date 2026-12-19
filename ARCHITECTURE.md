@@ -50,7 +50,8 @@ hide realm names and restrict API values.
 - Profession cooldowns store small GUID-keyed expiry snapshots in
   `professionCooldowns`; recipe discovery reuses the learned recipe cache.
   Refresh only tracked recipes and item/spell cooldowns on relevant events.
-  Short transmutes are hidden by default; long transmutes share one row.
+  Include short transmutes unconditionally; shared groups count once.
+  Each group exposes its sorted, deduplicated learned recipe names.
   Read native seconds, not hardcoded durations; missing API data stays
   unknown. The InfoPanel only reads saved timers and refreshes its tooltip.
 - Offline data are snapshots, not live server data. Rested XP is an estimate;

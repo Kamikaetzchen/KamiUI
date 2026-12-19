@@ -64,39 +64,44 @@ local function expect(n, ready)
     return rows
 end
 cd:CaptureRecipes(171, recipes)
-expect(1, 1)
+local initial = expect(4, 4)
+local shared
+for _, row in ipairs(initial) do
+    if row.group == "transmute" then shared = row end
+end
+assert(shared and #shared.recipes == 2)
+assert(shared.recipes[1] == "Transmute: Arcanite")
+assert(shared.recipes[2] == "Transmute: Water to Air")
 remaining[1], remaining[2] = 100, 100
 cd:CaptureRecipes(171, recipes)
-assert(expect(1, 0)[1].remaining == 100)
+assert(expect(4, 3)[4].remaining == 100)
 live = 0
 known[1] = true
 spells[1] = { startTime = 0, duration = 0, isEnabled = true }
 cd:RefreshKnown()
-assert(expect(2, 1)[2].remaining == 100)
+assert(expect(5, 4)[5].remaining == 100)
 -- Item timer & optional study are based on observed native cooldowns.
 known[1225469] = true
 spells[1225469] = { startTime = GetTime(), duration = 200, isEnabled = true }
 itemDuration = 50
 cd:RefreshKnown()
-local rows = expect(3, 0)
-assert(rows[1].group == "salt" and rows[3].group == "study")
+local rows = expect(6, 3)
+assert(rows[4].group == "salt" and rows[6].group == "study")
 -- Character switch: offline expiry and learned recipe discovery.
 current = "Player-1-BBBB"
 remaining[7] = "error"
 cd:CaptureRecipes(197, { [7] = { name = "Mooncloth" } })
-assert(expect(4, 0)[4].remaining == nil)
+assert(expect(7, 3)[7].remaining == nil)
 now = now + 101
-rows = expect(4, 2)
+rows = expect(7, 5)
 assert(rows[1].remaining == 0 and rows[2].remaining == 0)
-assert(rows[4].remaining == nil)
-queue.command("on")
+assert(rows[7].remaining == nil)
+db.professionCooldowns.showShort = false
 expect(7, 5)
-queue.command("off")
-expect(4, 2)
 -- Empty snapshot and API failures preserve the last valid timer.
 current = "Player-1-AAAA"
 cd:CaptureRecipes(171, {})
-expect(4, 2)
+expect(7, 5)
 -- Unlearning alchemy prunes its recipe snapshots.
 GetProfessions = function() return 1 end
 cd:RefreshKnown(true)

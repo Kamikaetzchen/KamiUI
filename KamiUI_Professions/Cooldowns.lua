@@ -284,14 +284,6 @@ function Cooldowns:Initialize()
     UI:RegisterEvent("PLAYER_LOGOUT", function()
         Cooldowns:RefreshKnown()
     end)
-    UI:RegisterCommand("professioncd", "short", function(value)
-        if value == "on" or value == "off" then
-            DB().showShort = value == "on"
-            UI:Print("Short profession cooldowns: " .. value)
-        else
-            UI:Print("Usage: /kami professioncd short on|off")
-        end
-    end, "Show or hide short transmutes")
 end
 
 function Cooldowns:GetEntries()
@@ -300,20 +292,12 @@ function Cooldowns:GetEntries()
     for key, record in pairs(db.characters) do
         local groups = {}
         local function Add(entry)
-            if not db.showShort
-                and (entry.group == "iron" or entry.group == "mithril"
-                    or entry.group == "fire") then
-                return
-            end
             local row = groups[entry.group]
             if not row then
                 row = { name = entry.name, group = entry.group,
-                    key = key, expiresAt = entry.expiresAt }
+                    key = key, expiresAt = entry.expiresAt, recipes = {} }
                 groups[entry.group] = row
             else
-                if row.name ~= entry.name then
-                    row.name = "Transmute (shared)"
-                end
                 -- An active shared cooldown wins over ready/unknown readings.
                 if entry.expiresAt and entry.expiresAt > now then
                     row.expiresAt = math.max(row.expiresAt or 0,
@@ -322,12 +306,22 @@ function Cooldowns:GetEntries()
                     row.expiresAt = entry.expiresAt
                 end
             end
+            row.recipes[entry.name] = true
         end
         for _, recipes in pairs(record.professions) do
             for _, entry in pairs(recipes) do Add(entry) end
         end
         for _, entry in pairs(record.special) do Add(entry) end
         for _, row in pairs(groups) do
+            local names = {}
+            for name in pairs(row.recipes) do
+                names[#names + 1] = name
+            end
+            table.sort(names)
+            row.recipes = names
+            if #names > 1 then
+                row.name = "Transmute (shared)"
+            end
             row.character = record.name or "Unknown"
             row.classFile = record.classFile
             if row.expiresAt ~= nil then

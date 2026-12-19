@@ -1066,6 +1066,11 @@ local function ShowProfessionCooldownTooltip(owner)
             math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
             math.floor(b * 255 + 0.5), entry.character, entry.name)
         GameTooltip:AddDoubleLine(name, status, 1, 1, 1, sr, sg, sb)
+        if entry.recipes and #entry.recipes > 1 then
+            for _, recipe in ipairs(entry.recipes) do
+                GameTooltip:AddLine("    " .. recipe, 0.8, 0.8, 0.8)
+            end
+        end
     end
     if #entries == 0 then
         GameTooltip:AddLine("Open your professions once to discover cooldowns.",

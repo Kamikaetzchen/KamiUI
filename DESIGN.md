@@ -463,6 +463,8 @@ Use green when at least one group is ready, yellow for running cooldowns,
 neutral gray for unknown/no timers. Hover lists character in class color,
 cooldown name and right-aligned remaining time; ready first, unknown last.
 Do not repeat the panel's Ready/Total count in the tooltip.
+Include short cooldowns permanently. Indent learned recipe names beneath
+shared cooldown groups; count independent groups, not recipes.
 No crafting actions or profit calculations in the InfoPanel.
 
 The existing clock cell opens/closes Blizzard's calendar on left-click
