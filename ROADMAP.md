@@ -32,6 +32,8 @@ A planned test is not a confirmed bug.
 
 ## Open investigations
 
+- [ ] Verify selected recipe cooldown subtitle, countdown, crafting guard,
+  cached character display and expiry while the profession window is open.
 - [ ] Verify profession cooldowns in Forever: learn/open Alchemy, craft
   a transmute, close the window and switch characters; verify shared
   long cooldown, offline expiry, Salt Shaker, Mooncloth, Dedicated Study,

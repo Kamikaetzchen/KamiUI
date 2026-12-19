@@ -286,6 +286,31 @@ function Cooldowns:Initialize()
     end)
 end
 
+-- Read a selected recipe's shared timer without scanning native recipes.
+function Cooldowns:GetRecipeStatus(key, recipeID, name, live)
+    local group = RecipeGroup(name)
+    if not group then return nil, false end
+    local record = DB().characters[key]
+    local remaining
+    if record then
+        for _, recipes in pairs(record.professions) do
+            for _, entry in pairs(recipes) do
+                if entry.group == group and entry.expiresAt ~= nil then
+                    remaining = math.max(remaining or 0,
+                        entry.expiresAt - Now(), 0)
+                end
+            end
+        end
+    end
+    if live then
+        local native = RecipeRemaining(recipeID)
+        if Number(native) and native >= 0 then
+            remaining = math.max(remaining or 0, native)
+        end
+    end
+    return remaining, true
+end
+
 function Cooldowns:GetEntries()
     local entries, ready = {}, 0
     local db, now = DB(), Now()

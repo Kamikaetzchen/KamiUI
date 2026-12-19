@@ -408,6 +408,12 @@ The owner confirmed map, quest and gossip window behavior and alignment.
 
 ### Professions rollout
 
+Show selected tracked recipe cooldowns in the subtitle: green Ready,
+yellow remaining time or muted Unknown. Preserve native categories.
+Use saved shared timers for cached characters; update only the visible
+selected recipe each second and refresh controls on cooldown transitions.
+Block crafting while a known cooldown is running.
+
 Cached recipe selections use the same detail renderer as live recipes.
 Query static schematic, result, description and requirements by recipe
 spell ID without opening the alt's profession or expanding SavedVariables.

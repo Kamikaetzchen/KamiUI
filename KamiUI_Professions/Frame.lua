@@ -2155,6 +2155,7 @@ function Module:CreateFrame()
 
     frame:SetScript("OnHide", function()
         Module:StopLocationRequirementWatch()
+        Module:StopRecipeCooldownWatch()
         Module.craftBatch = nil
         Module.viewCharacterKey = nil
         Module.cachedProfessionID = nil
@@ -2916,7 +2917,54 @@ local function ClearReagentRows(frame)
     end
 end
 
+function Module:StopRecipeCooldownWatch()
+    if self.recipeCooldownTicker then
+        self.recipeCooldownTicker:Cancel()
+        self.recipeCooldownTicker = nil
+    end
+end
+
+local function SelectedCooldown(recipeID, name)
+    local key, _, current = GetViewedCharacter()
+    return UI.ProfessionCooldowns:GetRecipeStatus(key, recipeID, name,
+        current and not Module:GetDisplayedCachedProfession())
+end
+
+function Module:WatchRecipeCooldown(recipeID, name)
+    local frame = self.frame
+    local base = frame.recipeSubTitle:GetText() or ""
+    local function Update()
+        local remaining, tracked = SelectedCooldown(recipeID, name)
+        if not tracked then return false end
+        local status = "|cffaaaaaaUnknown|r"
+        if remaining == 0 then
+            status = "|cff55ff55Ready|r"
+        elseif remaining and remaining > 0 then
+            status = "|cffffd100" .. FormatCraftDuration(remaining) .. "|r"
+        end
+        frame.recipeSubTitle:SetText(base .. "  -  Cooldown: " .. status)
+        return true, remaining
+    end
+    local tracked, previous = Update()
+    if not tracked then return previous end
+    self.recipeCooldownTicker = C_Timer.NewTicker(1, function()
+        if not frame:IsShown() or not frame.craftingPage:IsShown()
+            or self.selectedRecipeID ~= recipeID then
+            self:StopRecipeCooldownWatch()
+            return
+        end
+        local _, remaining = Update()
+        if (previous and previous > 0) ~= (remaining and remaining > 0) then
+            self:RefreshRecipeDetails()
+        else
+            previous = remaining
+        end
+    end)
+    return previous
+end
+
 function Module:RefreshRecipeDetails()
+    self:StopRecipeCooldownWatch()
     local frame = self.frame
 
     if not frame or not frame.craftingPage:IsShown() then
@@ -3068,6 +3116,8 @@ function Module:RefreshRecipeDetails()
             )
         )
     end
+
+    local cooldown = self:WatchRecipeCooldown(recipeID, recipeName)
 
     local schematic = C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic
         and UI:SafeCall(
@@ -3583,6 +3633,7 @@ function Module:RefreshRecipeDetails()
         and not info.disabled
         and requirementsMet
         and self.maxCraftable > 0
+        and not (cooldown and cooldown > 0)
         and not unsupportedRecipe
 
     if isEnchantingRecipe then
@@ -3658,6 +3709,10 @@ function Module:CraftSelectedRecipe(quantityOverride)
             self.selectedRecipeID
         )
         or nil
+    if type(info) == "table" and UI:CanAccessValue(info) then
+        local remaining = SelectedCooldown(self.selectedRecipeID, info.name)
+        if remaining and remaining > 0 then return end
+    end
 
     if info
         and info.isEnchantingRecipe
