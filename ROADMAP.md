@@ -32,6 +32,7 @@ A planned test is not a confirmed bug.
 
 ## Open investigations
 
+- [ ] Verify Philosopher's Stone appears in Tools in live and cached Bags.
 - [ ] Verify selected recipe cooldown row above requirements, shared gradient,
   countdown, crafting guard,
   cached character display and expiry while the profession window is open.

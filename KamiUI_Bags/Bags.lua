@@ -429,6 +429,7 @@ local PROFESSION_TOOLS = {
     [7005] = true, -- Skinning Knife
     [6219] = true, -- Arclight Spanner
     [10498] = true, -- Gyromatic Micro-Adjustor
+    [9149] = true, -- Philosopher's Stone
     [6218] = true, -- Runed Copper Rod
     [6339] = true, -- Runed Silver Rod
     [11130] = true, -- Runed Golden Rod

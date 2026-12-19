@@ -339,7 +339,8 @@ Waylaid and Sealed Crate exclusions, undeciphered Mage scrolls,
 ordinary buff scrolls and quest glow/start markers in game.
 Tools uses an explicit item-ID allowlist of reusable profession tools:
 Mining Pick, Blacksmith Hammer, Skinning Knife, Arclight Spanner,
-Gyromatic Micro-Adjustor, all five Classic runed enchanting rods and
+Gyromatic Micro-Adjustor, Philosopher's Stone, all five Classic runed
+enchanting rods and
 Forever's Jewelcrafting Chisel. Utility and exact Equipment Sets
 membership retain precedence, so equipped-use utility gear and
 manual combat swaps remain available. No generic weapon subclass,
