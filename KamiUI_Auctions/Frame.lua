@@ -114,7 +114,7 @@ local function MakeRow(parent, index)
     row:SetScript("OnEnter", function(self)
         local data = self.data
         if not data then return end
-        GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT", 12, -20)
+        GameTooltip:SetOwner(self, "ANCHOR_NONE")
         if Module:IsString(data.link) then
             GameTooltip:SetHyperlink(data.link)
         else
@@ -129,6 +129,7 @@ local function MakeRow(parent, index)
         -- The shared Tooltips module displays AH Price. Row-specific
         -- prices and observation details remain in the Auctions view.
         GameTooltip:Show()
+        Module:PositionItemTooltip()
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row:EnableMouseWheel(true)

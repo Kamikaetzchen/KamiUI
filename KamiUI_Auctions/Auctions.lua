@@ -236,3 +236,12 @@ end
 function Module:SetListRowStripe(row, index)
     row.stripe:SetShown(index % 2 == 0)
 end
+
+-- Anchor item tooltips below and to the right of the current cursor.
+function Module:PositionItemTooltip()
+    local x, y = GetCursorPosition()
+    local scale = UIParent:GetEffectiveScale()
+    GameTooltip:ClearAllPoints()
+    GameTooltip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT",
+        x / scale + 12, y / scale - 12)
+end

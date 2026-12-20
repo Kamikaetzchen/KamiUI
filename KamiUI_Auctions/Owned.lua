@@ -189,7 +189,7 @@ function Module:CreateOwnedPanel(frame)
         row:SetScript("OnEnter", function(self)
             local data = self.data
             if not data then return end
-            GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
+            GameTooltip:SetOwner(self, "ANCHOR_NONE")
             if data.link then
                 GameTooltip:SetHyperlink(data.link)
             elseif GameTooltip.SetItemByID then
@@ -208,6 +208,7 @@ function Module:CreateOwnedPanel(frame)
                     1, 1, 1)
             end
             GameTooltip:Show()
+            Module:PositionItemTooltip()
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row:EnableMouseWheel(true)
