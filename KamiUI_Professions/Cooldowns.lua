@@ -73,14 +73,14 @@ local function SpellRemaining(id)
     return math.max(0, start + duration - GetTime()), duration
 end
 
-local function RecipeRemaining(id, live)
+local function RecipeRemaining(id)
     local api = C_TradeSkillUI and C_TradeSkillUI.GetRecipeCooldown
     if type(api) ~= "function" then return nil end
     local ok, remaining = pcall(api, id)
     if not ok or not UI:CanAccessValue(remaining) then return nil end
-    -- A missing result is only authoritative in the live profession.
+    -- Missing data is never proof that a cooldown has ended.
     if remaining == nil then
-        return live and 0 or nil
+        return nil
     end
     if Number(remaining) and remaining >= 0 then
         -- Spell cooldown start times can use an incompatible clock.
@@ -129,20 +129,20 @@ function Cooldowns:CaptureRecipes(professionID, recipes)
     local record = Current()
     if not record then return end
     local old = record.professions[professionID] or {}
-    local found = {}
+    local found = old
     for id, recipe in pairs(recipes) do
         local group = RecipeGroup(recipe.name)
         if group then
             local entry = old[id] or {}
             entry.name, entry.group = recipe.name, group
-            local remaining, duration = RecipeRemaining(id, true)
+            local remaining, duration = RecipeRemaining(id)
             Update(entry, remaining,
-                type(api.GetRecipeCooldown) == "function", duration)
+                false, duration)
             found[id] = entry
         end
     end
-    -- Empty/incomplete native lists must not erase a valid snapshot.
-    if next(recipes) then record.professions[professionID] = found end
+    -- Merge discoveries: partial native lists cannot erase snapshots.
+    if next(found) then record.professions[professionID] = found end
 end
 
 local function KnownSpell(id)
@@ -181,16 +181,14 @@ local function RefreshSpecial(record)
             if Number(start) and Number(duration)
                 and Number(enabled) and enabled == 1 then
                 if duration == 0 then
-                    Update(entry, 0, true)
+                    Update(entry, 0, false)
                 elseif duration > 3 then
                     Update(entry,
-                        math.max(0, start + duration - GetTime()), true,
+                        math.max(0, start + duration - GetTime()), false,
                         duration)
                 end
             end
             record.special.salt = entry
-        else
-            record.special.salt = nil
         end
     end
     local known = KnownSpell(STUDY_SPELL)
@@ -198,66 +196,32 @@ local function RefreshSpecial(record)
         local entry = record.special.study or
             { name = "Dedicated Study", group = "study" }
         local remaining, duration = SpellRemaining(STUDY_SPELL)
-        Update(entry, remaining, true, duration)
+        Update(entry, remaining, false, duration)
         record.special.study = entry
-    elseif known == false then
-        record.special.study = nil
     end
 end
 
-function Cooldowns:RefreshKnown(prune)
+function Cooldowns:RefreshKnown()
     if InCombatLockdown and InCombatLockdown() then return end
     local record = Current()
     if not record then return end
-    local api = C_TradeSkillUI
-    local liveID
-    if api and not Safe(api.IsTradeSkillLinked)
-        and not Safe(api.IsTradeSkillGuild)
-        and Safe(api.IsTradeSkillReady) ~= false then
-        local info = Safe(api.GetChildProfessionInfo)
-        if type(info) ~= "table" or not UI:CanAccessValue(info)
-            or not Number(info.professionID) or info.professionID == 0 then
-            info = Safe(api.GetBaseProfessionInfo)
-        end
-        if type(info) == "table" and UI:CanAccessValue(info)
-            and Number(info.professionID) then
-            liveID = info.professionID
-        end
-    end
     -- Only iterate previously identified cooldown recipes, not all recipes.
-    for professionID, recipes in pairs(record.professions) do
+    for _, recipes in pairs(record.professions) do
         for id, entry in pairs(recipes) do
-            local live = professionID == liveID
-            local remaining, duration = RecipeRemaining(id, live)
-            Update(entry, remaining, live, duration)
-        end
-    end
-    if prune then
-        local skills = LearnedSkills()
-        if skills then
-            for id, recipes in pairs(record.professions) do
-                for recipeID, entry in pairs(recipes) do
-                    local required = entry.group == "mooncloth"
-                        and 197 or 171
-                    if not skills[required] then recipes[recipeID] = nil end
-                end
-                if not next(recipes) then record.professions[id] = nil end
-            end
+            local remaining, duration = RecipeRemaining(id)
+            Update(entry, remaining, false, duration)
         end
     end
     RefreshSpecial(record)
 end
 
-local pending, prunePending
-local function QueueRefresh(prune)
-    prunePending = prunePending or prune
+local pending
+local function QueueRefresh()
     if pending then return end
     pending = true
     C_Timer.After(0.3, function()
         pending = false
-        local doPrune = prunePending
-        prunePending = nil
-        Cooldowns:RefreshKnown(doPrune)
+        Cooldowns:RefreshKnown()
     end)
 end
 
@@ -266,10 +230,7 @@ function Cooldowns:Initialize()
         "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED",
         "SPELLS_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED",
     }) do
-        UI:RegisterEvent(event, function(name)
-            QueueRefresh(name == "SKILL_LINES_CHANGED"
-                or name == "PLAYER_REGEN_ENABLED")
-        end)
+        UI:RegisterEvent(event, QueueRefresh)
     end
     UI:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED",
         function(_, unit, _, spellID)
@@ -326,7 +287,7 @@ function Cooldowns:GetRecipeStatus(key, recipeID, name, live)
         end
     end
     if live then
-        local native, total = RecipeRemaining(recipeID, true)
+        local native, total = RecipeRemaining(recipeID)
         Consider(native, total)
     end
     return remaining, true, duration
