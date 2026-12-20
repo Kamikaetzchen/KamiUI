@@ -428,3 +428,7 @@ for completed work rather than maintaining a second changelog.
   one-time importer only after explicit owner approval. Imported daily
   lows are temporary reference estimates. Account valuation remains
   a separate integration.
+
+- [ ] Account: verify daily gold OHLC snapshots (login, money changes,
+  midnight, reload/logout); add a Gold tab with candlestick history later.
+  History measures character cash; mail in transit is not included.

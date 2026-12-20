@@ -55,6 +55,43 @@ local function GetCharacterEntries()
     return UI:SortCharacterEntries(entries)
 end
 
+-- Account-wide daily OHLC snapshots, in copper.
+function Module:CaptureGoldHistory()
+    if not self.goldHistoryReady then return end
+    local currentKey = UI:GetCurrentCharacterKey()
+    local money = GetMoney and GetMoney()
+    if not currentKey or not UI:CanAccessValue(money)
+        or type(money) ~= "number" then return end
+
+    local total = money
+    for _, entry in ipairs(GetCharacterEntries()) do
+        if entry.key ~= currentKey then
+            local amount = entry.character.money
+            if type(amount) == "number" then
+                total = total + amount
+            end
+        end
+    end
+
+    local db = GetDatabase()
+    db.goldHistory = db.goldHistory or {}
+    local day = date("%Y-%m-%d")
+    local candle = db.goldHistory[day]
+    if not candle then
+        db.goldHistory[day] = {
+            open = total, high = total, low = total, close = total,
+        }
+    else
+        candle.high = math.max(candle.high, total)
+        candle.low = math.min(candle.low, total)
+        candle.close = total
+    end
+end
+
+function Module:GetGoldHistory()
+    return GetDatabase().goldHistory or {}
+end
+
 local function ItemID(data)
     if not data then return nil end
     if data.itemID then return tonumber(data.itemID) end
@@ -1446,7 +1483,20 @@ function Module:Initialize()
     end)
     self.hotkeyButton = hotkeyButton
 
-    UI:RegisterEvent("PLAYER_ENTERING_WORLD", EnsureAccountHotkey)
+    UI:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+        EnsureAccountHotkey()
+        C_Timer.After(0, function()
+            Module.goldHistoryReady = true
+            Module:CaptureGoldHistory()
+        end)
+    end)
+    UI:RegisterEvent("PLAYER_LOGOUT", function()
+        Module:CaptureGoldHistory()
+    end)
+    -- Capture quiet days and sessions that span local midnight.
+    self.goldHistoryTicker = C_Timer.NewTicker(60, function()
+        Module:CaptureGoldHistory()
+    end)
 
     UI:RegisterEvent("BAG_UPDATE_DELAYED", QueueRefresh)
     local function RefreshEquipmentRows()
@@ -1456,7 +1506,10 @@ function Module:Initialize()
     UI:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", RefreshEquipmentRows)
     UI:RegisterEvent("EQUIPMENT_SETS_CHANGED", RefreshEquipmentRows)
     UI:RegisterEvent("EQUIPMENT_SWAP_FINISHED", RefreshEquipmentRows)
-    UI:RegisterEvent("PLAYER_MONEY", QueueRefresh)
+    UI:RegisterEvent("PLAYER_MONEY", function()
+        Module:CaptureGoldHistory()
+        QueueRefresh()
+    end)
     UI:RegisterEvent("PLAYER_LEVEL_UP", QueueRefresh)
     UI:RegisterEvent("UPDATE_EXHAUSTION", QueueRefresh)
     UI:RegisterEvent("SKILL_LINES_CHANGED", QueueRefresh)
