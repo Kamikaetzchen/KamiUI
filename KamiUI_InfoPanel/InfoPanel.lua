@@ -803,8 +803,49 @@ local function ShowRestedTooltip(owner)
     GameTooltip:Show()
 end
 
+local function BeginGoldSession()
+    if Module.goldSessionStart then return end
+    local money = GetMoney and GetMoney()
+    if not UI:CanAccessValue(money) or type(money) ~= "number" then
+        return
+    end
+    Module.goldSessionStart = GetTime()
+    Module.goldSessionMoney = money
+end
+
+local function AddSessionGoldLine(label, amount)
+    local r, g, b = 1, 1, 1
+    local sign = ""
+    if amount > 0 then
+        r, g, b = 0.25, 1, 0.25
+        sign = "+"
+    elseif amount < 0 then
+        r, g, b = 1, 0.25, 0.25
+        sign = "-"
+    end
+    GameTooltip:AddDoubleLine(label, sign .. UI:FormatMoney(
+        math.abs(amount), { iconSize = 12, iconYOffset = 2,
+            showAll = true }), 1, 1, 1, r, g, b)
+end
+
 local function ShowGoldTooltip(owner)
     PrepareTooltip(owner, "Gold")
+
+    local money = GetMoney and GetMoney()
+    if Module.goldSessionStart and UI:CanAccessValue(money)
+        and type(money) == "number" then
+        local gained = money - Module.goldSessionMoney
+        local elapsed = GetTime() - Module.goldSessionStart
+        local rate = elapsed > 0
+            and math.floor(math.abs(gained) * 3600 / elapsed + 0.5)
+            or 0
+        AddSessionGoldLine("Gold this session", gained)
+        AddSessionGoldLine("Gold per hour", gained < 0 and -rate or rate)
+    else
+        GameTooltip:AddDoubleLine("Gold this session", "--")
+        GameTooltip:AddDoubleLine("Gold per hour", "--")
+    end
+    GameTooltip:AddLine(" ")
 
     local total = 0
 
@@ -1672,6 +1713,7 @@ function Module:Initialize()
     self:Refresh()
 
     UI:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+        BeginGoldSession()
         -- Only the first world entry starts a session; zoning does not
         -- reset it. Defer until initial player XP data has settled.
         if not Module.sessionReady then
@@ -1751,6 +1793,7 @@ function Module:Initialize()
     end)
 
     UI:RegisterEvent("PLAYER_MONEY", function()
+        BeginGoldSession()
         Module:Refresh()
     end)
 
@@ -1773,6 +1816,10 @@ function Module:Initialize()
     self.lastRestedSnapshot = GetTime()
     self.ticker = C_Timer.NewTicker(1, function()
         Module:Refresh()
+        local goldHover = Module.hoverFrames.gold
+        if goldHover and GameTooltip:IsOwned(goldHover) then
+            ShowGoldTooltip(goldHover)
+        end
         local hover = Module.hoverFrames.professioncd
         if hover and GameTooltip:IsOwned(hover) then
             ShowProfessionCooldownTooltip(hover)

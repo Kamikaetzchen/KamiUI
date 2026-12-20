@@ -16,7 +16,7 @@ additional dependencies, optional integrations and current versions.
 | KamiUI_Chat | Chat frames, tabs and chat styling |
 | KamiUI_Cooldowns | Blizzard cooldown viewer integration and Warrior Battle Shout reminder |
 | KamiUI_DamageMeter | Blizzard damage meter styling and layout |
-| KamiUI_InfoPanel | Location, XP, bags, durability, gold, profession cooldowns, performance and clock |
+| KamiUI_InfoPanel | Location, XP, bags, durability, gold and session gold rates, profession cooldowns, performance and clock |
 | KamiUI_ItemRating | Editable Druid, Shaman, Warrior and Hunter equipment scores and comparisons; per-character tooltip visibility |
 | KamiUI_Loot | Loot window styling and item slots |
 | KamiUI_Minimap | Minimap styling, layout and overlays |
