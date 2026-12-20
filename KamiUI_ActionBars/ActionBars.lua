@@ -509,6 +509,21 @@ local function ConfigurePagedHeader(header)
     RegisterStateDriver(header, "page", BuildMainPageDriver())
 end
 
+local function UpdateEquippedIndicator(button)
+    local indicator = button.KamiEquippedIndicator
+    if indicator then
+        indicator:SetShown(button:IsEquipped() and true or false)
+    end
+end
+
+local function UpdateEquippedIndicators()
+    for _, bar in pairs(Module.bars) do
+        for _, button in ipairs(bar.buttons) do
+            UpdateEquippedIndicator(button)
+        end
+    end
+end
+
 local function CreateActionBar(def)
     local header = CreateFrame(
         "Frame",
@@ -560,12 +575,22 @@ local function CreateActionBar(def)
                 and Layout.BUTTON_SIZE
                 or Layout.SECONDARY_BUTTON_SIZE
         )
+        -- Independent of the native border hidden by KamiUI's skin.
+        local indicator = CreateFrame("Frame", nil, button)
+        indicator:SetAllPoints(button)
+        indicator:SetFrameLevel(button:GetFrameLevel() + 5)
+        Styles:CreateBorder(indicator, {
+            color = { 0, 1, 0, 1 },
+        })
+        indicator:Hide()
+        button.KamiEquippedIndicator = indicator
         SetupGCDSwipe(button)
         CreateQuickKeybindOverlay(
             button, string.format(def.binding, index))
 
         -- StyleButton must not force empty LAB buttons visible.
         button:UpdateAction(true)
+        UpdateEquippedIndicator(button)
 
         bar.buttons[index] = button
     end
@@ -1473,9 +1498,14 @@ function Module:Apply()
     UpdatePetBar()
     self:ReassignBindings()
     UpdateGCDSwipes()
+    UpdateEquippedIndicators()
 end
 
 function Module:Initialize()
+    LAB.RegisterCallback(Module, "OnButtonUpdate", function(_, button)
+        UpdateEquippedIndicator(button)
+    end)
+    UI:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", UpdateEquippedIndicators)
     self:Apply()
     AttachQuickKeybindFrame()
 
