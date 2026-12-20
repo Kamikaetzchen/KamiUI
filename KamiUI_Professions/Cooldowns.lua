@@ -73,20 +73,23 @@ local function SpellRemaining(id)
     return math.max(0, start + duration - GetTime()), duration
 end
 
-local function RecipeRemaining(id)
+local function RecipeRemaining(id, live)
     local api = C_TradeSkillUI and C_TradeSkillUI.GetRecipeCooldown
-    if type(api) ~= "function" then return SpellRemaining(id) end
+    if type(api) ~= "function" then return nil end
     local ok, remaining = pcall(api, id)
     if not ok or not UI:CanAccessValue(remaining) then return nil end
-    -- Only called for a confirmed learned recipe in its live trade skill.
-    -- The trade skill API returns nil when a recipe is not on cooldown.
+    -- A missing result is only authoritative in the live profession.
     if remaining == nil then
-        local spell, duration = SpellRemaining(id)
-        return spell or 0, duration
+        return live and 0 or nil
     end
     if Number(remaining) and remaining >= 0 then
-        local spell, duration = SpellRemaining(id)
-        if spell and math.abs(spell - remaining) <= 2 then
+        -- Spell cooldown start times can use an incompatible clock.
+        -- Its duration is still useful for the shared color gradient.
+        local info = C_Spell and Safe(C_Spell.GetSpellCooldown, id)
+        local duration = type(info) == "table"
+            and UI:CanAccessValue(info) and info.duration
+        if Number(duration) and duration > 3
+            and duration + 2 >= remaining then
             return remaining, duration
         end
         return remaining
@@ -132,7 +135,7 @@ function Cooldowns:CaptureRecipes(professionID, recipes)
         if group then
             local entry = old[id] or {}
             entry.name, entry.group = recipe.name, group
-            local remaining, duration = RecipeRemaining(id)
+            local remaining, duration = RecipeRemaining(id, true)
             Update(entry, remaining,
                 type(api.GetRecipeCooldown) == "function", duration)
             found[id] = entry
@@ -224,19 +227,9 @@ function Cooldowns:RefreshKnown(prune)
     -- Only iterate previously identified cooldown recipes, not all recipes.
     for professionID, recipes in pairs(record.professions) do
         for id, entry in pairs(recipes) do
-            local known = KnownSpell(id)
-            if professionID == liveID then
-                local remaining, duration = RecipeRemaining(id)
-                Update(entry, remaining,
-                    type(api.GetRecipeCooldown) == "function", duration)
-            else
-                local remaining, duration = SpellRemaining(id)
-                if Number(remaining) and remaining > 0 then
-                    Update(entry, remaining, false, duration)
-                elseif known == true then
-                    Update(entry, remaining, false, duration)
-                end
-            end
+            local live = professionID == liveID
+            local remaining, duration = RecipeRemaining(id, live)
+            Update(entry, remaining, live, duration)
         end
     end
     if prune then
@@ -333,7 +326,7 @@ function Cooldowns:GetRecipeStatus(key, recipeID, name, live)
         end
     end
     if live then
-        local native, total = RecipeRemaining(recipeID)
+        local native, total = RecipeRemaining(recipeID, true)
         Consider(native, total)
     end
     return remaining, true, duration
