@@ -1017,6 +1017,47 @@ local function RenderItems()
     end
 end
 
+local GOLD_HISTORY_ROWS = 18
+local GOLD_HISTORY_COLUMNS = {
+    { key = "date", label = "Date", width = 112 },
+    { key = "open", label = "Open", width = 148 },
+    { key = "high", label = "High", width = 148 },
+    { key = "low", label = "Low", width = 148 },
+    { key = "close", label = "Close", width = 148 },
+}
+
+local function RenderGoldHistory()
+    local pane = Module.frame.goldPane
+    local history = Module:GetGoldHistory()
+    local dates = {}
+    for day in pairs(history) do
+        dates[#dates + 1] = day
+    end
+    table.sort(dates, function(a, b) return a > b end)
+    pane.offset = math.min(pane.offset,
+        math.max(0, #dates - GOLD_HISTORY_ROWS))
+
+    for i, row in ipairs(pane.rows) do
+        local day = dates[pane.offset + i]
+        row:SetShown(day ~= nil)
+        if day then
+            local candle = history[day]
+            row.date:SetText(day)
+            for _, column in ipairs(GOLD_HISTORY_COLUMNS) do
+                local key = column.key
+                if key ~= "date" then
+                    row[key]:SetText(UI:FormatMoney(candle[key], {
+                        iconSize = 12, showAll = true,
+                    }))
+                end
+            end
+        end
+    end
+    pane.pageLabel:SetText(#dates == 0 and "No gold history yet"
+        or string.format("%d-%d / %d days", pane.offset + 1,
+            math.min(#dates, pane.offset + GOLD_HISTORY_ROWS), #dates))
+end
+
 function Module:RefreshCharacterRows()
     if self.frame and self.frame:IsShown()
         and self.frame.charactersPane:IsShown() then
@@ -1029,20 +1070,25 @@ function Module:Refresh()
     self.allItems, self.itemValuation = BuildItems()
     RenderCharacters()
     RenderItems()
+    RenderGoldHistory()
 end
 
 function Module:SetPage(page)
     if not self.frame then return end
-    if page ~= "characters" and page ~= "items" then return end
+    if page ~= "characters" and page ~= "items"
+        and page ~= "gold" then return end
 
     self.frame.page = page
     self.frame.charactersPane:SetShown(page == "characters")
     self.frame.itemsPane:SetShown(page == "items")
+    self.frame.goldPane:SetShown(page == "gold")
     for _, tab in ipairs(self.frame.tabs) do
         Components:SetTabState(tab, tab.page == page, true)
     end
     if page == "characters" then
         RenderCharacters()
+    elseif page == "gold" then
+        RenderGoldHistory()
     else
         self.allItems, self.itemValuation = BuildItems()
         RenderItems()
@@ -1351,6 +1397,56 @@ local function CreateItemsPane(frame)
     return pane
 end
 
+local function CreateGoldPane(frame)
+    local pane = CreateFrame("Frame", nil, frame)
+    pane:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET, -CONTENT_TOP)
+    pane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -INSET, 26)
+    pane.rows = {}
+    pane.offset = 0
+    frame.goldPane = pane
+
+    local function CreateColumns(parent, heading)
+        local x = 0
+        for _, column in ipairs(GOLD_HISTORY_COLUMNS) do
+            local label = CreateLabel(parent, 11,
+                heading and Palette.gold or nil)
+            label:SetPoint("TOPLEFT", parent, "TOPLEFT", x + 4, -4)
+            label:SetWidth(column.width - 8)
+            label:SetJustifyH(column.key == "date" and "LEFT" or "RIGHT")
+            if heading then label:SetText(column.label) end
+            parent[column.key] = label
+            x = x + column.width
+        end
+    end
+
+    local heading = CreateFrame("Frame", nil, pane)
+    heading:SetPoint("TOPLEFT", pane)
+    heading:SetPoint("TOPRIGHT", pane)
+    heading:SetHeight(22)
+    CreateColumns(heading, true)
+
+    for i = 1, GOLD_HISTORY_ROWS do
+        local row = CreateFrame("Frame", nil, pane)
+        row:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, -24 - (i - 1) * 22)
+        row:SetPoint("TOPRIGHT", pane, "TOPRIGHT", 0, -24 - (i - 1) * 22)
+        row:SetHeight(22)
+        local background = row:CreateTexture(nil, "BACKGROUND")
+        background:SetAllPoints()
+        background:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.04 or 0)
+        CreateColumns(row, false)
+        pane.rows[i] = row
+    end
+
+    pane:EnableMouseWheel(true)
+    pane:SetScript("OnMouseWheel", function(_, delta)
+        pane.offset = math.max(0, pane.offset - delta * 2)
+        RenderGoldHistory()
+    end)
+    pane.pageLabel = CreateLabel(pane, 10, Palette.muted)
+    pane.pageLabel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT",
+        -INSET, INSET)
+end
+
 local function CreateAccountFrame()
     local frame, header = Components:CreateWindow("KamiUIAccountFrame", {
         metallic = true,
@@ -1376,11 +1472,13 @@ local function CreateAccountFrame()
 
     CreateCharactersPane(frame)
     CreateItemsPane(frame)
+    CreateGoldPane(frame)
 
     frame.tabs = {}
     for index, definition in ipairs({
         { label = "Characters", page = "characters" },
         { label = "Items", page = "items" },
+        { label = "Gold", page = "gold" },
     }) do
         local tab = Components:CreateTab(frame, {
             metallic = true,
@@ -1488,6 +1586,7 @@ function Module:Initialize()
         C_Timer.After(0, function()
             Module.goldHistoryReady = true
             Module:CaptureGoldHistory()
+            if Module.frame:IsShown() then RenderGoldHistory() end
         end)
     end)
     UI:RegisterEvent("PLAYER_LOGOUT", function()
@@ -1496,6 +1595,9 @@ function Module:Initialize()
     -- Capture quiet days and sessions that span local midnight.
     self.goldHistoryTicker = C_Timer.NewTicker(60, function()
         Module:CaptureGoldHistory()
+        if Module.frame:IsShown() and Module.frame.page == "gold" then
+            RenderGoldHistory()
+        end
     end)
 
     UI:RegisterEvent("BAG_UPDATE_DELAYED", QueueRefresh)

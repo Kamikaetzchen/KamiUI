@@ -430,5 +430,5 @@ for completed work rather than maintaining a second changelog.
   a separate integration.
 
 - [ ] Account: verify daily gold OHLC snapshots (login, money changes,
-  midnight, reload/logout); add a Gold tab with candlestick history later.
+  midnight, reload/logout); verify the Gold tab OHLC table; add candlestick history later.
   History measures character cash; mail in transit is not included.
