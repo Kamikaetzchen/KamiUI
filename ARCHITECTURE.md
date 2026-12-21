@@ -56,6 +56,15 @@ hide realm names and restrict API values.
   Each group exposes its sorted, deduplicated learned recipe names.
   Read native seconds, not hardcoded durations; missing API data stays
   unknown. The InfoPanel only reads saved timers and refreshes its tooltip.
+- Professions exposes `UI:GetProfessionLink(nameOrSkillLineID)` and
+  `UI:LinkProfession(nameOrSkillLineID)` for the current character only.
+  Resolve learned skills and spellbook entries on demand; prefer native
+  links matching the current GUID and skill line. For Alchemy and
+  Enchanting, fall back to the verified Forever hyperlink format using
+  the unique matching learned spellbook spell ID (no fixed rank IDs).
+  Return nil if no reliable link is available. LinkProfession inserts
+  into the active chat or opens the last chat without sending; no
+  SavedVariables, background scans or offline character link support.
 - Offline data are snapshots, not live server data. Rested XP is an estimate;
   do not present estimated values as authoritative.
 - Unknown or inaccessible data must not silently overwrite valid snapshots.

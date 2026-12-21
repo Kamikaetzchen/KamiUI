@@ -158,6 +158,135 @@ local function GetProfessionAbilities(numSpells, spellOffset)
     return abilities
 end
 
+-- Prefer a native trade link, but never reuse a link from another owner
+-- or from the last opened, unrelated profession.
+local function GetMatchingProfessionLink(link, guid, skillLineID)
+    if not UI:CanAccessValue(link) or type(link) ~= "string" then
+        return nil
+    end
+
+    local owner, spellID, lineID =
+        link:match("|Htrade:([^:|]+):(%d+):(%d+)|h")
+    if owner == guid and tonumber(lineID) == skillLineID
+        and tonumber(spellID) > 0 then
+        return link
+    end
+end
+
+-- The owner verified this manually constructed link format in Forever
+-- for Alchemy and Enchanting. Other skills require a native trade link.
+local VERIFIED_TRADE_LINK_SKILLS = {
+    [171] = true, -- Alchemy
+    [333] = true, -- Enchanting
+}
+
+function UI:GetProfessionLink(profession)
+    if type(profession) ~= "string" and type(profession) ~= "number" then
+        return nil
+    end
+    if not GetProfessions or not GetProfessionInfo then return nil end
+
+    local guid = self:GetCharacterGUIDKey()
+    if not guid then return nil end
+
+    local slots = { GetProfessions() }
+    for slot = 1, 6 do
+        if slots[slot] then
+            local name, _, _, _, numSpells, spellOffset, skillLineID =
+                GetProfessionInfo(slots[slot])
+            if name and skillLineID and (
+                profession == skillLineID
+                or (type(profession) == "string"
+                    and profession:lower() == name:lower())
+            ) then
+                local link
+                if C_TradeSkillUI then
+                    link = GetMatchingProfessionLink(
+                        self:SafeCall(C_TradeSkillUI.GetTradeSkillListLink),
+                        guid, skillLineID
+                    )
+                    if link then return link end
+                end
+
+                if C_Spell then
+                    link = GetMatchingProfessionLink(
+                        self:SafeCall(C_Spell.GetSpellTradeSkillLink, name),
+                        guid, skillLineID
+                    )
+                    if link then return link end
+                end
+
+                local candidate, ambiguous
+                local bank = Enum and Enum.SpellBookSpellBank
+                    and Enum.SpellBookSpellBank.Player
+                if C_SpellBook and bank ~= nil then
+                    for i = 1, numSpells or 0 do
+                        local index = (spellOffset or 0) + i
+                        link = GetMatchingProfessionLink(
+                            self:SafeCall(
+                                C_SpellBook.GetSpellBookItemTradeSkillLink,
+                                index, bank
+                            ),
+                            guid, skillLineID
+                        )
+                        if link then return link end
+
+                        local info = self:SafeCall(
+                            C_SpellBook.GetSpellBookItemInfo, index, bank
+                        )
+                        if info and info.name == name and not info.isPassive
+                            and type(info.spellID) == "number"
+                            and info.spellID > 0 then
+                            if C_Spell then
+                                link = GetMatchingProfessionLink(
+                                    self:SafeCall(
+                                        C_Spell.GetSpellTradeSkillLink,
+                                        info.spellID
+                                    ),
+                                    guid, skillLineID
+                                )
+                                if link then return link end
+                            end
+                            if candidate and candidate ~= info.spellID then
+                                ambiguous = true
+                            end
+                            candidate = info.spellID
+                        end
+                    end
+                end
+
+                -- Use the learned spellbook entry, never a fixed rank
+                -- spell ID or an offline character's cached profession.
+                if VERIFIED_TRADE_LINK_SKILLS[skillLineID]
+                    and candidate and not ambiguous then
+                    return ("|cffffd000|Htrade:%s:%d:%d|h[%s]|h|r")
+                        :format(guid, candidate, skillLineID, name)
+                end
+                return nil
+            end
+        end
+    end
+end
+
+function UI:LinkProfession(profession)
+    local link = self:GetProfessionLink(profession)
+    if not link or not ChatFrameUtil or not ChatFrameUtil.GetActiveWindow then
+        return false
+    end
+
+    if ChatFrameUtil.GetActiveWindow() then
+        if not ChatFrameUtil.InsertLink then return false end
+        return ChatFrameUtil.InsertLink(link) ~= false
+    end
+
+    -- GetTradeSkillListLink can return a second value (the rank spell
+    -- ID). Pass only the resolved string, not that extra chat argument.
+    local openChat = ChatFrame_OpenChat or ChatFrameUtil.OpenChat
+    if not openChat then return false end
+    openChat(link)
+    return true
+end
+
 function Module:SnapshotProfessionSkills()
     local _, character = GetCurrentCharacterData()
     local professions = EnsureCharacterProfessions(character)
