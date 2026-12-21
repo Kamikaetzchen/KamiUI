@@ -444,3 +444,5 @@ for completed work rather than maintaining a second changelog.
 
 
 - [ ] Verify Characters 0.7.1 auto-equipment restoration across instance entry/exit and loading screens with Carrot, riding gloves and boots; confirm manual equipment changes remain respected.
+
+- [ ] Verify Nameplates 0.3.5 per-character enemy, friendly and friendly NPC visibility across character switches and reload; verify Blizzard keybindings and options remain functional.

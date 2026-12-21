@@ -848,10 +848,86 @@ local function QueueClickArea()
     end)
 end
 
-function Module:Initialize()
-    if SetCVar then
-        SetCVar("nameplateShowEnemies", 1)
+-- Visibility belongs to the character; Blizzard still owns the
+-- actual nameplate visibility and the standard keybindings.
+local visibilityCVars = {
+    "nameplateShowEnemies",
+    "nameplateShowFriends",
+    "nameplateShowFriendlyNPCs",
+}
+local visibilityDatabase
+local visibilityReady = false
+local visibilityRestoring = false
+local visibilityPending = false
+
+local function ReadVisibility(name)
+    if not GetCVar then return nil end
+    local value = UI:SafeCall(GetCVar, name)
+    if UI:CanAccessValue(value) and (value == "0" or value == "1") then
+        return value
     end
+end
+
+local function RestoreVisibility()
+    if visibilityReady or visibilityRestoring then return end
+    if InCombatLockdown and InCombatLockdown() then
+        visibilityPending = true
+        return
+    end
+    local key = UI:GetCharacterGUIDKey()
+    if not key then
+        if C_Timer and C_Timer.After then
+            C_Timer.After(1, RestoreVisibility)
+        end
+        return
+    end
+    local root = UI:GetDatabase("nameplates", { characters = {} })
+    root.characters = root.characters or {}
+    if type(root.characters[key]) ~= "table" then
+        root.characters[key] = {}
+    end
+    visibilityDatabase = root.characters[key]
+    visibilityRestoring = true
+    visibilityPending = false
+    for _, name in ipairs(visibilityCVars) do
+        local current = ReadVisibility(name)
+        local saved = visibilityDatabase[name]
+        if current ~= nil then
+            if saved ~= "0" and saved ~= "1" then
+                visibilityDatabase[name] = current
+            elseif current ~= saved and SetCVar then
+                UI:SafeCall(SetCVar, name, saved)
+                if ReadVisibility(name) ~= saved then
+                    visibilityPending = true
+                end
+            end
+        end
+    end
+    visibilityRestoring = false
+    visibilityReady = not visibilityPending
+end
+
+local function SaveVisibility(_, changed)
+    if not visibilityReady or visibilityRestoring then return end
+    if type(changed) ~= "string" then return end
+    for _, name in ipairs(visibilityCVars) do
+        if changed:lower() == name:lower() then
+            local value = ReadVisibility(name)
+            if value ~= nil then visibilityDatabase[name] = value end
+            return
+        end
+    end
+end
+
+function Module:Initialize()
+    UI:RegisterEvent("CVAR_UPDATE", SaveVisibility)
+    UI:RegisterEvent("PLAYER_LOGOUT", function()
+        if not visibilityReady then return end
+        for _, name in ipairs(visibilityCVars) do
+            local value = ReadVisibility(name)
+            if value ~= nil then visibilityDatabase[name] = value end
+        end
+    end)
     -- Respect Blizzard's friendly nameplate visibility settings, including
     -- NPCs. Enabling friendlies is the player's choice, not KamiUI's.
     ConfigureNativeFriendlyPlates()
@@ -866,6 +942,7 @@ function Module:Initialize()
         end
     end
     UI:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+        RestoreVisibility()
         ConfigureNativeFriendlyPlates()
         RefreshAfterZoneChange()
         QueueClickArea()
@@ -877,6 +954,7 @@ function Module:Initialize()
     UI:RegisterEvent("DISPLAY_SIZE_CHANGED", QueueClickArea)
     UI:RegisterEvent("UI_SCALE_CHANGED", QueueClickArea)
     UI:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+        if visibilityPending then RestoreVisibility() end
         if nativeOptionsPending then ConfigureNativeFriendlyPlates() end
         if clickAreaPending then QueueClickArea() end
     end)
