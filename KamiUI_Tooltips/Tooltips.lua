@@ -2229,6 +2229,22 @@ local function ResolveRequiredItemPrice(auctions, scope, name)
     if auctions:IsNumber(latest) and latest > 0 then return latest end
 end
 
+local favorByTier = {
+    Apprentice = 5, Journeyman = 10, Expert = 15, Artisan = 20,
+}
+
+local favorCategoryMultiplier = {
+    Herbs = 1, Ore = 1, Textiles = 1, Curiosities = 1,
+    Fabrics = 2, Ingots = 2, Parts = 2,
+}
+
+local function GetCrateFavor(title)
+    local tier, category = StripColorCodes(title):match("(%a+)%s+(%a+)$")
+    local base = favorByTier[tier]
+    local multiplier = favorCategoryMultiplier[category]
+    if base and multiplier then return base * multiplier end
+end
+
 -- Replace only the native crate description while it is being rendered.
 -- Returning true from the line pre-call suppresses the original line.
 local function InstallCrateFillCosts()
@@ -2298,6 +2314,19 @@ local function InstallCrateFillCosts()
                     or "Unknown",
                 1, 1, 1, r, g, b)
         end
+        local favor = GetCrateFavor(title)
+        local r, g, b = GetColorChannels(Palette.gold)
+        local ur, ug, ub = GetColorChannels(Palette.muted)
+        tooltip:AddDoubleLine("Merchant's Favor:",
+            favor and tostring(favor) or "Unknown",
+            r, g, b, favor and 1 or ur, favor and 1 or ug,
+            favor and 1 or ub)
+        local costPerFavor = favor and cheapest and cheapest / favor
+        tooltip:AddDoubleLine("Cost per Favor:",
+            costPerFavor and AuctionMoney(auctions, costPerFavor)
+                or "Unknown",
+            r, g, b, costPerFavor and 1 or ur,
+            costPerFavor and 1 or ug, costPerFavor and 1 or ub)
         return true
     end)
     Module.crateFillCostsInstalled = true
