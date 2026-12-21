@@ -2216,7 +2216,90 @@ local function InstallAuctionPricePlacement()
     Module.auctionPricePlacementInstalled = true
 end
 
+-- Replace only the native crate description while it is being rendered.
+-- Returning true from the line pre-call suppresses the original line.
+local function InstallCrateFillCosts()
+    if Module.crateFillCostsInstalled then return end
+    local processor = TooltipDataProcessor
+    local types = Enum and Enum.TooltipDataType
+    if not processor or not processor.AddLinePreCall
+        or not types or not types.Item then return end
+
+    -- Forever exposes crate use descriptions as line type 44.
+    processor.AddLinePreCall(44, function(tooltip, line)
+        if not tooltip or not tooltip.AddDoubleLine
+            or not tooltip.GetProcessingTooltipInfo
+            or (tooltip.IsForbidden and tooltip:IsForbidden())
+            or not UI:CanAccessValue(line)
+            or type(line) ~= "table" then return end
+        local raw = line.leftText
+        if not UI:CanAccessValue(raw) or type(raw) ~= "string" then return end
+        local clean = StripColorCodes(raw):gsub("|cn[%w_]+:", "")
+        local header = "Use: Fill the crate with any bundle from the following list:"
+        if clean:sub(1, #header) ~= header then return end
+        local info = UI:SafeCall(tooltip.GetProcessingTooltipInfo, tooltip)
+        if not UI:CanAccessValue(info) or type(info) ~= "table" then return end
+        local data = info.tooltipData
+        if not UI:CanAccessValue(data) or type(data) ~= "table"
+            or not UI:CanAccessValue(data.type)
+            or data.type ~= types.Item
+            or not UI:CanAccessValue(data.lines)
+            or type(data.lines) ~= "table" then return end
+        local first = data.lines[1]
+        if not UI:CanAccessValue(first) or type(first) ~= "table" then return end
+        local title = first.leftText
+        if not UI:CanAccessValue(title) or type(title) ~= "string"
+            or not StripColorCodes(title):match("^Waylaid Crate:") then return end
+        local auctions = UI:GetModule("Auctions")
+        if not auctions or not auctions.FindKnownItemKey
+            or not auctions.GetItemPrices then return end
+
+        local options, cheapest = {}, nil
+        local scope = auctions:GetMarketKey()
+        for row in clean:sub(#header + 1):gmatch("[^\r\n]+") do
+            local quantity, name = row:match("^%s*%-%s*(%d+)%s+(.-)%s*$")
+            if not quantity or name == "" then return end
+            quantity = tonumber(quantity)
+            if not quantity or quantity <= 0 then return end
+            local entry, ambiguous = auctions:FindKnownItemKey(scope, name)
+            local id = entry and not ambiguous and entry.itemID
+            if not id and not ambiguous and C_Item and C_Item.GetItemInfo then
+                local _, link = UI:SafeCall(C_Item.GetItemInfo, name)
+                if UI:CanAccessValue(link) and type(link) == "string" then
+                    id = tonumber(link:match("item:(%d+)"))
+                end
+            end
+            local latest = id and auctions:GetItemPrices(id)
+            local cost
+            if auctions:IsNumber(latest) and latest > 0 then
+                cost = latest * quantity
+                cheapest = cheapest and math.min(cheapest, cost) or cost
+            end
+            options[#options + 1] = {
+                text = "- " .. quantity .. " " .. name, cost = cost,
+            }
+        end
+        if #options == 0 then return end
+
+        tooltip:AddLine(header, 0, 1, 0, true)
+        for _, option in ipairs(options) do
+            local color = option.cost and Palette.text or Palette.muted
+            if option.cost and option.cost == cheapest then
+                color = Palette.tooltipReaction.friendly
+            end
+            local r, g, b = GetColorChannels(color)
+            tooltip:AddDoubleLine(option.text,
+                option.cost and AuctionMoney(auctions, option.cost)
+                    or "Unknown",
+                1, 1, 1, r, g, b)
+        end
+        return true
+    end)
+    Module.crateFillCostsInstalled = true
+end
+
 local function InstallItemLevelHook()
+    InstallCrateFillCosts()
     InstallAuctionPricePlacement()
     if Module.itemLevelHookInstalled then return end
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall

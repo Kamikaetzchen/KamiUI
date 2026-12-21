@@ -292,8 +292,7 @@ and query-error diagnostics. No purchase or scheduling changes.
 - [ ] February 2027: review available Forever-specific disenchant rules,
   distributions and exceptions against newer evidence; Aux rules are
   provisional until then.
-- [ ] Add vendor prices, crafting costs and Waylaid Crate fill-cost
-  alternatives to configurable item tooltips; integrate the core price
+- [ ] Add vendor prices, crafting costs to configurable item tooltips; integrate the core price
   API with Account, Bags and Bank. Professions already uses Auctions.
   See module README for acceptance tests and data constraints.
 
@@ -303,6 +302,11 @@ and query-error diagnostics. No purchase or scheduling changes.
   tables (including nested fields) without chat truncation. Avoid cycles,
   excessive output and inaccessible values. Reuse for character exports
   where practical; do not require new modules or persistent debug data.
+
+- [ ] Verify Tooltips 0.5.0 Waylaid Crate fill costs in game: native use
+  line replacement, two to five or more alternatives, latest unit prices,
+  cheapest ties, unknown prices, repeated hovers and unchanged crate AH
+  price. Consider a configuration toggle and Craftsman's Writs separately.
 
 ## Targeted in-game validation
 
