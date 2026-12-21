@@ -1930,14 +1930,14 @@ local function CreateCraftingPage(frame)
     local OUTPUT_LABEL_WIDTH = 58
     local OUTPUT_LABEL_GAP = 6
 
-    local function CreateOutputPriceLine(offset, sourceText, sourceColor)
+    local function CreateOutputPriceLine(offset, sourceText, sourceColor, width)
         local price = detailContent:CreateFontString(
             nil, "OVERLAY", "GameFontNormalSmall"
         )
         price:SetPoint(
             "TOPRIGHT", detailContent, "TOPRIGHT", -4, offset
         )
-        price:SetWidth(OUTPUT_PRICE_WIDTH)
+        price:SetWidth(width or OUTPUT_PRICE_WIDTH)
         price:SetJustifyH("RIGHT")
         price:SetWordWrap(false)
         Styles:ApplyText(price, 9, Palette.text)
@@ -1963,6 +1963,8 @@ local function CreateCraftingPage(frame)
         CreateOutputPriceLine(-3, "Vendor:", Palette.auras.helpful)
     frame.outputAHLabel, frame.outputAHPrice =
         CreateOutputPriceLine(-20, "AH:", Palette.success)
+    frame.outputProfitLabel, frame.outputProfitValue =
+        CreateOutputPriceLine(-37, "Profit:", Palette.gold, 160)
 
     local description = detailContent:CreateFontString(
         nil,
@@ -3060,6 +3062,8 @@ function Module:RefreshRecipeDetails()
     frame.outputVendorPrice:Hide()
     frame.outputAHLabel:Hide()
     frame.outputAHPrice:Hide()
+    frame.outputProfitLabel:Hide()
+    frame.outputProfitValue:Hide()
     frame.description:SetText("")
     frame.cooldownText:Hide()
     frame.cooldownText:SetText("")
@@ -3668,6 +3672,29 @@ function Module:RefreshRecipeDetails()
     end
     if ahValue then
         Styles:SetTextColor(frame.outputAHPrice, ProfitColor(ahValue))
+        local value = frame.outputProfitValue
+        value:ClearAllPoints()
+        value:SetPoint("TOPRIGHT", frame.outputAHPrice,
+            "BOTTOMRIGHT", 0, -3)
+        local profitText = "Unknown"
+        local color = Palette.muted
+        if canCompare then
+            local fee = math.floor(ahValue * 0.05)
+            local profit = ahValue - fee - totalMaterialCost
+            profitText = (profit < 0 and "-" or "")
+                .. FormatCraftMoney(math.abs(profit))
+            if totalMaterialCost > 0 then
+                profitText = profitText .. string.format(" (%+.2f%%)",
+                    profit / totalMaterialCost * 100)
+            end
+            color = profit > 0 and Palette.success
+                or profit < 0 and Palette.difficulty.veryHard
+                or Palette.text
+        end
+        value:SetText(profitText)
+        Styles:SetTextColor(value, color)
+        frame.outputProfitLabel:Show()
+        value:Show()
     end
 
     if showPrices and (pricedCount > 0 or missingPrices > 0) then

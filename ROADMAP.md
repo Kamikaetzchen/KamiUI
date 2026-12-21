@@ -453,3 +453,7 @@ for completed work rather than maintaining a second changelog.
 - [ ] Account: verify daily gold OHLC snapshots (login, money changes,
   midnight, reload/logout); verify the Gold tab OHLC table; add candlestick history later.
   History measures character cash; mail in transit is not included.
+
+- [ ] Professions 0.4.7: verify Profit below AH price, including 5% sale
+  fee, fixed multi-item output, signed losses, ROI on material costs,
+  unknown prices and recipe switching. Deposits are excluded.
