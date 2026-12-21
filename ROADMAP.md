@@ -312,6 +312,13 @@ and query-error diagnostics. No purchase or scheduling changes.
   above the native quest-start line, unknown prices and unchanged crate
   and writ AH prices. Assume one required item until contrary evidence.
 
+- [ ] Extend Craftsman's Writ tooltips with per-character quest completion
+  status before purchase (including AH tooltips). Investigate reliable
+  item-to-quest ID resolution from native tooltip/API data, then use
+  C_QuestLog.IsQuestFlaggedCompleted(questID). Distinguish completed,
+  active, available and unknown where supported; never infer availability
+  from missing quest data. Preserve required item and writ AH prices.
+
 ## Targeted in-game validation
 
 - [ ] UnitFrames: verify portrait PvP icons on player, target and party
