@@ -117,6 +117,12 @@ local function MakeRow(parent, index)
         GameTooltip:SetOwner(self, "ANCHOR_NONE")
         if Module:IsString(data.link) then
             GameTooltip:SetHyperlink(data.link)
+        elseif GameTooltip.SetItemByID and Module:IsNumber(data.itemID)
+            and data.itemID > 0 then
+            GameTooltip:SetItemByID(data.itemID)
+            if not GameTooltip:NumLines() or GameTooltip:NumLines() == 0 then
+                GameTooltip:SetText(data.name or ("Item " .. data.itemID))
+            end
         else
             GameTooltip:SetText(data.name or ("Item " .. data.itemID))
         end
