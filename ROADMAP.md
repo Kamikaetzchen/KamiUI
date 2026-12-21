@@ -460,3 +460,7 @@ for completed work rather than maintaining a second changelog.
 
 - [ ] Professions 0.4.8: verify fixed output price columns, leading
   zero suppression, unsigned color-coded profit/ROI and recipe switching.
+
+- [ ] Tooltips 0.5.6: verify Waylaid Crate prices on first hover after a
+  cold client restart; use the known item name and market directly instead
+  of resolving the name again through the client item cache.

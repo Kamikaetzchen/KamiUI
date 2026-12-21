@@ -2216,24 +2216,17 @@ local function InstallAuctionPricePlacement()
     Module.auctionPricePlacementInstalled = true
 end
 
-_G.KamiCrateDebug = true -- Temporary reload diagnostic.
-
 local function ResolveRequiredItemPrice(auctions, scope, name)
     local entry, ambiguous = auctions:FindKnownItemKey(scope, name)
     local id = entry and not ambiguous and entry.itemID
-    local indexID = id
     if not id and not ambiguous and C_Item and C_Item.GetItemInfo then
         local _, link = UI:SafeCall(C_Item.GetItemInfo, name)
         if UI:CanAccessValue(link) and type(link) == "string" then
             id = tonumber(link:match("item:(%d+)"))
         end
     end
-    local latest = id and auctions:GetItemPrices(id)
-    if _G.KamiCrateDebug then
-        print("[Crate]", name, "scope:", tostring(scope),
-            "index:", tostring(indexID), "ambiguous:", tostring(ambiguous),
-            "resolved:", tostring(id), "price:", tostring(latest))
-    end
+    -- The crate already supplies the name; avoid a cold client item cache.
+    local latest = id and auctions:GetPrice(id, name, scope)
     if auctions:IsNumber(latest) and latest > 0 then return latest end
 end
 
@@ -2289,7 +2282,8 @@ local function InstallCrateFillCosts()
             or not StripColorCodes(title):match("^Waylaid Crate:") then return end
         local auctions = UI:GetModule("Auctions")
         if not auctions or not auctions.FindKnownItemKey
-            or not auctions.GetItemPrices then return end
+            or not auctions.GetItemPrices
+            or not auctions.GetPrice then return end
 
         local options, cheapest = {}, nil
         local scope = auctions:GetMarketKey()
