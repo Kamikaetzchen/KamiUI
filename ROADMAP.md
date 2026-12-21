@@ -306,7 +306,11 @@ and query-error diagnostics. No purchase or scheduling changes.
 - [ ] Verify Tooltips 0.5.0 Waylaid Crate fill costs in game: native use
   line replacement, two to five or more alternatives, latest unit prices,
   cheapest ties, unknown prices, repeated hovers and unchanged crate AH
-  price. Consider a configuration toggle and Craftsman's Writs separately.
+  price. Owner confirmed crate rendering, multiple alternatives and ties;
+  unknown prices remain unverified. Consider a configuration toggle.
+- [ ] Verify Tooltips 0.5.1 Craftsman's Writ required item unit price
+  above the native quest-start line, unknown prices and unchanged crate
+  and writ AH prices. Assume one required item until contrary evidence.
 
 ## Targeted in-game validation
 

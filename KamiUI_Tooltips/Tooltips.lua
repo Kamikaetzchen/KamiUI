@@ -2216,6 +2216,19 @@ local function InstallAuctionPricePlacement()
     Module.auctionPricePlacementInstalled = true
 end
 
+local function ResolveRequiredItemPrice(auctions, scope, name)
+    local entry, ambiguous = auctions:FindKnownItemKey(scope, name)
+    local id = entry and not ambiguous and entry.itemID
+    if not id and not ambiguous and C_Item and C_Item.GetItemInfo then
+        local _, link = UI:SafeCall(C_Item.GetItemInfo, name)
+        if UI:CanAccessValue(link) and type(link) == "string" then
+            id = tonumber(link:match("item:(%d+)"))
+        end
+    end
+    local latest = id and auctions:GetItemPrices(id)
+    if auctions:IsNumber(latest) and latest > 0 then return latest end
+end
+
 -- Replace only the native crate description while it is being rendered.
 -- Returning true from the line pre-call suppresses the original line.
 local function InstallCrateFillCosts()
@@ -2261,15 +2274,7 @@ local function InstallCrateFillCosts()
             if not quantity or name == "" then return end
             quantity = tonumber(quantity)
             if not quantity or quantity <= 0 then return end
-            local entry, ambiguous = auctions:FindKnownItemKey(scope, name)
-            local id = entry and not ambiguous and entry.itemID
-            if not id and not ambiguous and C_Item and C_Item.GetItemInfo then
-                local _, link = UI:SafeCall(C_Item.GetItemInfo, name)
-                if UI:CanAccessValue(link) and type(link) == "string" then
-                    id = tonumber(link:match("item:(%d+)"))
-                end
-            end
-            local latest = id and auctions:GetItemPrices(id)
+            local latest = ResolveRequiredItemPrice(auctions, scope, name)
             local cost
             if auctions:IsNumber(latest) and latest > 0 then
                 cost = latest * quantity
@@ -2298,8 +2303,66 @@ local function InstallCrateFillCosts()
     Module.crateFillCostsInstalled = true
 end
 
+-- Insert after the item title and before the native quest-start line.
+local function InstallWritPrice()
+    if Module.writPriceInstalled then return end
+    local processor = TooltipDataProcessor
+    local types = Enum and Enum.TooltipDataType
+    if not processor or not processor.AddLinePreCall
+        or not types or not types.Item then return end
+
+    local function AddWritPrice(tooltip, line)
+        if not tooltip or not tooltip.AddDoubleLine
+            or not tooltip.GetProcessingTooltipInfo
+            or (tooltip.IsForbidden and tooltip:IsForbidden())
+            or not UI:CanAccessValue(line)
+            or type(line) ~= "table" then return end
+        local raw = line.leftText
+        if not UI:CanAccessValue(raw) or type(raw) ~= "string"
+            or StripColorCodes(raw) ~= "This Item Begins a Quest" then
+            return
+        end
+        local info = UI:SafeCall(tooltip.GetProcessingTooltipInfo, tooltip)
+        if not UI:CanAccessValue(info) or type(info) ~= "table" then return end
+        local data = info.tooltipData
+        if not UI:CanAccessValue(data) or type(data) ~= "table"
+            or not UI:CanAccessValue(data.type) or data.type ~= types.Item
+            or not UI:CanAccessValue(data.lines)
+            or type(data.lines) ~= "table" then return end
+        local first = data.lines[1]
+        if not UI:CanAccessValue(first) or type(first) ~= "table" then return end
+        local title = first.leftText
+        if not UI:CanAccessValue(title) or type(title) ~= "string" then return end
+        local name = StripColorCodes(title):match("^Craftsman's Writ:%s*(.+)$")
+        if not name then return end
+        local auctions = UI:GetModule("Auctions")
+        if not auctions or not auctions.FindKnownItemKey
+            or not auctions.GetItemPrices then return end
+        local price = ResolveRequiredItemPrice(auctions,
+            auctions:GetMarketKey(), name)
+        local r, g, b = GetColorChannels(Palette.gold)
+        local pr, pg, pb = GetColorChannels(price and Palette.text
+            or Palette.muted)
+        tooltip:AddDoubleLine("Required Item Price:",
+            price and AuctionMoney(auctions, price) or "Unknown",
+            r, g, b, pr, pg, pb)
+        -- Keep the native quest-start line.
+    end
+    local lineTypes = Enum and Enum.TooltipDataLineType
+    if not lineTypes then return end
+    local registered = {}
+    for _, lineType in pairs(lineTypes) do
+        if type(lineType) == "number" and not registered[lineType] then
+            processor.AddLinePreCall(lineType, AddWritPrice)
+            registered[lineType] = true
+        end
+    end
+    Module.writPriceInstalled = true
+end
+
 local function InstallItemLevelHook()
     InstallCrateFillCosts()
+    InstallWritPrice()
     InstallAuctionPricePlacement()
     if Module.itemLevelHookInstalled then return end
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
