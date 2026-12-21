@@ -8,7 +8,6 @@ A planned test is not a confirmed bug.
 
 ## Dark-metallic design
 
-
 - [ ] Design and roll out the remaining HUD modules in focused iterations:
   ActionBars, Minimap, UnitFrames, XPBar, Timers, SwingTimer, Auras,
   Cooldowns, Nameplates and RadialMenu. The owner deferred these until a
@@ -33,14 +32,6 @@ A planned test is not a confirmed bug.
 ## Open investigations
 
 - [ ] Verify Philosopher's Stone appears in Tools in live and cached Bags.
-- [ ] Verify selected recipe cooldown row above requirements, shared gradient,
-  countdown, crafting guard,
-  cached character display and expiry while the profession window is open.
-- [ ] Verify profession cooldowns in Forever: learn/open Alchemy, craft
-  a transmute, close the window and switch characters; verify shared
-  long cooldown, offline expiry, Salt Shaker, Mooncloth, Dedicated Study,
-  short transmute grouping, and tooltip width. Native API behavior is
-  not yet verified in-game.
 
 - [ ] Chat: investigate local channel numbering starting at 5 and
   unexpected French trade channels using the owner's in-game output
@@ -276,9 +267,6 @@ and query-error diagnostics. No purchase or scheduling changes.
   initial manual posting, suggestions and warnings. Review broader gear
   comparisons, bids/multisell and special items.
   Retain the native AH fallback.
-- [ ] Verify separate AH prices for recipe and crafted output (e.g.
-  Formula: Wizard Oil), including native Sell Price positions, missing
-  prices, repeat hover and no duplicate lines.
 - [ ] Verify Tooltips 0.4.2 Shift stack AH pricing in live and cached
   Bags/Bank: hold before hovering, press/release while hovering,
   both Shift keys, quantity changes and recycled/empty slots, no
@@ -311,12 +299,6 @@ and query-error diagnostics. No purchase or scheduling changes.
 - [ ] Verify Tooltips 0.5.1 Craftsman's Writ required item unit price
   above the native quest-start line, unknown prices and unchanged crate
   and writ AH prices. Assume one required item until contrary evidence.
-
-- [ ] Validate Writ completion tracking in game: record successful turn-ins
-  by matching reward-dialog quest title and QUEST_TURNED_IN ID, persist
-  full character GUIDs by Writ title, and display Completed by in item/AH
-  tooltips. No historical backfill or static item-to-quest mapping.
-  Verify canceled dialogs, multiple characters and reload persistence.
 
 ## Targeted in-game validation
 
@@ -454,13 +436,3 @@ for completed work rather than maintaining a second changelog.
   midnight, reload/logout); verify the Gold tab OHLC table; add candlestick history later.
   History measures character cash; mail in transit is not included.
 
-- [ ] Professions 0.4.7: verify Profit below AH price, including 5% sale
-  fee, fixed multi-item output, signed losses, ROI on material costs,
-  unknown prices and recipe switching. Deposits are excluded.
-
-- [ ] Professions 0.4.8: verify fixed output price columns, leading
-  zero suppression, unsigned color-coded profit/ROI and recipe switching.
-
-- [ ] Tooltips 0.5.6: verify Waylaid Crate prices on first hover after a
-  cold client restart; use the known item name and market directly instead
-  of resolving the name again through the client item cache.
