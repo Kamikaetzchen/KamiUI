@@ -297,6 +297,13 @@ and query-error diagnostics. No purchase or scheduling changes.
   API with Account, Bags and Bank. Professions already uses Auctions.
   See module README for acceptance tests and data constraints.
 
+- [ ] Add a reusable Core copy dialog for diagnostic output and exports,
+  based on the Characters WoWDB export dialog. Support multiline text,
+  scrolling, selection and copy, plus a developer command to dump API
+  tables (including nested fields) without chat truncation. Avoid cycles,
+  excessive output and inaccessible values. Reuse for character exports
+  where practical; do not require new modules or persistent debug data.
+
 ## Targeted in-game validation
 
 - [ ] UnitFrames: verify portrait PvP icons on player, target and party
