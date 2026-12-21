@@ -765,6 +765,35 @@ local function GetCraftOutputAHPrice(item, auctions)
     return nil
 end
 
+local function SetOutputMoney(fields, amount, color, roi)
+    local function Coin(value, kind)
+        return value .. "|TInterface\\MoneyFrame\\UI-" .. kind
+            .. "Icon:10:10:0:0|t"
+    end
+    local gold, silver, copper
+    if amount ~= nil then
+        amount = math.ceil(math.abs(amount))
+        gold = math.floor(amount / 10000)
+        silver = math.floor(amount / 100) % 100
+        copper = amount % 100
+    end
+    local values = {
+        gold and gold > 0 and Coin(tostring(gold), "Gold") or "",
+        silver and (gold > 0 or silver > 0)
+            and Coin(string.format(gold > 0 and "%02d" or "%d", silver),
+                "Silver") or "",
+        copper and Coin(string.format(
+            (gold > 0 or silver > 0) and "%02d" or "%d", copper),
+            "Copper") or "?",
+        roi and string.format("(%.2f%%)", math.abs(roi)) or "",
+    }
+    for i, field in ipairs(fields) do
+        field:SetText(values[i])
+        Styles:SetTextColor(field, color)
+        field:Show()
+    end
+end
+
 local function FormatCraftMoney(copper)
     copper = math.max(0, math.ceil(copper))
 
@@ -1923,48 +1952,42 @@ local function CreateCraftingPage(frame)
     Styles:ApplyText(outputName, 11, Palette.text)
     frame.outputName = outputName
 
-    -- Reserve a fixed-width money column (up to roughly 999g 99s 99c).
-    -- Labels align directly to its left, so they never shift when the
-    -- displayed amount changes.
-    local OUTPUT_PRICE_WIDTH = 112
-    local OUTPUT_LABEL_WIDTH = 58
-    local OUTPUT_LABEL_GAP = 6
+    -- Fixed columns: ROI, gold, silver and copper, right to left.
+    local function CreateOutputPriceLine(offset, sourceText, sourceColor)
+        local function Field(width)
+            local field = detailContent:CreateFontString(
+                nil, "OVERLAY", "GameFontNormalSmall"
+            )
+            field:SetWidth(width)
+            field:SetJustifyH("RIGHT")
+            field:SetWordWrap(false)
+            Styles:ApplyText(field, 9, Palette.text)
+            field:Hide()
+            return field
+        end
 
-    local function CreateOutputPriceLine(offset, sourceText, sourceColor, width)
-        local price = detailContent:CreateFontString(
-            nil, "OVERLAY", "GameFontNormalSmall"
-        )
-        price:SetPoint(
-            "TOPRIGHT", detailContent, "TOPRIGHT", -4, offset
-        )
-        price:SetWidth(width or OUTPUT_PRICE_WIDTH)
-        price:SetJustifyH("RIGHT")
-        price:SetWordWrap(false)
-        Styles:ApplyText(price, 9, Palette.text)
-        price:Hide()
+        local price = Field(25)
+        price:SetPoint("TOPRIGHT", detailContent, "TOPRIGHT", -4, offset)
+        local silver, gold, roi = Field(25), Field(38), Field(60)
+        silver:SetPoint("TOPRIGHT", price, "TOPLEFT", -3, 0)
+        gold:SetPoint("TOPRIGHT", silver, "TOPLEFT", -3, 0)
+        roi:SetPoint("TOPRIGHT", gold, "TOPLEFT", -3, 0)
 
-        local label = detailContent:CreateFontString(
-            nil, "OVERLAY", "GameFontNormalSmall"
-        )
-        label:SetPoint(
-            "TOPRIGHT", price, "TOPLEFT", -OUTPUT_LABEL_GAP, 0
-        )
-        label:SetWidth(OUTPUT_LABEL_WIDTH)
-        label:SetJustifyH("RIGHT")
-        label:SetWordWrap(false)
-        Styles:ApplyText(label, 9, sourceColor)
+        local label = Field(44)
+        label:SetPoint("TOPRIGHT", roi, "TOPLEFT", -4, 0)
+        Styles:SetTextColor(label, sourceColor)
         label:SetText(sourceText)
-        label:Hide()
-
-        return label, price
+        return label, price, { gold, silver, price, roi }
     end
 
-    frame.outputVendorLabel, frame.outputVendorPrice =
+    frame.outputVendorLabel, frame.outputVendorPrice,
+        frame.outputVendorFields =
         CreateOutputPriceLine(-3, "Vendor:", Palette.auras.helpful)
-    frame.outputAHLabel, frame.outputAHPrice =
+    frame.outputAHLabel, frame.outputAHPrice, frame.outputAHFields =
         CreateOutputPriceLine(-20, "AH:", Palette.success)
-    frame.outputProfitLabel, frame.outputProfitValue =
-        CreateOutputPriceLine(-37, "Profit:", Palette.gold, 160)
+    frame.outputProfitLabel, frame.outputProfitValue,
+        frame.outputProfitFields =
+        CreateOutputPriceLine(-37, "Profit:", Palette.gold)
 
     local description = detailContent:CreateFontString(
         nil,
@@ -3064,6 +3087,10 @@ function Module:RefreshRecipeDetails()
     frame.outputAHPrice:Hide()
     frame.outputProfitLabel:Hide()
     frame.outputProfitValue:Hide()
+    for _, fields in ipairs({ frame.outputVendorFields,
+        frame.outputAHFields, frame.outputProfitFields }) do
+        for _, field in ipairs(fields) do field:Hide() end
+    end
     frame.description:SetText("")
     frame.cooldownText:Hide()
     frame.cooldownText:SetText("")
@@ -3315,13 +3342,13 @@ function Module:RefreshRecipeDetails()
     local ahValue = knownOutput and ahPrice and ahPrice * outputCount
 
     if vendorValue then
-        frame.outputVendorPrice:SetText(FormatCraftMoney(vendorValue))
+        SetOutputMoney(frame.outputVendorFields, vendorValue, Palette.text)
         frame.outputVendorLabel:Show()
         frame.outputVendorPrice:Show()
     end
 
     if ahValue then
-        frame.outputAHPrice:SetText(FormatCraftMoney(ahValue))
+        SetOutputMoney(frame.outputAHFields, ahValue, Palette.text)
         if UI:CanAccessValue(ahAge)
             and type(ahAge) == "number" then
             Styles:SetTextColor(
@@ -3666,33 +3693,28 @@ function Module:RefreshRecipeDetails()
         return Palette.gold
     end
     if vendorValue then
-        Styles:SetTextColor(
-            frame.outputVendorPrice, ProfitColor(vendorValue)
-        )
+        SetOutputMoney(frame.outputVendorFields, vendorValue,
+            ProfitColor(vendorValue))
     end
     if ahValue then
-        Styles:SetTextColor(frame.outputAHPrice, ProfitColor(ahValue))
+        SetOutputMoney(frame.outputAHFields, ahValue, ProfitColor(ahValue))
         local value = frame.outputProfitValue
         value:ClearAllPoints()
         value:SetPoint("TOPRIGHT", frame.outputAHPrice,
-            "BOTTOMRIGHT", 0, -3)
-        local profitText = "Unknown"
+            "TOPRIGHT", 0, -17)
+        local profit, roi
         local color = Palette.muted
         if canCompare then
             local fee = math.floor(ahValue * 0.05)
-            local profit = ahValue - fee - totalMaterialCost
-            profitText = (profit < 0 and "-" or "")
-                .. FormatCraftMoney(math.abs(profit))
+            profit = ahValue - fee - totalMaterialCost
             if totalMaterialCost > 0 then
-                profitText = profitText .. string.format(" (%+.2f%%)",
-                    profit / totalMaterialCost * 100)
+                roi = profit / totalMaterialCost * 100
             end
             color = profit > 0 and Palette.success
                 or profit < 0 and Palette.difficulty.veryHard
                 or Palette.text
         end
-        value:SetText(profitText)
-        Styles:SetTextColor(value, color)
+        SetOutputMoney(frame.outputProfitFields, profit, color, roi)
         frame.outputProfitLabel:Show()
         value:Show()
     end

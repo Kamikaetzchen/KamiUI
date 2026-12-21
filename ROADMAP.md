@@ -457,3 +457,6 @@ for completed work rather than maintaining a second changelog.
 - [ ] Professions 0.4.7: verify Profit below AH price, including 5% sale
   fee, fixed multi-item output, signed losses, ROI on material costs,
   unknown prices and recipe switching. Deposits are excluded.
+
+- [ ] Professions 0.4.8: verify fixed output price columns, leading
+  zero suppression, unsigned color-coded profit/ROI and recipe switching.
