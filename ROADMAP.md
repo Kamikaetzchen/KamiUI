@@ -442,3 +442,5 @@ for completed work rather than maintaining a second changelog.
   midnight, reload/logout); verify the Gold tab OHLC table; add candlestick history later.
   History measures character cash; mail in transit is not included.
 
+
+- [ ] Verify Characters 0.7.1 auto-equipment restoration across instance entry/exit and loading screens with Carrot, riding gloves and boots; confirm manual equipment changes remain respected.

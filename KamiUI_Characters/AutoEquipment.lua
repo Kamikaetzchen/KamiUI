@@ -52,6 +52,8 @@ local dismountReadyAt
 local dismountCheckScheduled = false
 local refreshScheduled = false
 local Refresh
+local worldTransition = false
+local worldGeneration = 0
 
 local function Locked()
     return InCombatLockdown and InCombatLockdown()
@@ -531,6 +533,7 @@ local function RunTrinket(records, mounted, inPlaguelands, enabled, now)
 end
 
 local function Run()
+    if worldTransition then return end
     if Locked() then
         UI:RunOutOfCombat(QUEUE_KEY, Run)
         return
@@ -702,6 +705,7 @@ end
 
 
 Refresh = function()
+    if worldTransition then return end
     if Locked() then
         UI:RunOutOfCombat(QUEUE_KEY, Run)
         return
@@ -719,7 +723,43 @@ Refresh = function()
     end
 end
 
-UI:RegisterEvent("PLAYER_ENTERING_WORLD", Refresh)
+local function BeginWorldTransition()
+    worldGeneration = worldGeneration + 1
+    worldTransition = true
+    UI:CancelOutOfCombat(QUEUE_KEY)
+end
+
+UI:RegisterEvent("PLAYER_LEAVING_WORLD", BeginWorldTransition)
+UI:RegisterEvent("LOADING_SCREEN_ENABLED", BeginWorldTransition)
+UI:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+    BeginWorldTransition()
+    local generation = worldGeneration
+    local function Resume()
+        if generation ~= worldGeneration then return end
+        worldTransition = false
+        restoreBlocked = {}
+        Refresh()
+    end
+    -- Inventory and mount state can be transient during world entry.
+    -- Keep saved originals and pending swaps intact until they settle.
+    if C_Timer and C_Timer.After then
+        C_Timer.After(1, Resume)
+    else
+        Resume()
+    end
+end)
+UI:RegisterEvent("LOADING_SCREEN_DISABLED", function()
+    if not worldTransition then return end
+    local generation = worldGeneration
+    if C_Timer and C_Timer.After then
+        C_Timer.After(1, function()
+            if generation ~= worldGeneration or not worldTransition then return end
+            worldTransition = false
+            restoreBlocked = {}
+            Refresh()
+        end)
+    end
+end)
 UI:RegisterEvent("PLAYER_MOUNT_DISPLAY_CHANGED", Refresh)
 UI:RegisterEvent("UPDATE_SHAPESHIFT_FORM", Refresh)
 UI:RegisterEvent("UPDATE_SHAPESHIFT_FORMS", Refresh)
