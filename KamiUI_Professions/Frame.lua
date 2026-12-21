@@ -1245,6 +1245,12 @@ local function AcquireOverviewCard(frame, index)
 
     card:SetScript("OnClick", function(self)
         if self.profession then
+            local _, _, isCurrent = GetViewedCharacter()
+            if isCurrent and IsShiftKeyDown() then
+                UI:LinkProfession(self.profession.parentProfessionID
+                    or self.profession.professionID)
+                return
+            end
             Module:OpenProfession(self.profession)
         end
     end)
@@ -2178,6 +2184,43 @@ function Module:CreateFrame()
     })
     frame.closeButton = close
     Components:CreateHeaderCachedIndicator(header, close)
+
+    local link = CreateFrame("Button", nil, header.RightActions)
+    header:PlaceAction(link, "right", close)
+    Components:StyleButton(link, { metallic = true })
+    -- Two interlocking chain links, using the shared gold palette.
+    local function Segment(x1, y1, x2, y2)
+        local line = link:CreateLine(nil, "OVERLAY")
+        line:SetThickness(1.4)
+        line:SetColorTexture(Styles:GetColorChannels(Palette.gold))
+        line:SetStartPoint("CENTER", link, x1, y1)
+        line:SetEndPoint("CENTER", link, x2, y2)
+    end
+    Segment(-1, 2, 3, 6)
+    Segment(3, 6, 6, 6)
+    Segment(6, 6, 8, 4)
+    Segment(8, 4, 8, 1)
+    Segment(8, 1, 4, -3)
+    Segment(1, -2, -3, -6)
+    Segment(-3, -6, -6, -6)
+    Segment(-6, -6, -8, -4)
+    Segment(-8, -4, -8, -1)
+    Segment(-8, -1, -4, 3)
+    Segment(-3, -3, 3, 3)
+    link:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
+        GameTooltip:SetText("Link profession in chat")
+        GameTooltip:Show()
+    end)
+    link:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    link:SetScript("OnClick", function(self)
+        local _, _, isCurrent = GetViewedCharacter()
+        if isCurrent and self.professionID then
+            UI:LinkProfession(self.professionID)
+        end
+    end)
+    link:Hide()
+    frame.linkButton = link
 
     CreateOverviewPage(frame)
     CreateCraftingPage(frame)
@@ -3921,6 +3964,9 @@ function Module:RefreshCrafting()
     ))
 
     frame.backButton:Show()
+    frame.linkButton.professionID = isCurrent
+        and (profession.parentProfessionID or profession.professionID) or nil
+    frame.linkButton:SetShown(frame.linkButton.professionID ~= nil)
     self:RefreshRecipeList()
     self:RefreshRecipeDetails()
 end
@@ -3943,6 +3989,8 @@ function Module:RefreshFrame()
     frame.overviewPage:SetShown(not showCrafting)
     frame.craftingPage:SetShown(showCrafting)
     frame.backButton:SetShown(showCrafting)
+    frame.linkButton:Hide()
+    frame.linkButton.professionID = nil
 
     if showCrafting then
         self:RefreshCrafting()

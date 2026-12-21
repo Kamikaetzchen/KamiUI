@@ -396,11 +396,12 @@ They do not require reopening completed design or implementation work.
   Verify Bear Balanced's editable defaults, tooltip visibility and
   gear comparisons in game, including native Armor coverage on leather
   and items with bonus armor. No separate Bonus Armor key is assumed.
-- [ ] Verify Professions 0.5.0 link API after reload without opening a
-  profession: Enchanting/Alchemy, other learned professions, rank changes,
-  unknown names, open chat with existing text, closed chat with last
-  channel/whisper, and switching characters. Native links preferred;
-  manual construction currently limited to Alchemy and Enchanting.
+- [ ] Verify Professions 0.5.1 header chain button and Shift-click on
+  current-character overview cards, open/closed chat, ordinary clicks,
+  and hidden link button for offline characters and overview. Owner
+  confirmed 0.5.0 Enchanting link after reload and delayed chat insertion.
+  Other professions, rank changes and character switches remain unverified;
+  manual construction is limited to Alchemy and Enchanting.
 - [ ] Professions: check live ability use/drag, recipe selection, crafting
   quantities, input focus, X/Escape during combat, reopening before
   combat ends and missing schematic fallback (only when encountered).
