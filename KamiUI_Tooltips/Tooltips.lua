@@ -2327,6 +2327,21 @@ local function InstallCrateFillCosts()
                 or "Unknown",
             r, g, b, costPerFavor and 1 or ur,
             costPerFavor and 1 or ug, costPerFavor and 1 or ub)
+        local cratePrice
+        if UI:CanAccessValue(data.id) and type(data.id) == "number"
+            and data.id > 0 then
+            cratePrice = auctions:GetItemPrices(data.id)
+        end
+        local totalCostPerFavor
+        if favor and cheapest and auctions:IsNumber(cratePrice)
+            and cratePrice > 0 then
+            totalCostPerFavor = (cheapest + cratePrice) / favor
+        end
+        tooltip:AddDoubleLine("Total Cost per Favor:",
+            totalCostPerFavor and AuctionMoney(auctions, totalCostPerFavor)
+                or "Unknown",
+            r, g, b, totalCostPerFavor and 1 or ur,
+            totalCostPerFavor and 1 or ug, totalCostPerFavor and 1 or ub)
         return true
     end)
     Module.crateFillCostsInstalled = true
