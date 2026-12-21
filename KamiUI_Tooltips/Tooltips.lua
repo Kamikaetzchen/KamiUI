@@ -2347,6 +2347,59 @@ local function InstallCrateFillCosts()
     Module.crateFillCostsInstalled = true
 end
 
+local function IsWritTitle(title)
+    return UI:CanAccessValue(title) and type(title) == "string"
+        and title:match("^Craftsman's Writ:%s*.+$") ~= nil
+end
+
+local function InstallWritCompletionTracking()
+    local pendingID, pendingTitle
+    UI:RegisterEvent("QUEST_COMPLETE", function()
+        pendingID, pendingTitle = nil, nil
+        local title = UI:SafeCall(GetTitleText)
+        local id = UI:SafeCall(GetQuestID)
+        if IsWritTitle(title) and UI:CanAccessValue(id)
+            and type(id) == "number" and id > 0 then
+            pendingID, pendingTitle = id, title
+        end
+    end)
+    UI:RegisterEvent("QUEST_TURNED_IN", function(_, id)
+        if not UI:CanAccessValue(id) or not pendingID
+            or id ~= pendingID then return end
+        local title = pendingTitle
+        pendingID, pendingTitle = nil, nil
+        local uid = UI:GetCharacterGUIDKey()
+        if not uid then return end
+        local account = UI:GetDatabase("account")
+        account.completedWrits = account.completedWrits or {}
+        local completed = account.completedWrits
+        completed[title] = completed[title] or {}
+        completed[title][uid] = true
+    end)
+end
+
+local function AppendWritCompletion(tooltip, title)
+    local account = KamiUIDB and KamiUIDB.account
+    local completed = account and account.completedWrits
+        and account.completedWrits[title]
+    if not completed then return end
+    local names = {}
+    local current = UI:GetCharacterGUIDKey()
+    for uid in pairs(completed) do
+        local profile = UI:GetCharacterProfile(uid)
+        local name = uid == current and UI:GetCurrentCharacterName()
+            or profile and profile.name
+        if name and name ~= "Unknown" then
+            names[#names + 1] = name
+        end
+    end
+    if #names == 0 then return end
+    table.sort(names)
+    local r, g, b = GetColorChannels(Palette.gold)
+    tooltip:AddDoubleLine("Completed by:", table.concat(names, ", "),
+        r, g, b, 1, 1, 1)
+end
+
 -- Insert after the item title and before the native quest-start line.
 local function InstallWritPrice()
     if Module.writPriceInstalled then return end
@@ -2377,11 +2430,15 @@ local function InstallWritPrice()
         if not UI:CanAccessValue(first) or type(first) ~= "table" then return end
         local title = first.leftText
         if not UI:CanAccessValue(title) or type(title) ~= "string" then return end
-        local name = StripColorCodes(title):match("^Craftsman's Writ:%s*(.+)$")
+        title = StripColorCodes(title)
+        local name = title:match("^Craftsman's Writ:%s*(.+)$")
         if not name then return end
         local auctions = UI:GetModule("Auctions")
         if not auctions or not auctions.FindKnownItemKey
-            or not auctions.GetItemPrices then return end
+            or not auctions.GetItemPrices then
+            AppendWritCompletion(tooltip, title)
+            return
+        end
         local price = ResolveRequiredItemPrice(auctions,
             auctions:GetMarketKey(), name)
         local r, g, b = GetColorChannels(Palette.gold)
@@ -2390,6 +2447,7 @@ local function InstallWritPrice()
         tooltip:AddDoubleLine("Required Item Price:",
             price and AuctionMoney(auctions, price) or "Unknown",
             r, g, b, pr, pg, pb)
+        AppendWritCompletion(tooltip, title)
         -- Keep the native quest-start line.
     end
     local lineTypes = Enum and Enum.TooltipDataLineType
@@ -2561,6 +2619,7 @@ local function InstallStatusBarSuppression()
 end
 
 function Module:Initialize()
+    InstallWritCompletionTracking()
     StyleKnownTooltips()
     InstallTooltipHideCleanup()
     InstallWorldCursorAnchor()

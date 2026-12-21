@@ -312,12 +312,11 @@ and query-error diagnostics. No purchase or scheduling changes.
   above the native quest-start line, unknown prices and unchanged crate
   and writ AH prices. Assume one required item until contrary evidence.
 
-- [ ] Extend Craftsman's Writ tooltips with per-character quest completion
-  status before purchase (including AH tooltips). Investigate reliable
-  item-to-quest ID resolution from native tooltip/API data, then use
-  C_QuestLog.IsQuestFlaggedCompleted(questID). Distinguish completed,
-  active, available and unknown where supported; never infer availability
-  from missing quest data. Preserve required item and writ AH prices.
+- [ ] Validate Writ completion tracking in game: record successful turn-ins
+  by matching reward-dialog quest title and QUEST_TURNED_IN ID, persist
+  full character GUIDs by Writ title, and display Completed by in item/AH
+  tooltips. No historical backfill or static item-to-quest mapping.
+  Verify canceled dialogs, multiple characters and reload persistence.
 
 ## Targeted in-game validation
 
