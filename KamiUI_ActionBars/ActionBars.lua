@@ -271,16 +271,45 @@ function Module:IsGlobalCooldownActive()
     return select(1, GetGCDState()) == true
 end
 
+local spellGCDCache = {}
+
+local function UsesSpellGCD(spellID)
+    if not UI:CanAccessValue(spellID) or type(spellID) ~= "number"
+        or spellID <= 0 then return true end
+    local usesGCD = spellGCDCache[spellID]
+    if usesGCD == nil then
+        local _, gcd = UI:SafeCall(GetSpellBaseCooldown, spellID)
+        if not UI:CanAccessValue(gcd) or type(gcd) ~= "number"
+            or gcd < 0 then return true end
+        usesGCD = gcd > 0
+        spellGCDCache[spellID] = usesGCD
+    end
+    return usesGCD
+end
+
+local function ActionUsesGCD(button)
+    local slot = button._state_action
+    if not UI:CanAccessValue(slot) or type(slot) ~= "number"
+        or slot <= 0 then return true end
+    local kind, id = UI:SafeCall(GetActionInfo, slot)
+    if UI:CanAccessValue(kind) and kind == "spell" then
+        return UsesSpellGCD(id)
+    end
+    -- Preserve existing behavior for macros, items and unknown actions.
+    return true
+end
+
 local function UpdateGCDSwipes()
     local active, durationObject, start, seconds = GetGCDState()
     for _, bar in pairs(Module.bars) do
         for _, button in ipairs(bar.buttons) do
             local swipe = button.KamiGCDSwipe
             if swipe then
-                if active and durationObject then
+                local showGCD = active and ActionUsesGCD(button)
+                if showGCD and durationObject then
                     swipe:SetCooldownFromDurationObject(durationObject, true)
                     swipe:Show()
-                elseif active and type(start) == "number"
+                elseif showGCD and type(start) == "number"
                     and type(seconds) == "number"
                 then
                     -- The cooldown values have already passed access checks.
@@ -1521,6 +1550,16 @@ function Module:Initialize()
 
     -- Refresh on cooldown changes and shortly after a successful cast;
     -- spell cooldown information can lag the cast event by a frame.
+    UI:RegisterEvent("SPELLS_CHANGED", function()
+        wipe(spellGCDCache)
+        UpdateGCDSwipes()
+    end)
+    UI:RegisterEvent("PLAYER_TALENT_UPDATE", function()
+        wipe(spellGCDCache)
+        UpdateGCDSwipes()
+    end)
+    UI:RegisterEvent("ACTIONBAR_SLOT_CHANGED", UpdateGCDSwipes)
+    UI:RegisterEvent("ACTIONBAR_PAGE_CHANGED", UpdateGCDSwipes)
     UI:RegisterEvent("SPELL_UPDATE_COOLDOWN", UpdateGCDSwipes)
     UI:RegisterEvent("ACTIONBAR_UPDATE_COOLDOWN", UpdateGCDSwipes)
     UI:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID)
