@@ -381,6 +381,7 @@ local function CreateRow(index)
     indexText:SetWidth(17)
     indexText:SetJustifyH("RIGHT")
     indexText:SetText(index .. ".")
+    row.indexText = indexText
     ApplyMeterText(indexText, Styles.FontSize.DamageMeter, Palette.muted)
 
     local icon = overlay:CreateTexture(nil, "ARTWORK")
@@ -671,6 +672,7 @@ local function UpdateRows()
 
         if source then
             row.source = source
+            row.indexText:SetText(sourceIndex .. ".")
             local r, g, b = GetClassColor(source.classFilename)
 
             row.bar:SetMinMaxValues(0, session.maxAmount)
