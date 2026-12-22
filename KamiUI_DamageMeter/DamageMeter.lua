@@ -172,6 +172,10 @@ end
 
 local frame
 local rows = {}
+local scrollOffset = 0
+local scrollKey
+local scrollMax = 0
+local syncingScroll = false
 local percentageSnapshots = {}
 local QueueUpdate
 local viewDropdown
@@ -418,7 +422,7 @@ end
 
 local function LayoutColumns()
     local view = GetView()
-    local nameWidth = view.nameWidth
+    local nameWidth = view.nameWidth - (scrollMax > 0 and 12 or 0)
 
     frame.columnHeader.name:ClearAllPoints()
     frame.columnHeader.name:SetPoint(
@@ -639,9 +643,31 @@ local function UpdateRows()
 
     local percentages = percentageSnapshots[snapshotKey] or {}
 
+    if scrollKey ~= snapshotKey then
+        scrollKey = snapshotKey
+        scrollOffset = 0
+    end
+    local previousMax = scrollMax
+    scrollMax = math.max(0, #sources - Layout.MAX_ROWS)
+    scrollOffset = math.min(scrollMax, math.max(0, scrollOffset))
+    local scrollbar = frame.scrollbar
+    syncingScroll = true
+    scrollbar:SetMinMaxValues(0, math.max(1, scrollMax))
+    scrollbar:SetValue(scrollOffset)
+    scrollbar:SetShown(scrollMax > 0)
+    syncingScroll = false
+    if (previousMax > 0) ~= (scrollMax > 0) then
+        for _, row in ipairs(rows) do
+            row:SetPoint("RIGHT", frame.body, "RIGHT",
+                scrollMax > 0 and -13 or -1, 0)
+        end
+        LayoutColumns()
+    end
+
     for index = 1, Layout.MAX_ROWS do
         local row = rows[index]
-        local source = sources[index]
+        local sourceIndex = index + scrollOffset
+        local source = sources[sourceIndex]
 
         if source then
             row.source = source
@@ -656,7 +682,7 @@ local function UpdateRows()
             for columnIndex, column in ipairs(view.columns) do
                 if column.kind == "percent" then
                     local value = row.values[columnIndex]
-                    value:SetText(percentages[index] or "--")
+                    value:SetText(percentages[sourceIndex] or "--")
                     -- Frozen values are a snapshot by row position. The
                     -- live ranking may change until combat has ended.
                     value:SetAlpha(inCombat and 0.65 or 1)
@@ -1054,6 +1080,40 @@ local function CreateFrameUI()
 
     for index = 1, Layout.MAX_ROWS do
         CreateRow(index)
+    end
+
+    local scrollbar = CreateFrame("Slider", nil, body)
+    scrollbar:SetOrientation("VERTICAL")
+    scrollbar:SetPoint("TOPRIGHT", body, "TOPRIGHT", -1, -2)
+    scrollbar:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", -1, 2)
+    scrollbar:SetMinMaxValues(0, 1)
+    scrollbar:SetValueStep(1)
+    scrollbar:SetObeyStepOnDrag(true)
+    Components:StyleScrollBar(scrollbar)
+    scrollbar:Hide()
+    frame.scrollbar = scrollbar
+
+    local function ScrollTo(value)
+        if syncingScroll then return end
+        local offset = math.max(0, math.min(scrollMax, math.floor(value + 0.5)))
+        if offset == scrollOffset then return end
+        scrollOffset = offset
+        if Module.CloseSourceDetails then Module:CloseSourceDetails() end
+        UpdateRows()
+    end
+    scrollbar:SetScript("OnValueChanged", function(_, value)
+        ScrollTo(value)
+    end)
+    local function OnWheel(_, delta)
+        ScrollTo(scrollOffset - delta)
+    end
+    body:EnableMouseWheel(true)
+    body:SetScript("OnMouseWheel", OnWheel)
+    scrollbar:EnableMouseWheel(true)
+    scrollbar:SetScript("OnMouseWheel", OnWheel)
+    for _, row in ipairs(rows) do
+        row:EnableMouseWheel(true)
+        row:SetScript("OnMouseWheel", OnWheel)
     end
 
     LayoutColumns()
