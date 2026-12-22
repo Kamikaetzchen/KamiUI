@@ -18,6 +18,18 @@ local KNOWN_DRINK_IDS = {
     [8766] = true, -- Morning Glory Dew
 }
 
+-- Prefer free conjured mana gems, then bound runes, tradeable runes
+-- and finally the Felwood consumable.
+local MANA_RECOVERY_PRIORITY = {
+    [8008] = 700,  -- Mana Ruby
+    [8007] = 600,  -- Mana Citrine
+    [5513] = 500,  -- Mana Jade
+    [5514] = 400,  -- Mana Agate
+    [12662] = 300, -- Demonic Rune
+    [20520] = 200, -- Dark Rune
+    [11952] = 100, -- Night Dragon's Breath
+}
+
 local CONFIG = {
     Q = {
         {"food", "Food", "INV_Misc_Food_15"},
@@ -29,6 +41,7 @@ local CONFIG = {
     E = {
         {"health", "Healing Potions", "INV_Potion_54"},
         {"mana", "Mana Potions", "INV_Potion_76"},
+        {"manarecovery", "Mana Recovery", "INV_Misc_Rune_04"},
         {"rage", "Rage Potions", "INV_Potion_24"},
         {"utility", "Utility Potions", "INV_Potion_52"},
         {"bandage", "Bandages", "INV_Misc_Bandage_15"},
@@ -43,7 +56,7 @@ if playerClass == "WARRIOR" or playerClass == "ROGUE" then
     for _, categories in pairs(CONFIG) do
         for index = #categories, 1, -1 do
             local category = categories[index][1]
-            if category == "drink" or category == "mana" then
+            if category == "drink" or category == "mana" or category == "manarecovery" then
                 table.remove(categories, index)
             end
         end
@@ -56,6 +69,7 @@ local BORDER_COLORS = {
     health = {1, 0.25, 0.25},
     food = {1, 0.25, 0.25},
     mana = {0.25, 0.55, 1},
+    manarecovery = {0.25, 0.55, 1},
     drink = {0.25, 0.55, 1},
 }
 
@@ -240,6 +254,15 @@ local function ScanItem(catalog, bag, slot, id, count)
     -- populated item subclass or item-use tooltip data.
     if KNOWN_DRINK_IDS[id] then
         Add(catalog, "drink", id, name, icon, score, count)
+        return
+    end
+
+    local recoveryPriority = MANA_RECOVERY_PRIORITY[id]
+    if recoveryPriority then
+        if playerClass ~= "WARRIOR" and playerClass ~= "ROGUE"
+            and (recoveryPriority < 400 or playerClass == "MAGE") then
+            Add(catalog, "manarecovery", id, name, icon, recoveryPriority, count)
+        end
         return
     end
 
