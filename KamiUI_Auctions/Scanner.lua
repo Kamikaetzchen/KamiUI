@@ -1771,8 +1771,21 @@ function Module:Pump(job)
             local category, options = job.category, job.options or {}
             local filters = category and category.implicitFilter
                 and { category.implicitFilter } or {}
+            -- Include all qualities explicitly, as native usable queries
+            -- may require a quality mask. Keep local quality filtering.
+            local nativeFilter = Enum.AuctionHouseFilter
+            for _, quality in ipairs({
+                nativeFilter.PoorQuality,
+                nativeFilter.CommonQuality,
+                nativeFilter.UncommonQuality,
+                nativeFilter.RareQuality,
+                nativeFilter.EpicQuality,
+                nativeFilter.LegendaryQuality,
+            }) do
+                filters[#filters + 1] = quality
+            end
             if options.usable then
-                filters[#filters + 1] = Enum.AuctionHouseFilter.UsableOnly
+                filters[#filters + 1] = nativeFilter.UsableOnly
             end
             if _G.KamiBrowseDebug == true then
                 local filterNames, categories = {}, {}
