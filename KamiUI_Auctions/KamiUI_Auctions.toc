@@ -2,7 +2,7 @@
 ## Title: KamiUI - Auctions
 ## Notes: Auction browsing, market observations and price history
 ## Author: Kami Katze
-## Version: 0.19.10
+## Version: 0.20.0
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 ## RequiredDeps: KamiUI
 ## SavedVariables: KamiUIAuctionsDB
@@ -20,4 +20,5 @@ Sniper.lua
 Sell.lua
 Owned.lua
 PriceChart.lua
+Wishlist.lua
 Frame.lua

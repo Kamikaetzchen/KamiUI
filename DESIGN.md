@@ -17,7 +17,7 @@ native mode is active. The red X and Escape close the actual auctioneer
 interaction in either mode, while Native AH only changes presentation.
 Offline History closes locally. The scrollbar inherits the window
 color through the shared darkened scrollbar style.
-Browse, Sell, Auctions and History
+Browse, Sell, Auctions, History and Wishlist
 share one window and one scanner. Full scan status below the search
 field shows elapsed time, server wait, settling, reading percentage,
 metadata retry/fallback/reread and saving progress; do not invent a server
@@ -43,13 +43,13 @@ subdued gold top/bottom list dividers, without side borders.
 Inline completion always selects the untyped part of known full names
 in the final semicolon term. Acceptance appends /exact, Escape cancels;
 bare terms use free-text Browse. No Exact checkbox. Fixed 960 x 550
-window across all four tabs; a permanent 218-unit sidebar for Browse and
+window across all five tabs; a permanent 218-unit sidebar for Browse and
 History, with compact one-line ranges, quality dropdown, Usable checkbox,
 conditional bag slots, and flat expandable category tree. Independent
 History filters are local; no price range. Required Level / Slots columns
 are conditional and sortable. Clear-name X, explicit Search/Apply and
 Reset. Keep saved searches and bookmarks; legacy price-filter entries
-require review before replay. Sell and Auctions use the full width.
+require review before replay. Sell, Auctions and Wishlist use the full width.
 Show 14 complete 21-unit result rows, with the range counter in the
 status line and filter context in the search row (full text on hover).
 Use the shared red close button for clearing the name.
@@ -126,6 +126,10 @@ when undercutting. Switching modes recalculates from the same base;
 manual input clears that base. Refuse nonpositive results. The
 selected duration retains the existing pressed metallic texture
 through mouse leave/up via a separate persistent selection flag.
+Wishlist uses three labeled inputs (item, max per unit and optional local
+expiry), Add/Save and Cancel, and a flat scrollable table. Click a row
+to edit price/date; the shared red close glyph deletes it. Highlight
+qualifying historical market lows in green and expired dates in red.
 The Auctions tab uses a flat scrollable table with rarity-colored names,
 quantity, status, total bid, buyout/incoming amount and remaining time.
 Sold rows appear first with green status and incoming amount. Show the

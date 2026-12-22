@@ -13,7 +13,7 @@ local SIDEBAR_HEIGHT = HEIGHT - 91 - 8
 local CONTENT_WIDTH = WIDTH - 2 * INSET - SIDEBAR_WIDTH - SIDEBAR_GAP
 local ROWS, ROW_HEIGHT = 14, 21
 local COUNTER_WIDTH = 112
-local TABS = { "Browse", "Sell", "Auctions", "History" }
+local TABS = { "Browse", "Sell", "Auctions", "History", "Wishlist" }
 local COLUMNS = {
     { key = "name", title = "Item", x = 28, width = 300 },
     { key = "slots", title = "Slots", x = 332, width = 54 },
@@ -418,6 +418,7 @@ function Module:Refresh()
     self:SortRows()
     self:RenderRows()
     self:UpdateControls()
+    if self.page == "Wishlist" then self:RenderWishlist() end
 end
 
 -- Forever's AuctionHouseFrame OnHide closes the actual AH session.
@@ -747,6 +748,9 @@ function Module:SetPage(page)
     frame.list:SetShown(list)
     frame.sellPanel:SetShown(page == "Sell")
     frame.ownedPanel:SetShown(page == "Auctions")
+    frame.wishlistPanel:SetShown(page == "Wishlist")
+    self:ClearWishlistFocus()
+    if page == "Wishlist" then self:CheckWishlistExpiry() end
     frame.placeholder:Hide()
     frame.search:SetShown(list)
     frame.searchButton:SetShown(list)
@@ -1753,6 +1757,7 @@ function Module:CreateFrame()
     frame.placeholder:SetJustifyH("CENTER")
     self:CreateSellPanel(frame)
     self:CreateOwnedPanel(frame)
+    self:CreateWishlistPanel(frame)
     self:CreateSearchHistoryPanel(frame)
     self:CreateFiltersPanel(frame, Search, false)
     self:CreateFiltersPanel(frame, Search, true)
@@ -1781,6 +1786,7 @@ function Module:CreateFrame()
     end)
     frame:SetScript("OnHide", function()
         Module:ClearFilterFocus()
+        Module:ClearWishlistFocus()
         frame.buyQuantity:ClearFocus()
         frame.search:ClearFocus()
         CancelCompletion()

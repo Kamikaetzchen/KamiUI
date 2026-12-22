@@ -456,8 +456,7 @@ for completed work rather than maintaining a second changelog.
 
 ### Auctions: Wishlist / Price Alerts
 
-- [ ] Add an account-wide wishlist with item identity (item ID and display name/link), editable maximum unit price, and optional enabled state. Keep market observations scoped to the active AH market.
-- [ ] Provide a Wishlist view with add/edit/remove actions, item icon/link, target price and latest observed market price; highlight qualifying prices.
-- [ ] Invoke a central wishlist check once after successful completion of a manual full scan or normal browse search (including the entire combined search). Evaluate only fresh results belonging to that operation, without additional AH queries. Do not trigger from individual observations, detail queries, sniper loops, imports, history searches or failed/cancelled scans.
-- [ ] Print a chat notification with item link, observed unit price, target price and optional percentage savings when the price is at or below the target (e.g. Ace of Warlords, maximum 70g). No automatic purchase or background polling.
-- [ ] Aggregate the lowest observed unit price per wishlist item across the completed operation and notify at most once per item. Validate item identity, market scope, unit prices and full-scan batching before implementation; cross-scan suppression is not required initially.
+- [x] Auctions 0.20.0: account-wide Wishlist with exact price identity, manual name/ID/link input, editable max unit price and optional inclusive local expiry. Expired entries remain inactive; reminder once, persisted across logins.
+- [x] Dedicated tab with shared controls, item icon/tooltip, last observed market price, qualifying-price highlight, row edit and close-button removal.
+- [x] Check fresh observations once after a successful manual Browse (including an entire combined search) or full scan. Aggregate lowest positive unit price per identity, alert once per operation at or below target. Browse minimum may be a bid; full scan uses buyout. Skip abandoned scans, failures, details (including direct exact detail searches), sniping, imports and History. No extra queries or automatic buying.
+- [ ] Verify in game: name/ID/link input and duplicate handling, add/edit/remove and scrolling, offline Wishlist and reload persistence, expiry reminder, single/combined Browse and full-scan alerts (including subsequent scans); no alerts from sniping, detail/history/import or incomplete/aborted queries.

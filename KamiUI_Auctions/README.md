@@ -10,7 +10,7 @@ listings; cancellation remains available in the native AH.
 
 - Open at an auctioneer, or use /kami auctions show (History also works
   outside the auction house). Bottom tabs: Browse, Sell, Auctions,
-  and History. All four tabs are operational.
+  History and Wishlist. All five tabs are operational.
   Browse, History, Sell and item tooltips share a linear RGB gradient
   for the displayed rounded percentage of Usual: blue at 25%, green
   at 62.5%, yellow at 100%, orange at 137.5%, red at 175%. Clamp outside
@@ -20,6 +20,24 @@ listings; cancellation remains available in the native AH.
   matching the gold currency suffix. The shared four-unit scrollbar
   inherits that tint with reduced brightness; its clickable rectangle
   extends two units on each side without widening the artwork.
+- Wishlist: account-wide manual item name, ID or hyperlink input,
+  maximum unit price (e.g. 70g), optional local expiry (YYYY-MM-DD,
+  inclusive). Exact names resolve through cached client data and the
+  current market catalogue; unknown/ambiguous names require retry or
+  ID/link. Click a row to edit price/date, X to remove. Expired entries
+  remain inactive until edited or removed; one persisted chat reminder
+  on login, opening the tab or a successful scan. Last observed prices
+  are historical and scoped to the current market, highlighted when
+  within the cap. A completed manual Browse or combined search checks
+  fresh native observations before local ranges; one message per
+  matching price identity, at or below target. Browse minima may be
+  bids; the alert says so. A completed full scan checks its observed
+  buyouts per unit, even if some individual listings stayed unreadable;
+  abandoned/partial passes do not notify. No alerts from exact searches
+  that bypass Browse directly into details, ordinary detail queries,
+  sniping, failed/cancelled searches, imports or History. A subsequent
+  manual scan can alert again. No additional queries, background
+  polling or purchasing.
 - Native AH button beside the header close glyph reveals the original
   Blizzard window; Hide AH returns to KamiUI. Default on a new AH
   visit is parked offscreen with zero alpha, not Hide(): Forever's

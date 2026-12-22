@@ -276,6 +276,18 @@ in the existing Auctions database, separate from market observations;
 deduplicate normalized expressions, retain bookmarks and 100 recent
 non-bookmarks. Store an ordinal recency counter instead of wall-clock
 timestamps; migrate legacy timestamps once without losing searches.
+Wishlist is small account-wide metadata in the same packed root header.
+Key by item ID and complete display name (including suffix), store
+maximum unit price and optional inclusive local date, never mix market
+prices into the preferences. Expired entries stay inactive and their
+single reminder flag persists. Stage only fresh matching Browse
+observations before local filtering, on the owning job or combined
+search session; consume only on successful terminal completion.
+Full scan evaluates its retained groups only after commit, not partial
+abandoned passes. Direct detail queries, sniper, imports and History
+do not trigger. Browse minima may include bids; alerts explicitly
+distinguish them from full-scan buyout lows. No network or purchase side
+effects. Last observed UI values are read-only current-market history.
 Display separate scrollable bookmark/recent lists.
 Replay through Search and its existing request guards.
 Semicolon expressions

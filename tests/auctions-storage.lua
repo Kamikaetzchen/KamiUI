@@ -47,6 +47,10 @@ local db = {
         expression = 'quote" backslash\\ newline\n null\000 ',
         bookmarked = false,
     } },
+    wishlist = { ["12008:example"] = {
+        key = "12008:example", itemID = 12008, name = "Example",
+        maximum = 700000, expires = "2026-12-22", expiryNotified = true,
+    } },
     futureField = { [false] = true, [3] = 0, [""] = {} },
     huge = string.rep("a:$#;{}\n\000", 10000),
 }

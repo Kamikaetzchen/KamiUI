@@ -225,11 +225,19 @@ function Module:FinishJob(job, message, uncertain, completed)
             if multi.warnings then
                 message = message .. " Some results were unreadable."
             end
+            self:NotifyWishlist(multi, multi.scope, false)
         else
             message = "Combined search stopped: " .. message
                 .. " Previous results retained."
         end
         self.multiSearch = nil
+    elseif completed and not uncertain then
+        if job.kind == "browse" and job.wishlistManual then
+            self:NotifyWishlist(job, job.scope, false)
+        elseif job.kind == "full" and not job.partialReason then
+            self:CollectWishlistPrices(job, job.groups)
+            self:NotifyWishlist(job, job.scope, true)
+        end
     end
     self:SetStatus(message)
     if self.Refresh then self:Refresh() end
@@ -451,6 +459,7 @@ function Module:SearchSingle(query, exact, category, options, filtered)
         if row and self:OpenDetails(row, query) then return end
     end
     if self:StartJob("browse", query) then
+        self.job.wishlistManual = true
         self.job.exactName = exact and query or nil
         self.job.category, self.job.options = category, options
         self.job.noAutoDetail = not exact or filtered
@@ -509,6 +518,7 @@ function Module:NextMultiSearch()
     end
     local job = self.job
     job.multi = multi
+    job.wishlistManual = true
     job.category, job.options = multi.category, multi.options
     job.noAutoDetail = true
     job.exactName = task.exact and task.name or nil
@@ -730,6 +740,9 @@ function Module:FinishBrowseMetadata(job)
             self:Record(job.scope, row, "browse", now)
         end
     end
+    if job.wishlistManual and job.scope and job.scope == self:GetMarketKey() then
+        self:CollectWishlistPrices(job.multi or job, observations)
+    end
     -- Apply local ranges after recording all genuine native observations.
     local filteredRows, unknown = {}, 0
     for _, row in ipairs(rows) do
@@ -922,6 +935,7 @@ function Module:ReadDetails(job)
         self:FinishJob(job, "Resolving the snapshot item key via Browse...")
         if self:StartJob("browse", query) then
             self.job.exactName = query
+            self.job.wishlistManual = true
         end
         return
     end
@@ -2070,7 +2084,7 @@ function Module:Pump(job)
                         "Scan [%s]: %d/%d listings, %d full / %d estimated refs, %d unread.",
                         elapsed, job.readable, job.count,
                         job.debugCompleteReferences or 0,
-                        job.debugEstimatedReferences or 0, job.unread))
+                        job.debugEstimatedReferences or 0, job.unread), false, true)
                 end
                 return
             end
