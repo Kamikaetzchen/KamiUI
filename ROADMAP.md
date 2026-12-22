@@ -453,3 +453,11 @@ for completed work rather than maintaining a second changelog.
 - [ ] Investigate intermittent combat chat taint attributed to KamiUI_Quests: Blizzard ChatFrameUtil.SetLastTellTarget (line 649) attempts string conversion on a secret string in chatEditLastTell during WHISPER MessageEventHandler. Observed during Demonixia phase 2/early phase 3; inspect quest chat hooks/output and reproduce with taint diagnostics when possible. Attribution is not proof of the originating operation.
 
 - [ ] Auctions 0.19.10: verify native minimum-quality filtering and Usable only together and separately; verify unfiltered browse, history and item-key batch quality filtering. The missing native quality mask was confirmed in game (43 usable Enchanting recipes of 64 after adding all qualities).
+
+### Auctions: Wishlist / Price Alerts
+
+- [ ] Add an account-wide wishlist with item identity (item ID and display name/link), editable maximum unit price, and optional enabled state. Keep market observations scoped to the active AH market.
+- [ ] Provide a Wishlist view with add/edit/remove actions, item icon/link, target price and latest observed market price; highlight qualifying prices.
+- [ ] Evaluate fresh observations from full scans, regular browse searches and detail searches against the wishlist; reuse the existing observation pipeline without issuing additional AH queries. Never trigger alerts from imported or historical data alone.
+- [ ] Print a chat notification with item link, observed unit price, target price and optional percentage savings when the price is at or below the target (e.g. Ace of Warlords, maximum 70g). No automatic purchase or background polling.
+- [ ] Deduplicate notifications per item and scan; consider cross-scan repeat suppression separately. Validate item identity, market scope, unit prices and full-scan batching before implementation.
