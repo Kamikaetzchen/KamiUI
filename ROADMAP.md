@@ -458,6 +458,6 @@ for completed work rather than maintaining a second changelog.
 
 - [ ] Add an account-wide wishlist with item identity (item ID and display name/link), editable maximum unit price, and optional enabled state. Keep market observations scoped to the active AH market.
 - [ ] Provide a Wishlist view with add/edit/remove actions, item icon/link, target price and latest observed market price; highlight qualifying prices.
-- [ ] Evaluate fresh observations from full scans, regular browse searches and detail searches against the wishlist; reuse the existing observation pipeline without issuing additional AH queries. Never trigger alerts from imported or historical data alone.
+- [ ] Invoke a central wishlist check once after successful completion of a manual full scan or normal browse search (including the entire combined search). Evaluate only fresh results belonging to that operation, without additional AH queries. Do not trigger from individual observations, detail queries, sniper loops, imports, history searches or failed/cancelled scans.
 - [ ] Print a chat notification with item link, observed unit price, target price and optional percentage savings when the price is at or below the target (e.g. Ace of Warlords, maximum 70g). No automatic purchase or background polling.
-- [ ] Deduplicate notifications per item and scan; consider cross-scan repeat suppression separately. Validate item identity, market scope, unit prices and full-scan batching before implementation.
+- [ ] Aggregate the lowest observed unit price per wishlist item across the completed operation and notify at most once per item. Validate item identity, market scope, unit prices and full-scan batching before implementation; cross-scan suppression is not required initially.
