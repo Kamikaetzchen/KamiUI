@@ -611,14 +611,6 @@ local function BatchMatches(job, rows)
     return true
 end
 
-local function BrowseDebug(job, message)
-    if _G.KamiBrowseDebug ~= true or not job or job.kind ~= "browse" then return end
-    job.browseDebugSeen = job.browseDebugSeen or {}
-    if job.browseDebugSeen[message] then return end
-    job.browseDebugSeen[message] = true
-    print("|cffffd700KamiUI Browse|r " .. message)
-end
-
 local function BrowseMatches(job, rows)
     if job.batchKeys then
         return #rows > 0 and BatchMatches(job, rows)
@@ -626,20 +618,17 @@ local function BrowseMatches(job, rows)
     local query = job.query:lower()
     for _, row in ipairs(rows) do
         if not ReadableTable(row) or not ReadableTable(row.itemKey) then
-            BrowseDebug(job, "Validation rejected unreadable row/key")
             return false
         end
         if not Module:IsNumber(row.itemKey.itemID)
             or not Module:MatchesBrowseCategory(job.category, row.itemKey.itemID)
         then
-            BrowseDebug(job, "Validation rejected category/item ID")
             return false
         end
         if query ~= "" then
             local info = API("GetItemKeyInfo", row.itemKey)
             if not ReadableTable(info) or not Module:IsString(info.itemName)
                 or not info.itemName:lower():find(query, 1, true) then
-                BrowseDebug(job, "Validation rejected search text or missing name")
                 return false
             end
         end
@@ -686,7 +675,6 @@ function Module:ReadBrowse(job)
     end
     -- Copy the completed native buffer once. Waiting for item metadata
     -- never sends another AH query or reads a replacement result buffer.
-    BrowseDebug(job, string.format("Native results=%d; accepted=%d; invalid=%d", #results, #rows, invalid))
     job.browseRows, job.browseInvalid = rows, invalid
     job.browseMetadataDeadline = GetTime() + 8
     job.phase = "browseMetadata"
@@ -745,12 +733,11 @@ function Module:FinishBrowseMetadata(job)
     -- Apply local ranges after recording all genuine native observations.
     local filteredRows, unknown = {}, 0
     for _, row in ipairs(rows) do
-        local matches = self:MatchesBrowseOptions(row, job.options, job.scope)
+        local matches = self:MatchesBrowseOptions(row, job.options, job.scope, not job.batchKeys)
         if matches then
             filteredRows[#filteredRows + 1] = row
         elseif matches == nil then unknown = unknown + 1 end
     end
-    BrowseDebug(job, string.format("Local filters: input=%d; accepted=%d; rejected=%d; unknown=%d", #rows, #filteredRows, #rows - #filteredRows - unknown, unknown))
     rows = filteredRows
     -- Exact means the complete display name, including any suffix.
     -- Learn all native keys before filtering; never guess a suffix ID.
@@ -1771,37 +1758,23 @@ function Module:Pump(job)
             local category, options = job.category, job.options or {}
             local filters = category and category.implicitFilter
                 and { category.implicitFilter } or {}
-            -- Include all qualities explicitly, as native usable queries
-            -- may require a quality mask. Keep local quality filtering.
+            -- Forever returns no usable recipes with UsableOnly alone.
+            -- Always send an explicit quality mask, including all six
+            -- qualities when no minimum is selected (verified in game).
             local nativeFilter = Enum.AuctionHouseFilter
-            for _, quality in ipairs({
-                nativeFilter.PoorQuality,
+            local qualityFilters = {
+                [0] = nativeFilter.PoorQuality,
                 nativeFilter.CommonQuality,
                 nativeFilter.UncommonQuality,
                 nativeFilter.RareQuality,
                 nativeFilter.EpicQuality,
                 nativeFilter.LegendaryQuality,
-            }) do
-                filters[#filters + 1] = quality
+            }
+            for quality = options.quality or 0, 5 do
+                filters[#filters + 1] = qualityFilters[quality]
             end
             if options.usable then
                 filters[#filters + 1] = nativeFilter.UsableOnly
-            end
-            if _G.KamiBrowseDebug == true then
-                local filterNames, categories = {}, {}
-                for _, value in ipairs(filters) do
-                    filterNames[#filterNames + 1] = tostring(value)
-                end
-                for _, value in ipairs(category and category.classFilters or {}) do
-                    categories[#categories + 1] = tostring(value.classID)
-                        .. ":" .. tostring(value.subClassID)
-                        .. ":" .. tostring(value.inventoryType)
-                end
-                BrowseDebug(job, string.format(
-                    "Send query=%q usable=%s filters=[%s] categories=[%s] minLevel=%s maxLevel=%s quality=%s",
-                    job.query, tostring(options.usable), table.concat(filterNames, ","),
-                    table.concat(categories, ","), tostring(options.minLevel or 0),
-                    tostring(options.maxLevel or 0), tostring(options.quality)))
             end
             ok = Send("SendBrowseQuery", {
                 searchString = job.query, sorts = sorts,
@@ -1896,7 +1869,6 @@ function Module:Pump(job)
                 end
             end
             job.dirty = false
-            BrowseDebug(job, "Reply rows=" .. tostring(#rows))
             local full = API("HasFullBrowseResults")
             if not UI:CanAccessValue(full) or type(full) ~= "boolean" then
                 self:FinishJob(job, "Browse completeness unavailable.", true)

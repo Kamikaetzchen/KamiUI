@@ -231,7 +231,7 @@ end
 
 -- Return nil for a missing value required by an active local filter.
 -- Never treat unknown price, quality, capacity or reference as zero.
-function Module:MatchesBrowseOptions(row, options, scope)
+function Module:MatchesBrowseOptions(row, options, scope, nativeQuality)
     if not options then return true end
     local function Range(value, low, high)
         if low == nil and high == nil then return true end
@@ -260,7 +260,7 @@ function Module:MatchesBrowseOptions(row, options, scope)
         { price and usual and math.floor(price / usual * 100 + 0.5),
             options.minPercent, options.maxPercent },
         { row.bagSlots, options.minSlots, options.maxSlots },
-        { row.quality, options.quality, nil },
+        { row.quality, not nativeQuality and options.quality or nil, nil },
     }
     local missing = false
     for _, v in ipairs(values) do

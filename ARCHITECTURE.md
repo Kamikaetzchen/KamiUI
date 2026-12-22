@@ -418,3 +418,7 @@ never replaces native latest observations. Imported points may be daily
 lows rather than quartiles; native references always replace them.
 Preserve market scope and full suffix names, use no imported live auction
 identity, and never query the AH to import. See Auctions README.
+
+### Auction browse quality and usability
+
+Native `SendBrowseQuery` always includes explicit quality filters from the selected minimum (or Poor) through Legendary. Forever returned zero Enchanting recipes with `UsableOnly` alone; including all six qualities restored 43 usable results out of 64. Native browse results are not locally filtered by quality again. History and explicit item-key batch searches retain local quality checks because they do not send native quality filters. Historical usability remains a separate local check.
