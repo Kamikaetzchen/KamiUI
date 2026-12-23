@@ -464,7 +464,6 @@ local UTILITY_ITEMS = {
 }
 local UTILITY_ENCHANTS = {
     [464] = true, -- Mithril Spurs
-    [8737] = true, -- Enchant Boots - Speed (8% movement speed)
     [930] = true, -- Riding Skill
     [844] = true, [906] = true, -- Mining
     [845] = true, [909] = true, -- Herbalism
