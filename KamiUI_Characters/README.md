@@ -207,7 +207,7 @@ values for the sortable iLvl column and its equipment-set tooltip.
 ### Equipment set bank transfers
 
 Open the current character's live bank and the Equipment Sets pane.
-The green down arrow deposits carried pieces. The red up arrow withdraws
+The red down arrow deposits carried pieces. The green up arrow withdraws
 banked pieces into normal bags. Neither action changes worn equipment.
 Shared pieces move with the selected set. Ignored slots stay untouched.
 The controls disappear in combat and in cached bank views.

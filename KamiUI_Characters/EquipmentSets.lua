@@ -398,9 +398,9 @@ local function Arrow(row, deposit)
     texture:SetTexture("Interface\\Icons\\Misc_Arrow" .. (deposit and "Down" or "LUp"))
     texture:SetDesaturated(true)
     if deposit then
-        texture:SetVertexColor(0.3, 0.9, 0.3)
-    else
         texture:SetVertexColor(0.9, 0.25, 0.25)
+    else
+        texture:SetVertexColor(0.3, 0.9, 0.3)
     end
     texture:SetAlpha(0.55)
     button:SetScript("OnEnter", function(self)
