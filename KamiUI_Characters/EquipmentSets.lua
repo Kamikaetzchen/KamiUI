@@ -233,8 +233,10 @@ function Sets.Cancel(reason)
     if not job then return end
     local current = job
     job = nil
-    UI:Print(("%s: %d/%d moved. %s"):format(current.name,
-        current.done, #current.items, reason or ""))
+    if reason and reason ~= "" then
+        UI:Print(("%s: %d/%d moved. %s"):format(current.name,
+            current.done, #current.items, reason))
+    end
 end
 
 local function Blocked()
@@ -314,19 +316,12 @@ local function Start(row, source)
     local blocked = Blocked()
     if blocked then return UI:Print(blocked) end
     local items, seen = {}, {}
-    local kept = 0
-    local _, _, _, _, _, _, _, lost =
-        UI:SafeCall(C_EquipmentSet.GetEquipmentSetInfo, row.setID)
-    local unresolved = UI:CanAccessValue(lost) and lost and lost > 0
     local function Collect(index, kind, bag, slot, key, _, itemID)
-        if not kind and itemID then unresolved = true end
         if kind ~= source then return end
         if not bag or not key then
-            unresolved = true
             return
         end
         if source == "bags" and KeepOnDeposit(index, key) then
-            kept = kept + 1
             return
         end
         local address = bag .. ":" .. slot
@@ -341,9 +336,7 @@ local function Start(row, source)
         return UI:Print("Set locations unavailable.")
     end
     if #items == 0 then
-        return UI:Print(row.setName .. ": Nothing to move."
-            .. (kept > 0 and " Idols retained." or "")
-            .. (unresolved and " Missing or unresolved items skipped." or ""))
+        return
     end
 
     local targets = Destinations(source, ids, #items)
@@ -351,8 +344,6 @@ local function Start(row, source)
     if #targets < #items then
         notes[#notes + 1] = "No free space for " .. (#items - #targets) .. " item(s)."
     end
-    if kept > 0 then notes[#notes + 1] = "Idols retained." end
-    if unresolved then notes[#notes + 1] = "Missing or unresolved items skipped." end
     if #targets == 0 then
         return UI:Print(row.setName .. ": 0/" .. #items .. " moved. "
             .. table.concat(notes, " "))

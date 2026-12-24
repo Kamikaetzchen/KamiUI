@@ -226,7 +226,8 @@ cursor, lock state and reserved destination before each pickup.
 Confirm all submitted moves together on bag updates, with a three-second
 timeout for unconfirmed moves. Closing the bank, changing sets, combat,
 sorting, a busy cursor, locked items or changed slots can stop transfers.
-The chat summary counts confirmed moves. Already moved pieces stay in
+Successful transfers and intentional skips are silent. Chat reports insufficient
+space and transfer errors only, counting confirmed moves. Already moved pieces stay in
 their destination. Ambiguous moves are never automatically retried.
 
 The set name is blue when banked pieces complete the set, red when a

@@ -94,7 +94,7 @@ events.BAG_UPDATE_DELAYED()
 assert(#messages == messageCount) -- Await both confirmations.
 first.isLocked, second.isLocked, lockDestination = false, false, false
 events.BAG_UPDATE_DELAYED()
-assert(messages[#messages]:match("2/2 moved"))
+assert(#messages == messageCount) -- Successful transfers are silent.
 check(0.30)
 slots[1], slots[2], bank, lost = first, second, false, 2
 check(0.30)
@@ -160,13 +160,14 @@ assert(inventory[0][1] == first and inventory[0][2] == second)
 -- it when it is on the bank, regardless of its deposit exemption.
 second.itemID, second.link = 43, "item:43:2"
 C_EquipmentSet.GetItemIDs = function() return {42, 43, 42, 42} end
+local beforeIdol = #messages
 row.deposit.OnClick()
 assert(inventory[8][1] == first and inventory[0][2] == second)
-assert(messages[#messages]:match("1/1 moved. Idols retained"))
+assert(#messages == beforeIdol)
 inventory[8][2], inventory[0][2] = second, nil
 row.withdraw.OnClick()
 assert(inventory[0][1] == first and inventory[0][2] == second)
-assert(messages[#messages]:match("2/2 moved"))
+assert(#messages == beforeIdol)
 -- A failed/unconfirmed server acknowledgement is not retried.
 second.itemID, second.link = 42, "item:42:2"
 C_EquipmentSet.GetItemIDs = function() return {42, 42, 42, 42} end
