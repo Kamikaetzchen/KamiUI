@@ -1,3 +1,4 @@
+local _, addon = ...
 local UI = KamiUI
 local Module = UI:GetModule("Characters")
 local Components = UI.Components
@@ -206,6 +207,14 @@ local function PlaceCursorInBag(bag, slot)
         PickupContainerItem(bag, slot)
     end
 end
+
+-- Both the flyout and set transfers use live container coordinates.
+local containers = addon.EquipmentContainers
+containers.BankBags = GetLiveBankBagIDs
+containers.EmptyBagSlot = GetEmptyBagSlot
+containers.Pickup = PlaceCursorInBag
+containers.HasItem = CursorHasItem
+containers.Link = ItemLink
 
 local function Close()
     if menu then menu:Hide() end

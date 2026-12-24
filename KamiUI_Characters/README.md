@@ -201,6 +201,29 @@ mixed equipment changes only the current item level. Unmeasured sets have
 no rating. The name naked (case-insensitive) is excluded from the set
 roster, not the current item level. A fully readable enumeration removes
 deleted sets and refreshes names. Editing an unequipped set retains its
-last measured value until it is next equipped. No full set gear snapshots
-are stored. Account uses these values for the sortable iLvl column and
-its equipment-set tooltip.
+last measured value until it is next equipped. Account uses these
+values for the sortable iLvl column and its equipment-set tooltip.
+
+### Equipment set bank transfers
+
+Open the current character's live bank and the Equipment Sets pane.
+The green down arrow deposits carried pieces. The red up arrow withdraws
+banked pieces into normal bags. Neither action changes worn equipment.
+Shared pieces move with the selected set. Ignored slots stay untouched.
+The controls disappear in combat and in cached bank views.
+
+Each click captures native set locations, then rechecks each source,
+item key and available GUID before pickup. The next move waits for bag
+updates and a confirmed destination. A three-second timeout bounds each
+wait. Closing the bank, changing sets, combat, sorting, a busy cursor,
+locked items or insufficient space can stop a transfer. The chat summary
+counts confirmed moves. Already moved pieces stay in their destination.
+
+The set name is blue when banked pieces complete the set, red when a
+piece is missing (including mixed missing and banked sets), and neutral
+when carried, equipped or uncertain. The equipped background is unchanged.
+The per-character equipmentSetLinks table holds normalized item strings
+by set ID and slot, including enchants and suffixes. When Blizzard reports
+lost pieces, Characters compares those keys with the last successful
+Bags bank snapshot, counting duplicate copies separately. Open the bank
+once to refresh old data. Cached positions never drive transfers.

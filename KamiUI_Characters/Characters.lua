@@ -280,6 +280,7 @@ local function CaptureItemLevels()
         end
     end
     character.equipmentSetItemLevels = sets
+    addon.EquipmentSets.Capture(character, ids)
 end
 
 -- Equipment swaps can emit several slot events before the native set state
@@ -293,6 +294,7 @@ local function QueueItemLevelCapture()
         UI:RunOutOfCombat("characters.itemLevels", function()
             if generation ~= itemLevelCaptureGeneration then return end
             CaptureItemLevels()
+            Module:RefreshSetBankState()
             local account = UI:GetModule("Account")
             if account and account.RefreshCharacterRows then
                 account:RefreshCharacterRows()
@@ -2013,6 +2015,7 @@ local function UpdateEquipmentPane(frame)
     end
 
     pane.setIDs = ids
+    local state = addon.EquipmentSets.State()
 
     if pane.pendingSetName
         and C_EquipmentSet
@@ -2143,7 +2146,7 @@ local function UpdateEquipmentPane(frame)
 
             local name = row:CreateFontString(nil, "OVERLAY")
             name:SetPoint("LEFT", icon, "RIGHT", 5, 0)
-            name:SetPoint("RIGHT", edit, "LEFT", -4, 0)
+            addon.EquipmentSets.CreateButtons(row)
             name:SetJustifyH("LEFT")
             name:SetFont("Fonts\\FRIZQT__.TTF", 9, "OUTLINE")
             row.name = name
@@ -2214,11 +2217,7 @@ local function UpdateEquipmentPane(frame)
                 row.icon:SetTexture(icon)
                 row.name:SetText(row.setName)
 
-                if numLost and numLost > 0 then
-                    row.name:SetTextColor(1.0, 0.28, 0.28)
-                else
-                    row.name:SetTextColor(0.92, 0.92, 0.94)
-                end
+                addon.EquipmentSets.Update(row, state, numLost)
 
                 local isSelected = pane.selectedSetID == row.setID
 
@@ -4467,6 +4466,10 @@ local function CreateSidebar(frame)
             end
 
             UI:SafeCall(C_EquipmentSet.SaveEquipmentSet, setID)
+            local _, character = Module:GetCurrentCharacter()
+            if character and character.equipmentSetLinks then
+                character.equipmentSetLinks[setID] = nil
+            end
             equipmentPane.ignoreDirty = false
 
             C_Timer.After(0, function()
@@ -4988,6 +4991,7 @@ local function CreateFrameUI()
 end
 
 function Module:Initialize()
+    addon.EquipmentSets.Initialize(self)
     GetDatabase()
     ImportLegacyBagCharacters()
     UpdateCurrentCharacter()
@@ -5146,6 +5150,7 @@ function Module:Initialize()
     end)
 
     UI:RegisterEvent("EQUIPMENT_SETS_CHANGED", function()
+        addon.EquipmentSets.Cancel("Equipment sets changed.")
         Module:Refresh()
     end)
 

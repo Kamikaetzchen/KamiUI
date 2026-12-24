@@ -195,6 +195,13 @@ local function ReadCurrentEquipmentSetItems()
     return matches
 end
 
+local function NotifyEquipmentSets()
+    local characters = UI:GetModule("Characters")
+    if characters and characters.RefreshSetBankState then
+        characters:RefreshSetBankState()
+    end
+end
+
 local function SaveCurrentBank()
     if not bankOpen then
         return
@@ -307,6 +314,7 @@ local function SaveCurrentBank()
     character.bank = snapshot
     character.bankItems = bankItems
     db.characters[key] = character
+    NotifyEquipmentSets()
     return true
 end
 
@@ -1143,6 +1151,7 @@ function Module:Rebuild()
 
         frame.activeButtons = active
         frame.liveBankAccess = false
+        NotifyEquipmentSets()
         if frame.emptyMessage then
             frame.emptyMessage:SetShown(#tabs == 0)
         end
@@ -1159,6 +1168,7 @@ function Module:Rebuild()
     end
 
     frame.liveBankAccess = true
+    NotifyEquipmentSets()
     if frame.emptyMessage then frame.emptyMessage:Hide() end
     local tabs = GetBankTabs()
 
@@ -1486,6 +1496,7 @@ local function CreateFrameUI()
 
 
     frame:SetScript("OnHide", function()
+        NotifyEquipmentSets()
         if bankTabContextMenu then bankTabContextMenu:Hide() end
         if bankOpen then
             SaveCurrentBank()

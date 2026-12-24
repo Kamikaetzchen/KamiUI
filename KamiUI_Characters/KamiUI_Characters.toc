@@ -2,12 +2,13 @@
 ## Title: KamiUI - Characters
 ## Notes: Account-wide character data module for KamiUI
 ## Author: Kami Katze
-## Version: 0.7.1
+## Version: 0.8.0
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## RequiredDeps: KamiUI
 
 PetPane.lua
 WoWDBExport.lua
+EquipmentSets.lua
 Characters.lua
 EquipmentFlyout.lua
 AutoEquipment.lua

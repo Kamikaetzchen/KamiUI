@@ -9,6 +9,10 @@ local Module = UI:NewModule("Bags", "KamiUI_Bags")
 local Layout = UI.Layout.Bags
 
 local sortingBags = false
+
+function Module:IsSorting()
+    return sortingBags
+end
 local pendingEventRefresh = false
 local pendingEventSnapshot = false
 local sortGeneration = 0
