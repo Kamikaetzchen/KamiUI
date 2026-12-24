@@ -212,12 +212,22 @@ banked pieces into normal bags. Neither action changes worn equipment.
 Shared pieces move with the selected set. Ignored slots stay untouched.
 The controls disappear in combat and in cached bank views.
 
-Each click captures native set locations, then rechecks each source,
-item key and available GUID before pickup. The next move waits for bag
-updates and a confirmed destination. A three-second timeout bounds each
-wait. Closing the bank, changing sets, combat, sorting, a busy cursor,
-locked items or insufficient space can stop a transfer. The chat summary
-counts confirmed moves. Already moved pieces stay in their destination.
+Deposit excludes idols by native armor subclass, including future idols.
+If ranged-slot item metadata is unavailable, deposit keeps that item as
+a precaution. Withdraw includes the selected set's banked idols.
+Status colors still account for idols.
+
+Each click captures native set locations and reserves distinct empty
+slots in normal destination bags before starting. If space is limited,
+only the number of items that fit is submitted. The addon sends the
+prepared moves in the same click without waiting for each bag update.
+It still rechecks the exact source location, item key, available GUID,
+cursor, lock state and reserved destination before each pickup.
+Confirm all submitted moves together on bag updates, with a three-second
+timeout for unconfirmed moves. Closing the bank, changing sets, combat,
+sorting, a busy cursor, locked items or changed slots can stop transfers.
+The chat summary counts confirmed moves. Already moved pieces stay in
+their destination. Ambiguous moves are never automatically retried.
 
 The set name is blue when banked pieces complete the set, red when a
 piece is missing (including mixed missing and banked sets), and neutral

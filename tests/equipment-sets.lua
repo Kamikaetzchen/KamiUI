@@ -4,6 +4,8 @@ local slots, bank, combat, cursor = {}, true, false, nil
 local inventory = { [0] = {}, [8] = {} }
 local db = { characters = { me = { bank = { tabs = {{ slots = slots }} } } } }
 local messages, lost = {}, 0
+local lockDestination, rejectSlot = false, nil
+NUM_BAG_SLOTS = 0
 KamiUI = {
     SafeCall = function(_, fn, ...) return fn(...) end,
     CanAccessValue = function() return true end,
@@ -37,6 +39,11 @@ C_EquipmentSet = {
     GetIgnoredSlots = function() return {[4] = true} end,
     GetItemLocations = function() return {1, 2, 3, 4} end,
 }
+C_Item = {
+    GetItemInfoInstant = function(id)
+        return id, nil, nil, nil, nil, 4, id == 43 and 8 or 2
+    end,
+}
 C_Container = { GetContainerItemID = function(b, s) return inventory[b][s] end }
 C_Timer = { After = function(_, fn) C_Timer.timeout = fn end }
 local function noop() end
@@ -56,7 +63,10 @@ sets.Initialize(player)
 function bags.BankBags() if bank then return {8} end end
 function bags.Link(b, s) return inventory[b][s] and inventory[b][s].link end
 function bags.Pickup(b, s)
+    if not cursor and rejectSlot == s then return end
+    local placing = cursor ~= nil
     inventory[b][s], cursor = cursor, inventory[b][s]
+    if placing and lockDestination then inventory[b][s].isLocked = true end
 end
 function bags.HasItem() return cursor ~= nil end
 function bags.EmptyBagSlot()
@@ -76,11 +86,15 @@ local second = { index = 2, itemID = 42, link = "item:42:2" }
 inventory[0][1], inventory[0][2] = first, second
 sets.Capture(char, {1})
 check(0.92)
+lockDestination = true
 row.deposit.OnClick()
-assert(inventory[8][1] == first and inventory[0][2] == second)
+assert(inventory[8][1] == first and inventory[8][2] == second and not cursor)
+local messageCount = #messages
 events.BAG_UPDATE_DELAYED()
+assert(#messages == messageCount) -- Await both confirmations.
+first.isLocked, second.isLocked, lockDestination = false, false, false
 events.BAG_UPDATE_DELAYED()
-assert(inventory[8][2] == second and not cursor)
+assert(messages[#messages]:match("2/2 moved"))
 check(0.30)
 slots[1], slots[2], bank, lost = first, second, false, 2
 check(0.30)
@@ -100,18 +114,20 @@ assert(inventory[0][1] == first and inventory[0][2] == second)
 check(0.92)
 inventory[8][2] = { index = 4 }
 row.deposit.OnClick()
-events.BAG_UPDATE_DELAYED()
 assert(messages[#messages]:match("1/2 moved. No free space"))
 assert(inventory[0][2] == second and not cursor)
 inventory[8][2] = nil
 row.withdraw.OnClick()
-events.BAG_UPDATE_DELAYED()
+assert(inventory[0][1] == first and inventory[0][2] == second)
+
+-- Reject the second pickup; the first move must still be confirmed.
+rejectSlot = 2
 row.deposit.OnClick()
-bank = false
-player:RefreshSetBankState()
-bank = true
-events.BAG_UPDATE_DELAYED()
-assert(inventory[0][2] == second)
+assert(messages[#messages]:match("1/2 moved. Pickup failed"))
+assert(inventory[8][1] == first and inventory[0][2] == second)
+rejectSlot = nil
+row.withdraw.OnClick()
+
 combat = true
 row.deposit.OnClick()
 assert(inventory[0][2] == second)
@@ -120,11 +136,51 @@ second.isLocked = true
 row.deposit.OnClick()
 assert(inventory[0][2] == second and not cursor)
 second.isLocked = false
+row.withdraw.OnClick()
 cursor = "spell"
 row.deposit.OnClick()
 assert(inventory[0][2] == second and cursor == "spell")
 cursor = nil
+
+-- A closed bank cancels the outstanding confirmations. No stale timer
+-- must act on the following job.
+lockDestination = true
 row.deposit.OnClick()
+local oldTimeout = C_Timer.timeout
+bank = false
+player:RefreshSetBankState()
+assert(messages[#messages]:match("Bank unavailable"))
+bank, lockDestination = true, false
+first.isLocked, second.isLocked = false, false
+row.withdraw.OnClick()
+oldTimeout()
+assert(inventory[0][1] == first and inventory[0][2] == second)
+
+-- Only the idol remains in the bags on deposit. Withdraw retrieves
+-- it when it is on the bank, regardless of its deposit exemption.
+second.itemID, second.link = 43, "item:43:2"
+C_EquipmentSet.GetItemIDs = function() return {42, 43, 42, 42} end
+row.deposit.OnClick()
+assert(inventory[8][1] == first and inventory[0][2] == second)
+assert(messages[#messages]:match("1/1 moved. Idols retained"))
+inventory[8][2], inventory[0][2] = second, nil
+row.withdraw.OnClick()
+assert(inventory[0][1] == first and inventory[0][2] == second)
+assert(messages[#messages]:match("2/2 moved"))
+-- A failed/unconfirmed server acknowledgement is not retried.
+second.itemID, second.link = 42, "item:42:2"
+C_EquipmentSet.GetItemIDs = function() return {42, 42, 42, 42} end
+lockDestination = true
+row.deposit.OnClick()
+first.isLocked = false
+events.BAG_UPDATE_DELAYED()
 C_Timer.timeout()
-assert(inventory[8][2] == second and not cursor)
+assert(messages[#messages]:match("1/2 moved. .*unconfirmed"))
+assert(inventory[8][1] == first and inventory[8][2] == second)
+second.isLocked, lockDestination = false, false
+-- One free inventory slot: fetch only the first of two.
+inventory[0][2] = { index = 4 }
+row.withdraw.OnClick()
+assert(inventory[0][1] == first and inventory[8][2] == second)
+assert(messages[#messages]:match("1/2 moved. No free space"))
 print("Equipment set tests passed")

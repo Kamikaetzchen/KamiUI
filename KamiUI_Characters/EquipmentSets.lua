@@ -182,20 +182,49 @@ function Sets.Update(row, state, lost)
     end
 end
 
-local function EmptyBankSlot(ids)
+local function SlotEmpty(bag, slot)
+    return not UI:GetContainerItemInfo(bag, slot)
+        and (not C_Container.GetContainerItemID
+            or not C_Container.GetContainerItemID(bag, slot))
+end
+
+-- Reserve distinct empty normal-bag slots before submitting any moves.
+-- Forever's bank free-slot count can be zero even with empty slots.
+local function Destinations(source, ids, count)
+    local targets = {}
+    if source == "bank" then
+        ids = {}
+        for bag = 0, (NUM_BAG_SLOTS or 4) do
+            ids[#ids + 1] = bag
+        end
+    end
     for _, bag in ipairs(ids) do
         local _, family = UI:GetContainerNumFreeSlots(bag)
-        -- Forever can report zero free slots even in an empty bank tab.
-        if family == 0 then
+        if family == 0 or (source == "bank" and bag == 0) then
             for slot = 1, UI:GetContainerNumSlots(bag) do
-                if not UI:GetContainerItemInfo(bag, slot)
-                    and (not C_Container.GetContainerItemID
-                        or not C_Container.GetContainerItemID(bag, slot)) then
-                    return bag, slot
+                if SlotEmpty(bag, slot) then
+                    targets[#targets + 1] = { bag = bag, slot = slot }
+                    if #targets == count then return targets end
                 end
             end
         end
     end
+    return targets
+end
+
+-- Idols occupy the ranged/relic slot. Detect the native armor subclass
+-- so bows, guns, librams and other ranged-slot items are unaffected.
+local function KeepOnDeposit(index, key)
+    local instant = (C_Item and C_Item.GetItemInfoInstant)
+        or GetItemInfoInstant
+    local id = tonumber(key:match("^%d+"))
+    local _, _, _, _, _, class, subclass = UI:SafeCall(instant, id)
+    if UI:CanAccessValue(class) and UI:CanAccessValue(subclass)
+        and type(class) == "number" and type(subclass) == "number" then
+        return class == 4 and subclass == 8
+    end
+    -- If relic metadata is unavailable, err on the side of keeping it.
+    return index == (INVSLOT_RANGED or 18)
 end
 
 local job
@@ -224,72 +253,68 @@ local function Guid(bag, slot)
     end
 end
 
-local function Advance()
-    if not job then return end
-    local bank, ids = LiveBank()
-    if not bank then return Sets.Cancel("Bank unavailable.") end
-    local blocked = Blocked()
-    if blocked then return Sets.Cancel(blocked) end
-
-    local last = job.waiting
-    if last then
-        local info = UI:GetContainerItemInfo(last.toBag, last.toSlot)
-        if not info or info.isLocked
-            or UI:GetContainerItemInfo(last.bag, last.slot) then return end
-        if Key(Bags.Link(last.toBag, last.toSlot)) ~= last.key
-            or (last.guid and Guid(last.toBag, last.toSlot) ~= last.guid) then
-            return Sets.Cancel("Destination changed.")
+-- Check submitted moves together. Never retry an ambiguous move: the
+-- server may still be processing it.
+local function Verify()
+    if not job or job.sending then return end
+    if not LiveBank() then return Sets.Cancel("Bank unavailable.") end
+    local pending = 0
+    for _, item in ipairs(job.items) do
+        if item.sent and not item.confirmed then
+            local info = UI:GetContainerItemInfo(item.toBag, item.toSlot)
+            if info and not info.isLocked and SlotEmpty(item.bag, item.slot)
+                and Key(Bags.Link(item.toBag, item.toSlot)) == item.key
+                and (not item.guid or Guid(item.toBag, item.toSlot) == item.guid)
+            then
+                item.confirmed = true
+                job.done = job.done + 1
+            else
+                pending = pending + 1
+            end
         end
-        job.waiting = nil
-        job.done = job.done + 1
     end
+    if pending == 0 then Sets.Cancel(job.note) end
+end
 
-    local item = job.items[job.done + 1]
-    if not item then return Sets.Cancel(job.note) end
+local function Submit(item, bank)
+    local blocked = Blocked()
+    if blocked then return blocked end
     if not job.row:IsVisible() or job.row.setID ~= job.id then
-        return Sets.Cancel("Set view changed.")
+        return "Set view changed."
     end
     local locations = Read(C_EquipmentSet.GetItemLocations, job.id)
-    if not locations then return Sets.Cancel("Set unavailable.") end
+    if type(locations) ~= "table" then return "Set unavailable." end
     local kind, bag, slot = Resolve(locations[item.index], bank)
     if kind ~= job.source or bag ~= item.bag or slot ~= item.slot
         or Key(Bags.Link(bag, slot)) ~= item.key
         or (item.guid and Guid(bag, slot) ~= item.guid) then
-        return Sets.Cancel("Source changed.")
+        return "Source changed."
     end
     local info = UI:GetContainerItemInfo(bag, slot)
-    if not info or info.isLocked then return Sets.Cancel("Item locked.") end
-    if job.source == "bags" then
-        item.toBag, item.toSlot = EmptyBankSlot(ids)
-    else
-        item.toBag, item.toSlot = Bags.EmptyBagSlot()
+    if not info or info.isLocked then return "Item locked." end
+    if not SlotEmpty(item.toBag, item.toSlot) then
+        return "Destination changed."
     end
-    if not item.toBag then return Sets.Cancel("No free space.") end
     Bags.Pickup(bag, slot)
-    if not Bags.HasItem() then return Sets.Cancel("Pickup failed.") end
+    if not Bags.HasItem() then return "Pickup failed." end
     Bags.Pickup(item.toBag, item.toSlot)
     if Bags.HasItem() then
-        Bags.Pickup(bag, slot)
-        return Sets.Cancel("Move failed.")
+        -- Return our pickup to its source if placement failed.
+        if SlotEmpty(bag, slot) then Bags.Pickup(bag, slot) end
+        if Bags.HasItem() and ClearCursor then ClearCursor() end
+        return "Move failed."
     end
-    job.waiting = item
-    C_Timer.After(3, function()
-        if job and job.waiting == item then
-            Advance()
-            if job and job.waiting == item then
-                Sets.Cancel("Move unconfirmed.")
-            end
-        end
-    end)
+    item.sent = true
 end
 
 local function Start(row, source)
     if job then return UI:Print("A set transfer is already running.") end
-    local bank = LiveBank()
+    local bank, ids = LiveBank()
     if not bank then return end
     local blocked = Blocked()
     if blocked then return UI:Print(blocked) end
     local items, seen = {}, {}
+    local kept = 0
     local _, _, _, _, _, _, _, lost =
         UI:SafeCall(C_EquipmentSet.GetEquipmentSetInfo, row.setID)
     local unresolved = UI:CanAccessValue(lost) and lost and lost > 0
@@ -298,6 +323,10 @@ local function Start(row, source)
         if kind ~= source then return end
         if not bag or not key then
             unresolved = true
+            return
+        end
+        if source == "bags" and KeepOnDeposit(index, key) then
+            kept = kept + 1
             return
         end
         local address = bag .. ":" .. slot
@@ -311,13 +340,53 @@ local function Start(row, source)
     if not Inspect(row.setID, bank, {}, Collect) then
         return UI:Print("Set locations unavailable.")
     end
-    job = {
+    if #items == 0 then
+        return UI:Print(row.setName .. ": Nothing to move."
+            .. (kept > 0 and " Idols retained." or "")
+            .. (unresolved and " Missing or unresolved items skipped." or ""))
+    end
+
+    local targets = Destinations(source, ids, #items)
+    local notes = {}
+    if #targets < #items then
+        notes[#notes + 1] = "No free space for " .. (#items - #targets) .. " item(s)."
+    end
+    if kept > 0 then notes[#notes + 1] = "Idols retained." end
+    if unresolved then notes[#notes + 1] = "Missing or unresolved items skipped." end
+    if #targets == 0 then
+        return UI:Print(row.setName .. ": 0/" .. #items .. " moved. "
+            .. table.concat(notes, " "))
+    end
+
+    local current = {
         row = row, id = row.setID, name = row.setName, items = items, done = 0,
-        source = source,
-        note = unresolved and "Missing or unresolved items skipped."
-            or (#items == 0 and "Nothing to move." or ""),
+        source = source, sending = true,
     }
-    Advance()
+    job = current
+    for index, target in ipairs(targets) do
+        if job ~= current then return end
+        -- This loop runs within the initiating click. The live bank IDs
+        -- and reserved targets remain local to the operation.
+        local item = items[index]
+        item.toBag, item.toSlot = target.bag, target.slot
+        local reason = Submit(item, bank)
+        if reason then
+            notes[#notes + 1] = reason
+            break
+        end
+    end
+    current.note = table.concat(notes, " ")
+    current.sending = false
+    Verify()
+    if job == current then
+        C_Timer.After(3, function()
+            if job ~= current then return end
+            Verify()
+            if job == current then
+                Sets.Cancel(current.note .. " Move(s) unconfirmed.")
+            end
+        end)
+    end
 end
 
 local function Arrow(row, deposit)
@@ -338,7 +407,7 @@ local function Arrow(row, deposit)
         texture:SetAlpha(1)
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
         GameTooltip:SetText(deposit and "Deposit to Bank" or "Withdraw from Bank")
-        GameTooltip:AddLine(deposit and "Move only carried set items to the bank."
+        GameTooltip:AddLine(deposit and "Move carried set items except idols to the bank."
             or "Move banked set items to your bags.", 1, 1, 1)
         GameTooltip:Show()
     end)
@@ -383,7 +452,7 @@ function Sets.Initialize(characters)
     Module = characters
     Module.RefreshSetBankState = RefreshSetBankState
     UI:RegisterEvent("BAG_UPDATE_DELAYED", function()
-        Advance()
+        Verify()
         Module:RefreshSetBankState()
     end)
     UI:RegisterEvent("PLAYER_REGEN_DISABLED", function()
