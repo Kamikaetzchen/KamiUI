@@ -1058,39 +1058,157 @@ local function RenderGoldHistory()
             math.min(#dates, pane.offset + GOLD_HISTORY_ROWS), #dates))
 end
 
-local CONSUMABLE_ROWS = 11
-local CONSUMABLE_ROW_HEIGHT = 36
+local CONSUMABLE_ROWS = 8
+local CONSUMABLE_ROW_HEIGHT = 46
+local CONSUMABLE_LABEL_WIDTH = 106
+local CONSUMABLE_SELECTED = { 0.25, 0.90, 0.40 }
+local CONSUMABLE_WARNING = { 1, 0.72, 0.27 }
+
+local function GetConsumableDatabase()
+    local db = GetDatabase()
+    if type(db.consumables) ~= "table" then db.consumables = {} end
+    local planner = db.consumables
+    if type(planner.selections) ~= "table" then planner.selections = {} end
+    return planner
+end
+
+local function GetConsumableSelection(profile)
+    local selections = GetConsumableDatabase().selections
+    if type(selections[profile.id]) ~= "table" then
+        selections[profile.id] = {}
+    end
+    return selections[profile.id]
+end
+
+local function ShowConsumableTooltip(tooltip, button)
+    local id = button.itemID
+    local catalogue = UI.Consumables
+    local item = catalogue.items[id]
+    if not item then return false end
+    if button.itemLink then
+        tooltip:SetHyperlink(button.itemLink)
+    elseif tooltip.SetItemByID then
+        tooltip:SetItemByID(id)
+    else
+        tooltip:SetHyperlink("item:" .. id)
+    end
+    local pane = Module.frame.consumablesPane
+    local selected = GetConsumableSelection(pane.profile)
+    tooltip:AddLine(" ")
+    tooltip:AddLine(selected[id] and "Selected - click to remove"
+        or "Click to select", 0.25, 0.90, 0.40)
+    for _, other in ipairs(pane.profile.items) do
+        local kind, reason = catalogue:GetConflict(id, other)
+        if selected[other] and kind then
+            local name = catalogue.items[other].name
+            tooltip:AddLine(name .. ": " .. reason, 1, 0.72, 0.27, true)
+        end
+    end
+    if item.classNote then
+        tooltip:AddLine(item.classNote, 1, 0.72, 0.27, true)
+    end
+    return true
+end
 
 local function RenderConsumables()
     local pane = Module.frame.consumablesPane
-    local items = pane.profile.items
+    local catalogue = UI.Consumables
+    local selected = GetConsumableSelection(pane.profile)
+    local groups = catalogue:GetRows(pane.profile)
     pane.offset = math.min(pane.offset,
-        math.max(0, #items - #pane.rows))
+        math.max(0, #groups - #pane.rows))
+    local cache = {}
 
     for index, row in ipairs(pane.rows) do
-        local itemID = items[pane.offset + index]
-        local item = itemID and UI.Consumables.items[itemID]
-        row:SetShown(item ~= nil)
-        if item then
-            local name, link, quality, _, _, _, _, _, _, icon =
-                C_Item.GetItemInfo(itemID)
-            if not icon and C_Item and C_Item.GetItemIconByID then
-                icon = C_Item.GetItemIconByID(itemID)
+        local group = groups[pane.offset + index]
+        row:SetShown(group ~= nil)
+        if group then
+            row.label:SetText(group.label)
+            local columns = math.max(4, #group.items)
+            local cellWidth = math.floor((WIDTH - 2 * INSET
+                - CONSUMABLE_LABEL_WIDTH) / columns)
+            for column, cell in ipairs(row.cells) do
+                local id = group.items[column]
+                cell.itemID = id
+                cell:SetShown(id ~= nil)
+                if id then
+                    local item = catalogue.items[id]
+                    local data = cache[id]
+                    if not data then
+                        local name, link, quality, _, _, _, _, _, _, icon =
+                            C_Item.GetItemInfo(id)
+                        if not icon and C_Item.GetItemIconByID then
+                            icon = C_Item.GetItemIconByID(id)
+                        end
+                        local count = UI:SafeCall(C_Item.GetItemCount,
+                            id, false, false, false, false)
+                        if not UI:CanAccessValue(count)
+                            or type(count) ~= "number" then count = nil end
+                        data = { name = name or item.name, link = link,
+                            quality = quality, icon = icon or 134400,
+                            count = count }
+                        cache[id] = data
+                    end
+                    local active = selected[id] == true
+                    local blocked, uncertain = false, false
+                    for _, other in ipairs(pane.profile.items) do
+                        if selected[other] then
+                            local kind = catalogue:GetConflict(id, other)
+                            if kind == "exclusive" then blocked = true end
+                            if kind == "unknown" or kind == "partial" then
+                                uncertain = true
+                            end
+                        end
+                    end
+                    cell:SetWidth(cellWidth - 3)
+                    cell:ClearAllPoints()
+                    cell:SetPoint("LEFT", row, "LEFT",
+                        CONSUMABLE_LABEL_WIDTH + (column - 1) * cellWidth, 0)
+                    cell.name:SetText(data.name)
+                    local color = active and CONSUMABLE_SELECTED
+                        or blocked and Palette.muted
+                        or uncertain and CONSUMABLE_WARNING or Palette.text
+                    Styles:SetTextColor(cell.name, color)
+                    local count = data.count
+                    Components:SetItemSlotData(cell.icon, {
+                        itemID = id, link = data.link,
+                        quality = data.quality, icon = data.icon,
+                        countText = count and tostring(count) or "?",
+                        countColor = count == 0 and {1, 0.3, 0.3} or nil,
+                        desaturated = blocked and not active,
+                        tooltip = ShowConsumableTooltip,
+                    })
+                    Components:SetItemSlotFrameColor(cell.icon,
+                        active and CONSUMABLE_SELECTED
+                        or Palette.metallicTint.neutral)
+                    cell.selected:SetShown(active)
+                    cell.warning:SetShown(uncertain)
+                end
             end
-            row.name:SetText(name or item.name)
-            row.category:SetText(item.category)
-            Components:SetItemSlotData(row.icon, {
-                itemID = itemID,
-                link = link,
-                quality = quality,
-                icon = icon or 134400,
-            })
         end
     end
 
-    pane.pageLabel:SetText(#items == 0 and "No items"
-        or string.format("%d-%d / %d items", pane.offset + 1,
-            math.min(pane.offset + #pane.rows, #items), #items))
+    local totals, count, warnings, incomplete =
+        catalogue:Summarize(pane.profile, selected)
+    local parts = {}
+    for _, stat in ipairs(catalogue.statOrder) do
+        local value = totals[stat[1]]
+        if value then
+            parts[#parts + 1] = "+" .. value .. (stat[3] or "")
+                .. " " .. stat[2]
+        end
+    end
+    pane.summary:SetText(#parts > 0 and table.concat(parts, "   ")
+        or "No modeled buff bonuses")
+    local notes = { count .. " selected" }
+    if warnings > 0 then notes[#notes + 1] = warnings .. " overlap(s)" end
+    if incomplete then notes[#notes + 1] = "Some effects not modeled" end
+    pane.status:SetText(table.concat(notes, "  |  "))
+    Styles:SetTextColor(pane.status,
+        (warnings > 0 or incomplete) and CONSUMABLE_WARNING or Palette.muted)
+    pane.pageLabel:SetText(#groups == 0 and "No groups"
+        or string.format("%d-%d / %d groups", pane.offset + 1,
+            math.min(pane.offset + #pane.rows, #groups), #groups))
 end
 
 function Module:RefreshCharacterRows()
@@ -1492,7 +1610,17 @@ local function CreateConsumablesPane(frame)
     local pane = CreateFrame("Frame", nil, frame)
     pane:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET, -CONTENT_TOP)
     pane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -INSET, 26)
-    pane.profile = UI.Consumables.profiles[1]
+    local db = GetConsumableDatabase()
+    local catalogue = UI.Consumables
+    pane.profile = catalogue.profiles[1]
+    local maxOptions = 1
+    for _, profile in ipairs(catalogue.profiles) do
+        if profile.id == db.selectedProfile then pane.profile = profile end
+        for _, group in ipairs(catalogue:GetRows(profile)) do
+            maxOptions = math.max(maxOptions, #group.items)
+        end
+    end
+    db.selectedProfile = pane.profile.id
     pane.offset = 0
     pane.rows = {}
     frame.consumablesPane = pane
@@ -1500,77 +1628,126 @@ local function CreateConsumablesPane(frame)
     local profileLabel = CreateLabel(pane, 11)
     profileLabel:SetPoint("LEFT", pane, "TOPLEFT", 0, -12)
     profileLabel:SetText("Profile")
-
     local button = CreateFrame("Button", nil, pane)
     button:SetSize(150, 23)
     button:SetPoint("LEFT", profileLabel, "RIGHT", 6, 0)
     Components:StyleButton(button, { metallic = true, text = " " })
     pane.dropdown = Components:CreateDropdown(pane, {
-        button = button,
-        metallicMenu = true,
-        menuParent = frame,
-        closeWith = pane,
-        menuFrameStrata = "DIALOG",
-        minWidth = 150,
-        rowHeight = 22,
-        getEntries = function() return UI.Consumables.profiles end,
+        button = button, metallicMenu = true, menuParent = frame,
+        closeWith = pane, menuFrameStrata = "DIALOG",
+        minWidth = 150, rowHeight = 22,
+        getEntries = function() return catalogue.profiles end,
         getText = function(profile) return profile.label end,
         getButtonText = function() return pane.profile.label end,
         isSelected = function(profile) return profile == pane.profile end,
         onSelect = function(profile)
             pane.profile = profile
+            db.selectedProfile = profile.id
             pane.offset = 0
             RenderConsumables()
         end,
     })
-
     local hint = CreateLabel(pane, 10, Palette.muted)
     hint:SetPoint("RIGHT", pane, "TOPRIGHT", 0, -12)
-    hint:SetText("Example items - stacking not verified")
+    hint:SetText("Click to select  |  Orange: overlap")
 
-    local itemHeading = CreateLabel(pane, 11, Palette.gold)
-    itemHeading:SetPoint("TOPLEFT", pane, "TOPLEFT", 40, -36)
-    itemHeading:SetText("Item")
-    local typeHeading = CreateLabel(pane, 11, Palette.gold)
-    typeHeading:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -4, -36)
-    typeHeading:SetText("Type")
+    local function Scroll(_, delta)
+        pane.offset = math.max(0, pane.offset - delta)
+        RenderConsumables()
+    end
+    local function Toggle(id)
+        if not id then return end
+        catalogue:Toggle(pane.profile, GetConsumableSelection(pane.profile), id)
+        RenderConsumables()
+    end
 
     for index = 1, CONSUMABLE_ROWS do
         local row = CreateFrame("Frame", nil, pane)
-        local y = -52 - (index - 1) * CONSUMABLE_ROW_HEIGHT
+        local y = -32 - (index - 1) * CONSUMABLE_ROW_HEIGHT
         row:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, y)
         row:SetPoint("TOPRIGHT", pane, "TOPRIGHT", 0, y)
         row:SetHeight(CONSUMABLE_ROW_HEIGHT - 2)
+        local bg = row:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(1, 1, 1, index % 2 == 0 and 0.04 or 0)
+        row.label = CreateLabel(row, 11, Palette.gold)
+        row.label:SetPoint("LEFT", row, "LEFT", 3, 0)
+        row.label:SetWidth(CONSUMABLE_LABEL_WIDTH - 8)
+        row.label:SetJustifyH("LEFT")
+        row.label:SetWordWrap(true)
+        row.cells = {}
 
-        local background = row:CreateTexture(nil, "BACKGROUND")
-        background:SetAllPoints()
-        background:SetColorTexture(1, 1, 1, index % 2 == 0 and 0.04 or 0)
+        for column = 1, maxOptions do
+            local cell = CreateFrame("Button", nil, row)
+            cell:SetHeight(CONSUMABLE_ROW_HEIGHT - 2)
+            cell:RegisterForClicks("LeftButtonUp")
+            cell.icon = Components:CreateItemDisplayButton(cell, {
+                size = 32, metallic = true, count = true,
+            })
+            cell.icon:SetPoint("LEFT", cell, "LEFT", 2, 0)
+            cell.name = CreateLabel(cell, 10)
+            cell.name:SetPoint("LEFT", cell.icon, "RIGHT", 4, 0)
+            cell.name:SetPoint("RIGHT", cell, "RIGHT", -2, 0)
+            cell.name:SetJustifyH("LEFT")
+            cell.name:SetWordWrap(true)
+            if cell.name.SetMaxLines then cell.name:SetMaxLines(3) end
 
-        row.icon = Components:CreateItemDisplayButton(row, {
-            size = 32,
-            metallic = true,
-            count = false,
-        })
-        row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
-        row.name = CreateLabel(row, 12)
-        row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-        row.name:SetPoint("RIGHT", row, "RIGHT", -170, 0)
-        row.name:SetJustifyH("LEFT")
-        row.name:SetWordWrap(false)
-        row.category = CreateLabel(row, 11, Palette.muted)
-        row.category:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+            cell.selected = cell:CreateTexture(nil, "BACKGROUND")
+            cell.selected:SetAllPoints()
+            cell.selected:SetColorTexture(0.13, 0.42, 0.20, 0.40)
+            cell.selected:Hide()
+            cell.warning = cell:CreateTexture(nil, "OVERLAY")
+            cell.warning:SetHeight(2)
+            cell.warning:SetPoint("BOTTOMLEFT", cell, "BOTTOMLEFT", 2, 0)
+            cell.warning:SetPoint("BOTTOMRIGHT", cell, "BOTTOMRIGHT", -2, 0)
+            cell.warning:SetColorTexture(1, 0.72, 0.27, 0.8)
+            cell.warning:Hide()
+
+            cell:SetScript("OnClick", function(self)
+                Toggle(self.itemID)
+            end)
+            cell.icon:SetScript("OnClick", function(self, mouseButton)
+                if IsShiftKeyDown() then
+                    UI:TryAuctionItemSearch(mouseButton, self.itemLink, self.itemID)
+                    return
+                end
+                Toggle(cell.itemID)
+            end)
+            cell:SetScript("OnEnter", function()
+                local enter = cell.icon:GetScript("OnEnter")
+                if enter then enter(cell.icon) end
+            end)
+            cell:SetScript("OnLeave", function()
+                if GameTooltip:IsOwned(cell.icon) then GameTooltip:Hide() end
+            end)
+            cell.icon:HookScript("OnHide", function(self)
+                if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+            end)
+            cell:EnableMouseWheel(true)
+            cell:SetScript("OnMouseWheel", Scroll)
+            cell.icon:EnableMouseWheel(true)
+            cell.icon:SetScript("OnMouseWheel", Scroll)
+            cell:Hide()
+            row.cells[column] = cell
+        end
         row:Hide()
         pane.rows[index] = row
     end
 
+    local summaryLabel = CreateLabel(pane, 11, Palette.gold)
+    summaryLabel:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 3, 37)
+    summaryLabel:SetText("Estimated buff bonuses")
+    pane.summary = CreateLabel(pane, 11)
+    pane.summary:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 3, 18)
+    pane.summary:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -3, 18)
+    pane.summary:SetJustifyH("LEFT")
+    pane.summary:SetWordWrap(false)
+    pane.status = CreateLabel(pane, 10, Palette.muted)
+    pane.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", INSET, INSET)
     pane.pageLabel = CreateLabel(pane, 10, Palette.muted)
-    pane.pageLabel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT",
-        -INSET, INSET)
+    pane.pageLabel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -INSET, INSET)
     pane:EnableMouseWheel(true)
-    pane:SetScript("OnMouseWheel", function(_, delta)
-        pane.offset = math.max(0, pane.offset - delta * 2)
-        RenderConsumables()
-    end)
+    pane:SetScript("OnMouseWheel", Scroll)
 end
 
 local function CreateAccountFrame()

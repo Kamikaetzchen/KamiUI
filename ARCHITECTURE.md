@@ -25,10 +25,16 @@ Feature addons should use the existing core APIs rather than reproduce them.
 Read current implementations before extending them. Keep style, content,
 layout and secure behavior separate.
 
-Consumables are static reference data, not SavedVariables. Account owns the
-profile selection and presentation; item IDs are shared across roles and
-native item information supplies names, icons and tooltips when available.
-The initial profiles are examples, not verified compatible buff stacks.
+The Core consumable catalogue is static reference data. Display groups and
+stacking relationships are separate; an item can appear in multiple groups.
+Account stores the selected profile and per-profile item-ID selection sets
+in `KamiUIDB.account.consumables` (shared across characters). No duplicated
+item selections or cached bag counts are persisted. Native item information
+supplies names, icons, tooltips and current-character bag counts.
+Only explicit alternatives are automatically replaced; uncertain overlaps
+and partial conflicts are advisory. Totals estimate the maximum modeled
+stat per buff layer and sum across layers, not actual aura application or
+class-buff overwrite behavior.
 
 ## Character data
 

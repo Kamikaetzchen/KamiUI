@@ -380,12 +380,15 @@ They do not require reopening completed design or implementation work.
   Items layout. The owner confirmed the corrected Bank icon
   and shortcut toggle behavior; different targets must still switch
   directly.
-- [ ] Account: validate the Consumables preview (all five profile switches,
-  item cache loading, native tooltips, scrolling, tab layout and dropdown
-  closing). Review the in-game layout with the owner before expanding the
-  catalogue; verify Forever-specific items, stacking and conflicts with
-  class buffs, alternatives and possible spell-school distinctions.
-  No live buff monitoring is planned.
+- [ ] Account: validate the Consumables planner in-game (five profiles,
+  item cache, native tooltips, grouped rows, scrolling and dropdown).
+  Check live bag counts including zero, profile/selection persistence
+  across reload and login, multi-group item selection, alternative
+  replacement and uncertain overlap warnings. Verify mixed elixirs
+  (especially Cunning, Ferocity, Grizzly and Sages), scrolls, class-buff
+  overwrite and weapon-hand rules before making stronger stacking claims.
+  Expand the catalogue after owner feedback, including spell schools.
+  No live buff monitoring or automatic AH-price optimization is planned.
 - [ ] Account: verify account-wide AH valuation and tooltip binding counts
   after refreshing each character's equipment, bags and bank. Owner
   confirmed a plausible AH total with one bank still unrefreshed. Test

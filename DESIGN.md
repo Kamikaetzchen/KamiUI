@@ -724,10 +724,16 @@ the native bind-type line or claim they share a single bind status.
 
 The fourth Account tab, Consumables, uses a shared metallic profile
 dropdown (Melee DPS, Ranged DPS, Caster DPS, Tank, Healer in that order).
-Show a compact scrollable reference list with 32-unit item icons, native
-item tooltips, names and right-aligned types. Initial profiles contain
-example items, explicitly not verified compatible stacks. No character
-selection, buff tracking or price/ownership columns in this preview.
+Show each stat or buff group on a scrollable row with alternatives side
+by side, 32-unit item icons, native tooltips and wrapped names. Overlay
+current-character bag counts (red zero, unknown if unavailable) on icons.
+Click to toggle the item; all its appearances share one selection. Green
+indicates selected, muted indicates a replaceable alternative, and orange
+indicates a possible overlap. Keep partial or uncertain conflicts selected
+and explain them in tooltips. Store the last profile and each profile's
+selections account-wide. Show estimated bonuses and incomplete/overlap
+status below the rows. No live buff tracking, price optimization or
+weapon-hand assignment. The initial catalogue is not exhaustive.
 
 ### Expand and collapse controls
 
