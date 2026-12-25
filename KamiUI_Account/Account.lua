@@ -1496,81 +1496,6 @@ local function CreateItemsPane(frame)
     Components:StyleInput(search)
     pane.search = search
 
-    local function RefreshProfile()
-        db.activeProfile = pane.profile and pane.profile.label or nil
-        pane.offset = 0
-        Components:RefreshDropdown(pane.dropdown)
-        RenderConsumables()
-    end
-    local function ProfileName(name, except)
-        name = (name or ""):match("^%s*(.-)%s*$")
-        if name == "" then return nil end
-        for _, profile in ipairs(db.profiles) do
-            if profile ~= except and profile.label:lower() == name:lower() then
-                return nil
-            end
-        end
-        return name
-    end
-    local function OpenNameDialog(rename)
-        if rename and not pane.profile then return end
-        local target = rename and pane.profile or nil
-        StaticPopupDialogs["KAMIUI_CONSUMABLE_PROFILE_NAME"] = {
-            text = rename and "Rename consumable profile" or "New consumable profile",
-            button1 = "Save", button2 = "Cancel", hasEditBox = true,
-            maxLetters = 40, timeout = 0, whileDead = true, hideOnEscape = true,
-            OnShow = function(self)
-                local edit = self.EditBox or self.editBox
-                edit:SetText(target and target.label or "")
-                edit:SetFocus()
-                edit:HighlightText()
-            end,
-            OnAccept = function(self)
-                local edit = self.EditBox or self.editBox
-                local name = ProfileName(edit:GetText(), target)
-                if not name then
-                    UI:Print("Profile name must be nonempty and unique.")
-                    return
-                end
-                if target then
-                    target.label = name
-                    pane.profile = target
-                else
-                    pane.profile = { label = name, selected = {} }
-                    db.profiles[#db.profiles + 1] = pane.profile
-                end
-                RefreshProfile()
-            end,
-        }
-        StaticPopup_Show("KAMIUI_CONSUMABLE_PROFILE_NAME")
-    end
-    local function Action(label, width, anchor, click)
-        local action = CreateFrame("Button", nil, pane)
-        action:SetSize(width, 23)
-        action:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
-        Components:StyleButton(action, { metallic = true, text = label })
-        action:SetScript("OnClick", click)
-        return action
-    end
-    pane.newProfile = Action("New", 48, button, function() OpenNameDialog(false) end)
-    pane.renameProfile = Action("Rename", 62, pane.newProfile, function() OpenNameDialog(true) end)
-    pane.deleteProfile = Action("X", 23, pane.renameProfile, function()
-        local target = pane.profile
-        if not target then return end
-        StaticPopupDialogs["KAMIUI_CONSUMABLE_PROFILE_DELETE"] = {
-            text = "Delete consumable profile %s?",
-            button1 = "Delete", button2 = "Cancel",
-            timeout = 0, whileDead = true, hideOnEscape = true,
-            OnAccept = function()
-                for index, profile in ipairs(db.profiles) do
-                    if profile == target then table.remove(db.profiles, index) break end
-                end
-                if pane.profile == target then pane.profile = db.profiles[1] end
-                RefreshProfile()
-            end,
-        }
-        StaticPopup_Show("KAMIUI_CONSUMABLE_PROFILE_DELETE", target.label)
-    end)
     local hint = CreateLabel(pane, 10, Palette.muted)
     hint:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0,
         -Styles.Metrics.windowContentGap)
@@ -1717,6 +1642,81 @@ local function CreateConsumablesPane(frame)
             RenderConsumables()
         end,
     })
+    local function RefreshProfile()
+        db.activeProfile = pane.profile and pane.profile.label or nil
+        pane.offset = 0
+        Components:RefreshDropdown(pane.dropdown)
+        RenderConsumables()
+    end
+    local function ProfileName(name, except)
+        name = (name or ""):match("^%s*(.-)%s*$")
+        if name == "" then return nil end
+        for _, profile in ipairs(db.profiles) do
+            if profile ~= except and profile.label:lower() == name:lower() then
+                return nil
+            end
+        end
+        return name
+    end
+    local function OpenNameDialog(rename)
+        if rename and not pane.profile then return end
+        local target = rename and pane.profile or nil
+        StaticPopupDialogs["KAMIUI_CONSUMABLE_PROFILE_NAME"] = {
+            text = rename and "Rename consumable profile" or "New consumable profile",
+            button1 = "Save", button2 = "Cancel", hasEditBox = true,
+            maxLetters = 40, timeout = 0, whileDead = true, hideOnEscape = true,
+            OnShow = function(self)
+                local edit = self.EditBox or self.editBox
+                edit:SetText(target and target.label or "")
+                edit:SetFocus()
+                edit:HighlightText()
+            end,
+            OnAccept = function(self)
+                local edit = self.EditBox or self.editBox
+                local name = ProfileName(edit:GetText(), target)
+                if not name then
+                    UI:Print("Profile name must be nonempty and unique.")
+                    return
+                end
+                if target then
+                    target.label = name
+                    pane.profile = target
+                else
+                    pane.profile = { label = name, selected = {} }
+                    db.profiles[#db.profiles + 1] = pane.profile
+                end
+                RefreshProfile()
+            end,
+        }
+        StaticPopup_Show("KAMIUI_CONSUMABLE_PROFILE_NAME")
+    end
+    local function Action(label, width, anchor, click)
+        local action = CreateFrame("Button", nil, pane)
+        action:SetSize(width, 23)
+        action:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+        Components:StyleButton(action, { metallic = true, text = label })
+        action:SetScript("OnClick", click)
+        return action
+    end
+    pane.newProfile = Action("New", 48, button, function() OpenNameDialog(false) end)
+    pane.renameProfile = Action("Rename", 62, pane.newProfile, function() OpenNameDialog(true) end)
+    pane.deleteProfile = Action("X", 23, pane.renameProfile, function()
+        local target = pane.profile
+        if not target then return end
+        StaticPopupDialogs["KAMIUI_CONSUMABLE_PROFILE_DELETE"] = {
+            text = "Delete consumable profile %s?",
+            button1 = "Delete", button2 = "Cancel",
+            timeout = 0, whileDead = true, hideOnEscape = true,
+            OnAccept = function()
+                for index, profile in ipairs(db.profiles) do
+                    if profile == target then table.remove(db.profiles, index) break end
+                end
+                if pane.profile == target then pane.profile = db.profiles[1] end
+                RefreshProfile()
+            end,
+        }
+        StaticPopup_Show("KAMIUI_CONSUMABLE_PROFILE_DELETE", target.label)
+    end)
     local hint = CreateLabel(pane, 10, Palette.muted)
     hint:SetPoint("RIGHT", pane, "TOPRIGHT", 0, -12)
     hint:SetText("Click to select  |  Orange: overlap")
