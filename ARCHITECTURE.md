@@ -34,7 +34,16 @@ supplies names, icons, tooltips and current-character bag counts.
 Only explicit alternatives are automatically replaced; uncertain overlaps
 and partial conflicts are advisory. Totals estimate the maximum modeled
 stat per buff layer and sum across layers, not actual aura application or
-class-buff overwrite behavior.
+class-buff overwrite behavior. Scroll stats, short potion bonuses and
+conditional Natural flask bonuses are excluded from totals. Core can
+return either full display groups or fixed-column continuation rows;
+both use the same persistent item IDs. The expanded reference catalogue
+uses WoW Forever client item data (including ForeverDB build
+1.60.1.71619 and Wowhead's Forever item records and consumables guide).
+Item existence in client data is not proof of current-phase obtainability.
+Major Troll's Blood Elixir is intentionally omitted pending Zandalar.
+Sources: https://foreverdb.net/consumables and
+https://www.wowhead.com/forever/guide/consumables-elixirs-stacking-overview-guide.
 
 ## Character data
 

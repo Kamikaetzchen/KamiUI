@@ -726,16 +726,26 @@ The fourth Account tab, Consumables, uses a shared metallic profile
 dropdown with New, Rename and confirmed Delete actions. All profiles show
  the same catalogue, sorted by the row stat descending with extra bonuses
  breaking ties; non-stat groups retain catalogue order. New profiles start empty.
-Show each stat or buff group on a scrollable row with alternatives side
-by side, 32-unit item icons, native tooltips and wrapped names. Overlay
-current-character bag counts (red zero, unknown if unavailable) on icons.
+Show each stat or buff group in five fixed-width columns on 30-unit
+scrollable rows, with 24-unit item icons, native tooltips and wrapped
+names. Thirteen rows fit the existing window. Longer categories wrap
+to continuation rows without repeating the category label; alternating
+category shading and a one-unit separator at category boundaries keep
+continuations visually grouped. Food is a separate category, with compact
+stat captions beneath the item names; scrolls and selected situational
+items can also have short effect captions. Overlay current-character
+bag counts (red zero, unknown if unavailable) on icons.
 Click to toggle the item; all its appearances share one selection. Green
 indicates selected, muted indicates a replaceable alternative, and orange
 indicates a possible overlap. Keep partial or uncertain conflicts selected
 and explain them in tooltips. Store the last profile and each profile's
 selections account-wide. Show estimated bonuses and incomplete/overlap
 status below the rows. No live buff tracking, price optimization or
-weapon-hand assignment. The initial catalogue is not exhaustive.
+weapon-hand assignment. Potions are selectable together despite the shared
+cooldown; all flasks are exclusive, with classic flasks preceding the four
+Natural flasks. Well Fed food, alcohol and Dragonbreath Chili use separate
+layers. Natural flasks' conditional raid-zone bonuses are explained in
+tooltips, not included in the global estimate. The catalogue is not exhaustive.
 
 ### Expand and collapse controls
 

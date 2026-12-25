@@ -3,6 +3,8 @@ local noop = function() end
 local function widget()
     local w = {
         SetText = function(self, text) self.text = text end,
+        SetHeight = function(self, height) self.height = height end,
+        SetWidth = function(self, width) self.width = width end,
         SetShown = function(self, shown) self.shown = shown end,
         Hide = function(self) self.shown = false end,
         Show = function(self) self.shown = true end,
@@ -13,6 +15,7 @@ local function widget()
         if key == "CreateFontString" or key == "CreateTexture" then
             return widget
         end
+        if key == "profile" then return nil end
         return noop
     end })
 end
@@ -27,7 +30,11 @@ KamiUI = {
         StyleButton = noop,
         RefreshDropdown = noop,
         CreateDropdown = function(self, parent, options) return options end,
-        CreateItemDisplayButton = function() return widget() end,
+        CreateItemDisplayButton = function(_, _, options)
+            local w = widget()
+            w.size = options.size
+            return w
+        end,
         SetItemSlotData = function(self, button, data) button.data = data end,
         SetItemSlotFrameColor = noop,
         SetTabState = function(self, tab, active) tab.active = active end,
@@ -43,6 +50,61 @@ local rows = data:GetRows()
 local strength
 for _, row in ipairs(rows) do if row.label == "Strength" then strength = row.items end end
 assert(strength[1] == 12451 and strength[2] == 250351 and strength[3] == 9206)
+-- Every catalogue item is reachable exactly once in the ordered list.
+local seen = {}
+for _, id in ipairs(data.itemOrder) do
+    assert(data.items[id] and not seen[id])
+    seen[id] = true
+end
+for id in pairs(data.items) do assert(seen[id]) end
+local flattened = data:GetRows(5)
+local groupIndex, groupsSeen = 1, 0
+for i, row in ipairs(flattened) do
+    assert(#row.items > 0 and #row.items <= 5)
+    if row.start then
+        groupsSeen = groupsSeen + 1
+        groupIndex = 1
+        assert(row.label == rows[groupsSeen].label)
+    else
+        assert(row.label == "" and row.group == flattened[i-1].group)
+        assert(#flattened[i-1].items == 5)
+    end
+    for _, id in ipairs(row.items) do
+        assert(id == rows[groupsSeen].items[groupIndex])
+        groupIndex = groupIndex + 1
+    end
+    if not flattened[i+1] or flattened[i+1].start then
+        assert(groupIndex - 1 == #rows[groupsSeen].items)
+    end
+end
+assert(groupsSeen == #rows)
+assert(#data:GetRows(5) > #rows)
+assert(data:GetDetail(data.items[13934]) == "+40 AP")
+assert(data:GetDetail(data.items[250081]) == "+20 STA")
+assert(data:GetConflict(10308, 250328) == "unknown")
+assert(data:GetConflict(3826, 250336) == "unknown")
+assert(data:GetConflict(250335, 250329) == "unknown")
+local loadout = {}
+data:Toggle(loadout, 13510)
+data:Toggle(loadout, 250335)
+local combined = data:Summarize(loadout)
+assert(combined.health == 1600)
+data:Toggle(loadout, 274274)
+assert(not loadout[13510] and loadout[274274])
+local _, _, _, incomplete = data:Summarize(loadout)
+assert(incomplete) -- conditional Natural flask effects not totaled
+data:Toggle(loadout, 250081)
+data:Toggle(loadout, 21151)
+data:Toggle(loadout, 12217)
+assert(loadout[250081] and loadout[21151] and loadout[12217])
+data:Toggle(loadout, 250070)
+assert(not loadout[250081] and loadout[250070] and loadout[21151])
+data:Toggle(loadout, 250943)
+data:Toggle(loadout, 13446)
+assert(loadout[250943] and loadout[13446])
+assert(data:GetConflict(250943, 13446) == "cooldown")
+assert(not data.items[20004]) -- Major Troll's Blood intentionally omitted
+
 local selected = {}
 data:Toggle(selected, 13452)
 data:Toggle(selected, 9187)
@@ -98,6 +160,14 @@ local function newPane()
 end
 local pane = newPane()
 assert(not pane.profile)
+assert(#pane.rows == 13)
+for index, row in ipairs(pane.rows) do
+    assert(row.height == 30 and #row.cells == 5)
+    for _, cell in ipairs(row.cells) do
+        assert(cell.height == 30 and cell.icon.size == 24)
+    end
+    assert(row.separator.shown == (index > 1 and flattened[index].start))
+end
 StaticPopupDialogs = {}
 StaticPopup_Show = noop
 local function createProfile(name)
@@ -135,7 +205,15 @@ assert(not cellsFor(250328)[1].selected.shown)
 pane.dropdown.onSelect(cat)
 assert(cellsFor(250328)[1].selected.shown)
 pane:OnMouseWheel(-100)
-assert(pane.offset == math.max(0, #data:GetRows() - #pane.rows))
+assert(pane.offset == math.max(0, #data:GetRows(5) - #pane.rows))
+for index, row in ipairs(pane.rows) do
+    local expected = flattened[pane.offset + index]
+    assert(row.label.text == expected.label)
+    assert(row.separator.shown == (index > 1 and expected.start))
+    for column, cell in ipairs(row.cells) do
+        assert(cell.shown == (expected.items[column] ~= nil))
+    end
+end
 pane = newPane()
 assert(pane.profile == cat and cellsFor(250328)[1].selected.shown)
 module:SetPage("gold")

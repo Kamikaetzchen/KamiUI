@@ -388,7 +388,13 @@ They do not require reopening completed design or implementation work.
   replacement and uncertain overlap warnings. Verify mixed elixirs
   (especially Cunning, Ferocity, Grizzly and Sages), scrolls, class-buff
   overwrite and weapon-hand rules before making stronger stacking claims.
-  Expand the catalogue after owner feedback, including spell schools.
+  Expanded catalogue includes health/health regeneration, spell schools,
+  healing, flasks (including Natural variants), Blasted Lands, food,
+  scrolls, potions, recovery and utility. Verify item availability
+  and current tooltips on the live realm, especially phase-dependent
+  items and weapon enhancements. Major Troll's Blood remains excluded.
+  Verify 24-unit icons, 30-unit rows, five aligned columns, category
+  separators/continuation shading, scrolling and effect captions in-game.
   No live buff monitoring or automatic AH-price optimization is planned.
 - [ ] Account: verify account-wide AH valuation and tooltip binding counts
   after refreshing each character's equipment, bags and bank. Owner

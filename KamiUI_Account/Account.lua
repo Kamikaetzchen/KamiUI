@@ -1058,8 +1058,10 @@ local function RenderGoldHistory()
             math.min(#dates, pane.offset + GOLD_HISTORY_ROWS), #dates))
 end
 
-local CONSUMABLE_ROWS = 8
-local CONSUMABLE_ROW_HEIGHT = 46
+local CONSUMABLE_ROWS = 13
+local CONSUMABLE_ROW_HEIGHT = 30
+local CONSUMABLE_COLUMNS = 5
+local CONSUMABLE_ICON_SIZE = 24
 local CONSUMABLE_LABEL_WIDTH = 106
 local CONSUMABLE_SELECTED = { 0.25, 0.90, 0.40 }
 local CONSUMABLE_WARNING = { 1, 0.72, 0.27 }
@@ -1110,7 +1112,7 @@ local function RenderConsumables()
     local pane = Module.frame.consumablesPane
     local catalogue = UI.Consumables
     local selected = GetConsumableSelection(pane.profile)
-    local groups = catalogue:GetRows()
+    local groups = catalogue:GetRows(CONSUMABLE_COLUMNS)
     pane.offset = math.min(pane.offset,
         math.max(0, #groups - #pane.rows))
     local cache = {}
@@ -1120,9 +1122,11 @@ local function RenderConsumables()
         row:SetShown(group ~= nil)
         if group then
             row.label:SetText(group.label)
-            local columns = math.max(4, #group.items)
+            row.separator:SetShown(group.start and index > 1)
+            row.background:SetColorTexture(1, 1, 1,
+                group.groupIndex % 2 == 0 and 0.045 or 0)
             local cellWidth = math.floor((WIDTH - 2 * INSET
-                - CONSUMABLE_LABEL_WIDTH) / columns)
+                - CONSUMABLE_LABEL_WIDTH) / CONSUMABLE_COLUMNS)
             for column, cell in ipairs(row.cells) do
                 local id = group.items[column]
                 cell.itemID = id
@@ -1161,10 +1165,26 @@ local function RenderConsumables()
                     cell:SetPoint("LEFT", row, "LEFT",
                         CONSUMABLE_LABEL_WIDTH + (column - 1) * cellWidth, 0)
                     cell.name:SetText(data.name)
+                    local detail = catalogue:GetDetail(item)
+                    cell.detail:SetText(detail or "")
+                    cell.detail:SetShown(detail ~= nil)
+                    cell.name:ClearAllPoints()
+                    if detail then
+                        cell.name:SetPoint("TOPLEFT", cell.icon, "TOPRIGHT", 4, 1)
+                        cell.name:SetPoint("TOPRIGHT", cell, "TOPRIGHT", -2, -2)
+                        cell.name:SetHeight(18)
+                        cell.name:SetFont("Fonts\\FRIZQT__.TTF", 9, "OUTLINE")
+                    else
+                        cell.name:SetPoint("LEFT", cell.icon, "RIGHT", 4, 0)
+                        cell.name:SetPoint("RIGHT", cell, "RIGHT", -2, 0)
+                        cell.name:SetHeight(CONSUMABLE_ROW_HEIGHT - 2)
+                        cell.name:SetFont("Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
+                    end
                     local color = active and CONSUMABLE_SELECTED
                         or blocked and Palette.muted
                         or uncertain and CONSUMABLE_WARNING or Palette.text
                     Styles:SetTextColor(cell.name, color)
+                    Styles:SetTextColor(cell.detail, active and CONSUMABLE_SELECTED or Palette.muted)
                     local count = data.count
                     Components:SetItemSlotData(cell.icon, {
                         itemID = id, link = data.link,
@@ -1203,7 +1223,7 @@ local function RenderConsumables()
     Styles:SetTextColor(pane.status,
         (warnings > 0 or incomplete) and CONSUMABLE_WARNING or Palette.muted)
     pane.pageLabel:SetText(#groups == 0 and "No groups"
-        or string.format("%d-%d / %d groups", pane.offset + 1,
+        or string.format("%d-%d / %d rows", pane.offset + 1,
             math.min(pane.offset + #pane.rows, #groups), #groups))
 end
 
@@ -1612,10 +1632,6 @@ local function CreateConsumablesPane(frame)
     for _, profile in ipairs(db.profiles) do
         if profile.label == db.activeProfile then pane.profile = profile end
     end
-    local maxOptions = 1
-    for _, group in ipairs(catalogue:GetRows()) do
-        maxOptions = math.max(maxOptions, #group.items)
-    end
     pane.offset = 0
     pane.rows = {}
     frame.consumablesPane = pane
@@ -1753,10 +1769,14 @@ local function CreateConsumablesPane(frame)
         local y = -32 - (index - 1) * CONSUMABLE_ROW_HEIGHT
         row:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, y)
         row:SetPoint("TOPRIGHT", pane, "TOPRIGHT", 0, y)
-        row:SetHeight(CONSUMABLE_ROW_HEIGHT - 2)
-        local bg = row:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints()
-        bg:SetColorTexture(1, 1, 1, index % 2 == 0 and 0.04 or 0)
+        row:SetHeight(CONSUMABLE_ROW_HEIGHT)
+        row.background = row:CreateTexture(nil, "BACKGROUND")
+        row.background:SetAllPoints()
+        row.separator = row:CreateTexture(nil, "OVERLAY")
+        row.separator:SetPoint("TOPLEFT", row, "TOPLEFT")
+        row.separator:SetPoint("TOPRIGHT", row, "TOPRIGHT")
+        row.separator:SetHeight(1)
+        row.separator:SetColorTexture(0.55, 0.55, 0.58, 0.55)
         row.label = CreateLabel(row, 11, Palette.gold)
         row.label:SetPoint("LEFT", row, "LEFT", 3, 0)
         row.label:SetWidth(CONSUMABLE_LABEL_WIDTH - 8)
@@ -1764,12 +1784,12 @@ local function CreateConsumablesPane(frame)
         row.label:SetWordWrap(true)
         row.cells = {}
 
-        for column = 1, maxOptions do
+        for column = 1, CONSUMABLE_COLUMNS do
             local cell = CreateFrame("Button", nil, row)
-            cell:SetHeight(CONSUMABLE_ROW_HEIGHT - 2)
+            cell:SetHeight(CONSUMABLE_ROW_HEIGHT)
             cell:RegisterForClicks("LeftButtonUp")
             cell.icon = Components:CreateItemDisplayButton(cell, {
-                size = 32, metallic = true, count = true,
+                size = CONSUMABLE_ICON_SIZE, metallic = true, count = true,
             })
             cell.icon:SetPoint("LEFT", cell, "LEFT", 2, 0)
             cell.name = CreateLabel(cell, 10)
@@ -1777,7 +1797,13 @@ local function CreateConsumablesPane(frame)
             cell.name:SetPoint("RIGHT", cell, "RIGHT", -2, 0)
             cell.name:SetJustifyH("LEFT")
             cell.name:SetWordWrap(true)
-            if cell.name.SetMaxLines then cell.name:SetMaxLines(3) end
+            if cell.name.SetMaxLines then cell.name:SetMaxLines(2) end
+            cell.detail = CreateLabel(cell, 9, Palette.muted)
+            cell.detail:SetPoint("BOTTOMLEFT", cell.icon, "BOTTOMRIGHT", 4, -1)
+            cell.detail:SetPoint("BOTTOMRIGHT", cell, "BOTTOMRIGHT", -2, 1)
+            cell.detail:SetJustifyH("LEFT")
+            cell.detail:SetWordWrap(false)
+            if cell.detail.SetMaxLines then cell.detail:SetMaxLines(1) end
 
             cell.selected = cell:CreateTexture(nil, "BACKGROUND")
             cell.selected:SetAllPoints()
@@ -1825,10 +1851,11 @@ local function CreateConsumablesPane(frame)
     summaryLabel:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 3, 37)
     summaryLabel:SetText("Estimated buff bonuses")
     pane.summary = CreateLabel(pane, 11)
-    pane.summary:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 3, 18)
-    pane.summary:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -3, 18)
+    pane.summary:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 3, 5)
+    pane.summary:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -3, 5)
     pane.summary:SetJustifyH("LEFT")
-    pane.summary:SetWordWrap(false)
+    pane.summary:SetWordWrap(true)
+    if pane.summary.SetMaxLines then pane.summary:SetMaxLines(2) end
     pane.status = CreateLabel(pane, 10, Palette.muted)
     pane.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", INSET, INSET)
     pane.pageLabel = CreateLabel(pane, 10, Palette.muted)
