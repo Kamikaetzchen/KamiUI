@@ -6,6 +6,33 @@ Track outstanding work only. See DESIGN.md, ARCHITECTURE.md, module
 documentation and Git history for implemented behavior and decisions.
 A planned test is not a confirmed bug.
 
+## GearScore interoperability and shared Inspect service
+
+- [ ] Investigate the installed Forever GearScore addon's exact version,
+  source and license (candidate: https://github.com/EfkaBz/GearScore-Forever).
+  Verify its formula, quality/slot weights, class-specific rules, rounding,
+  incomplete equipment handling and addon-message protocol (prefix,
+  payload, channels, identity, request/response and sharing behavior).
+- [ ] Extract the existing Tooltips Inspect scheduler and player-data cache
+  into Core, preserving Spec/Item Level behavior, external NotifyInspect
+  detection, throttling, GUID validation and native Inspect compatibility.
+  Coordinate requests, INSPECT_READY, timeouts and ClearInspectPlayer;
+  avoid redundant inspections and keep cached data provenance/freshness.
+- [ ] Add an optional standalone KamiUI_GearScore module using the shared
+  Core service. Match the reference addon's scores and receive compatible
+  shared GearScore/Item Level/Spec data; support optional outbound sharing.
+  Reuse sufficiently fresh shared data without inspecting where appropriate.
+  Treat remote data as unverified, validate payloads and rate-limit messages.
+- [ ] Integrate GearScore into player tooltips, own character/native inspect
+  views and the native LFG/Group Finder where supported, without requiring
+  Tooltips to be enabled. Keep ItemRating independent and unchanged.
+- [ ] Validate against the reference addon with identical gear, mixed-addon
+  groups, sharing disabled, stale/missing data, cross-realm identity,
+  reload, combat, native Inspect and rapid mouseover. A/B test with the
+  external GearScore addon enabled/disabled. The earlier raid-frame tooltip
+  issue predates its installation; do not assume it has the same root cause.
+  Goal: replace the external addon without losing interoperability.
+
 ## Dark-metallic design
 
 - [ ] Design and roll out the remaining HUD modules in focused iterations:
