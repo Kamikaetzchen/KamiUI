@@ -78,11 +78,11 @@ local Catalogue = {
         [249870] = Entry("Sage's Tea", {"food"}, "food", { heal = 44 }),
         [10309] = Entry("Scroll of Agility IV", {"scroll"}, "scroll", nil,
             "Overlaps Agility buffs; stacking unverified; not totaled.", "+17 AGI"),
-        [12404] = Entry("Dense Sharpening Stone", {"weapon"}, "weapon"),
-        [12643] = Entry("Dense Weightstone", {"weapon"}, "weapon"),
-        [18262] = Entry("Elemental Sharpening Stone", {"weapon"}, "weapon"),
-        [20749] = Entry("Brilliant Wizard Oil", {"weapon"}, "weapon"),
-        [20748] = Entry("Brilliant Mana Oil", {"weapon"}, "weapon"),
+        [12404] = Entry("Dense Sharpening Stone", {"weapon"}, "weapon", { weaponDamage = 8 }),
+        [12643] = Entry("Dense Weightstone", {"weapon"}, "weapon", { weaponDamage = 8 }),
+        [18262] = Entry("Elemental Sharpening Stone", {"weapon"}, "weapon", { meleeCrit = 2 }),
+        [20749] = Entry("Brilliant Wizard Oil", {"weapon"}, "weapon", { spell = 36, spellCrit = 1 }),
+        [20748] = Entry("Brilliant Mana Oil", {"weapon"}, "weapon", { heal = 30, mp5 = 15 }),
         [13444] = Entry("Major Mana Potion", {"potions"}, "potions"),
         [13446] = Entry("Major Healing Potion", {"potions"}, "potions"),
         [12662] = Entry("Demonic Rune", {"runes"}, "runes"),
@@ -120,13 +120,13 @@ local Catalogue = {
         [13506] = Entry("Flask of Petrification", {"flask"}, "flask",
             nil, "Short effect; not totaled."),
         [274273] = Entry("Flask of Natural Accuracy", {"flask"}, "flask",
-            { sta = 30 }, "Additional 2% hit only in Hyjal, Hyjal Summit and Barrow Deeps; not totaled."),
+            { sta = 30, hit = 2 }, "Additional 2% hit only in Hyjal, Hyjal Summit and Barrow Deeps; included when selected."),
         [274274] = Entry("Flask of Natural Aggression", {"flask"}, "flask",
-            { sta = 30 }, "Additional 2% crit only in Hyjal, Hyjal Summit and Barrow Deeps; not totaled."),
+            { sta = 30, crit = 2 }, "Additional 2% crit only in Hyjal, Hyjal Summit and Barrow Deeps; included when selected."),
         [274275] = Entry("Flask of Natural Precision", {"flask"}, "flask",
-            { sta = 30 }, "Additional 2% dodge/parry reduction only in Hyjal, Hyjal Summit and Barrow Deeps; not totaled."),
+            { sta = 30, expertise = 2 }, "Additional 2% dodge/parry reduction only in Hyjal, Hyjal Summit and Barrow Deeps; included when selected."),
         [274276] = Entry("Flask of Natural Swiftness", {"flask"}, "flask",
-            { sta = 30 }, "Additional 2% haste only in Hyjal, Hyjal Summit and Barrow Deeps; not totaled."),
+            { sta = 30, haste = 2 }, "Additional 2% haste only in Hyjal, Hyjal Summit and Barrow Deeps; included when selected."),
         [8411] = Entry("Lung Juice Cocktail", {"blasted"}, "blasted",
             { sta = 25 }),
         [8423] = Entry("Cerebral Cortex Compound", {"blasted"}, "blasted",
@@ -162,8 +162,8 @@ local Catalogue = {
             nil, "Overlaps Divine Spirit; stacking unverified; not totaled.", "+15 SPI"),
         [10305] = Entry("Scroll of Protection IV", {"scroll"}, "scroll",
             nil, "Armor buff stacking unverified; not totaled.", "+240 Armor"),
-        [20750] = Entry("Wizard Oil", {"weapon"}, "weapon"),
-        [20747] = Entry("Lesser Mana Oil", {"weapon"}, "weapon"),
+        [20750] = Entry("Wizard Oil", {"weapon"}, "weapon", { spell = 24 }),
+        [20747] = Entry("Lesser Mana Oil", {"weapon"}, "weapon", { mp5 = 8 }),
         [250943] = Entry("Major Frenzy Potion", {"potions"}, "potions",
             nil, nil, "+80 AP"),
         [250937] = Entry("Major Spellblasting Potion", {"potions"}, "potions",
@@ -236,7 +236,8 @@ local Catalogue = {
     },
     statOrder = {
         {"agi", "AGI"}, {"str", "STR"}, {"sta", "STA"}, {"int", "INT"},
-        {"spi", "SPI"}, {"crit", "Crit", "%"}, {"ap", "AP"},
+        {"spi", "SPI"}, {"crit", "Crit", "%"}, {"meleeCrit", "Melee Crit", "%"}, {"spellCrit", "Spell Crit", "%"},
+        {"hit", "Hit", "%"}, {"expertise", "Dodge/Parry reduction", "%"}, {"haste", "Haste", "%"}, {"weaponDamage", "Weapon dmg"}, {"ap", "AP"},
         {"armor", "Armor"}, {"physical", "Physical dmg"}, {"spell", "SP"}, {"heal", "Healing"},
         {"mp5", "MP5"}, {"hp5", "HP5"}, {"health", "HP"}, {"mana", "Mana"},
         {"nature", "Nature SP"}, {"holy", "Holy SP"}, {"shadow", "Shadow SP"},
@@ -380,7 +381,7 @@ end
 
 -- This is an estimate of modeled long-duration buffs, not a simulator of
 -- aura application order. Same-layer bonuses use the largest value.
--- Unmodeled effects (e.g. scrolls and weapon enhancements) are flagged.
+-- Unmodeled effects (e.g. scrolls) are flagged. Weapon bonuses estimate one enhancement per stat.
 function Catalogue:Summarize(selected)
     local totals, layers, chosen = {}, {}, {}
     local warnings, incomplete = 0, false
@@ -395,9 +396,6 @@ function Catalogue:Summarize(selected)
                 end
             end
             chosen[#chosen + 1] = id
-            if id >= 274273 and id <= 274276 then
-                incomplete = true
-            end
             if item.stats then
                 local layer = layers[item.layer] or {}
                 layers[item.layer] = layer
