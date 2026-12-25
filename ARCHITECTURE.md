@@ -9,6 +9,7 @@ It consists of a shared core and separate `KamiUI_*` addons. Consult
 | Path under KamiUI/ | Responsibility |
 | --- | --- |
 | Core.lua | Shared utilities, safe API access, character profiles and databases |
+| Consumables.lua | Shared static consumable catalogue and ordered role profiles (item ID references) |
 | CharacterIdentity.lua | Player GUID lookup and session cache |
 | Media.lua | Shared texture paths and media helpers |
 | Palette.lua | Central semantic colors and opacity values |
@@ -23,6 +24,11 @@ It consists of a shared core and separate `KamiUI_*` addons. Consult
 Feature addons should use the existing core APIs rather than reproduce them.
 Read current implementations before extending them. Keep style, content,
 layout and secure behavior separate.
+
+Consumables are static reference data, not SavedVariables. Account owns the
+profile selection and presentation; item IDs are shared across roles and
+native item information supplies names, icons and tooltips when available.
+The initial profiles are examples, not verified compatible buff stacks.
 
 ## Character data
 

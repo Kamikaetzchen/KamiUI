@@ -6,8 +6,8 @@ additional dependencies, optional integrations and current versions.
 
 | Addon | Scope |
 | --- | --- |
-| KamiUI | Shared utilities, character identity, UI components, media, events and scheduling |
-| KamiUI_Account | Account-wide character overview, XP, item level, gold, professions, Bags/Bank shortcuts, item finder and Aux AH valuation; daily account gold OHLC history |
+| KamiUI | Shared utilities, character identity, UI components, media, events, scheduling and consumable catalogue |
+| KamiUI_Account | Account-wide character overview, XP, item level, gold, professions, Bags/Bank shortcuts, item finder and Aux AH valuation; daily account gold OHLC history and role-based Consumables reference |
 | KamiUI_ActionBars | Action bars, pet/stance bars, micro menu and bag bar |
 | KamiUI_Auras | Player/target buffs and debuffs |
 | [KamiUI_Auctions](KamiUI_Auctions/README.md) | AH Browse, item detail and commodity price tiers, player-initiated buyouts, local autocomplete, full-scan observations and price History; integrated single-commodity sniper with Strict toggle and optional purchase debug; manual Sell posting, sellable inventory list and pricing warnings; active/sold owned auctions with delivery countdown, account-wide Wishlist with price/expiry reminders; cancellation planned |

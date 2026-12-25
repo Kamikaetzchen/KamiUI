@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: KamiUI - Account
-## Notes: Account-wide character overview and item finder
+## Notes: Account-wide character overview, item finder and consumables
 ## Author: Kami Katze
-## Version: 0.4.3
+## Version: 0.5.0
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## RequiredDeps: KamiUI, KamiUI_Characters, KamiUI_Bags
 ## OptionalDeps: KamiUI_Professions, KamiUI_InfoPanel, auxForever

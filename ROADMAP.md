@@ -380,6 +380,12 @@ They do not require reopening completed design or implementation work.
   Items layout. The owner confirmed the corrected Bank icon
   and shortcut toggle behavior; different targets must still switch
   directly.
+- [ ] Account: validate the Consumables preview (all five profile switches,
+  item cache loading, native tooltips, scrolling, tab layout and dropdown
+  closing). Review the in-game layout with the owner before expanding the
+  catalogue; verify Forever-specific items, stacking and conflicts with
+  class buffs, alternatives and possible spell-school distinctions.
+  No live buff monitoring is planned.
 - [ ] Account: verify account-wide AH valuation and tooltip binding counts
   after refreshing each character's equipment, bags and bank. Owner
   confirmed a plausible AH total with one bank still unrefreshed. Test

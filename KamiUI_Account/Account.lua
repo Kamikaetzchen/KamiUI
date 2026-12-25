@@ -1058,6 +1058,41 @@ local function RenderGoldHistory()
             math.min(#dates, pane.offset + GOLD_HISTORY_ROWS), #dates))
 end
 
+local CONSUMABLE_ROWS = 11
+local CONSUMABLE_ROW_HEIGHT = 36
+
+local function RenderConsumables()
+    local pane = Module.frame.consumablesPane
+    local items = pane.profile.items
+    pane.offset = math.min(pane.offset,
+        math.max(0, #items - #pane.rows))
+
+    for index, row in ipairs(pane.rows) do
+        local itemID = items[pane.offset + index]
+        local item = itemID and UI.Consumables.items[itemID]
+        row:SetShown(item ~= nil)
+        if item then
+            local name, link, quality, _, _, _, _, _, _, icon =
+                GetItemInfo(itemID)
+            if not icon and C_Item and C_Item.GetItemIconByID then
+                icon = C_Item.GetItemIconByID(itemID)
+            end
+            row.name:SetText(name or item.name)
+            row.category:SetText(item.category)
+            Components:SetItemSlotData(row.icon, {
+                itemID = itemID,
+                link = link,
+                quality = quality,
+                icon = icon or 134400,
+            })
+        end
+    end
+
+    pane.pageLabel:SetText(#items == 0 and "No items"
+        or string.format("%d-%d / %d items", pane.offset + 1,
+            math.min(pane.offset + #pane.rows, #items), #items))
+end
+
 function Module:RefreshCharacterRows()
     if self.frame and self.frame:IsShown()
         and self.frame.charactersPane:IsShown() then
@@ -1071,17 +1106,21 @@ function Module:Refresh()
     RenderCharacters()
     RenderItems()
     RenderGoldHistory()
+    if self.frame.page == "consumables" then
+        RenderConsumables()
+    end
 end
 
 function Module:SetPage(page)
     if not self.frame then return end
     if page ~= "characters" and page ~= "items"
-        and page ~= "gold" then return end
+        and page ~= "gold" and page ~= "consumables" then return end
 
     self.frame.page = page
     self.frame.charactersPane:SetShown(page == "characters")
     self.frame.itemsPane:SetShown(page == "items")
     self.frame.goldPane:SetShown(page == "gold")
+    self.frame.consumablesPane:SetShown(page == "consumables")
     for _, tab in ipairs(self.frame.tabs) do
         Components:SetTabState(tab, tab.page == page, true)
     end
@@ -1089,6 +1128,8 @@ function Module:SetPage(page)
         RenderCharacters()
     elseif page == "gold" then
         RenderGoldHistory()
+    elseif page == "consumables" then
+        RenderConsumables()
     else
         self.allItems, self.itemValuation = BuildItems()
         RenderItems()
@@ -1447,6 +1488,91 @@ local function CreateGoldPane(frame)
         -INSET, INSET)
 end
 
+local function CreateConsumablesPane(frame)
+    local pane = CreateFrame("Frame", nil, frame)
+    pane:SetPoint("TOPLEFT", frame, "TOPLEFT", INSET, -CONTENT_TOP)
+    pane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -INSET, 26)
+    pane.profile = UI.Consumables.profiles[1]
+    pane.offset = 0
+    pane.rows = {}
+    frame.consumablesPane = pane
+
+    local profileLabel = CreateLabel(pane, 11)
+    profileLabel:SetPoint("LEFT", pane, "TOPLEFT", 0, -12)
+    profileLabel:SetText("Profile")
+
+    local button = CreateFrame("Button", nil, pane)
+    button:SetSize(150, 23)
+    button:SetPoint("LEFT", profileLabel, "RIGHT", 6, 0)
+    Components:StyleButton(button, { metallic = true, text = " " })
+    pane.dropdown = Components:CreateDropdown(pane, {
+        button = button,
+        metallicMenu = true,
+        menuParent = frame,
+        closeWith = pane,
+        menuFrameStrata = "DIALOG",
+        minWidth = 150,
+        rowHeight = 22,
+        getEntries = function() return UI.Consumables.profiles end,
+        getText = function(profile) return profile.label end,
+        getButtonText = function() return pane.profile.label end,
+        isSelected = function(profile) return profile == pane.profile end,
+        onSelect = function(profile)
+            pane.profile = profile
+            pane.offset = 0
+            RenderConsumables()
+        end,
+    })
+
+    local hint = CreateLabel(pane, 10, Palette.muted)
+    hint:SetPoint("RIGHT", pane, "TOPRIGHT", 0, -12)
+    hint:SetText("Example items - stacking not verified")
+
+    local itemHeading = CreateLabel(pane, 11, Palette.gold)
+    itemHeading:SetPoint("TOPLEFT", pane, "TOPLEFT", 40, -36)
+    itemHeading:SetText("Item")
+    local typeHeading = CreateLabel(pane, 11, Palette.gold)
+    typeHeading:SetPoint("TOPRIGHT", pane, "TOPRIGHT", -4, -36)
+    typeHeading:SetText("Type")
+
+    for index = 1, CONSUMABLE_ROWS do
+        local row = CreateFrame("Frame", nil, pane)
+        local y = -52 - (index - 1) * CONSUMABLE_ROW_HEIGHT
+        row:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, y)
+        row:SetPoint("TOPRIGHT", pane, "TOPRIGHT", 0, y)
+        row:SetHeight(CONSUMABLE_ROW_HEIGHT - 2)
+
+        local background = row:CreateTexture(nil, "BACKGROUND")
+        background:SetAllPoints()
+        background:SetColorTexture(1, 1, 1, index % 2 == 0 and 0.04 or 0)
+
+        row.icon = Components:CreateItemDisplayButton(row, {
+            size = 32,
+            metallic = true,
+            count = false,
+        })
+        row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
+        row.name = CreateLabel(row, 12)
+        row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+        row.name:SetPoint("RIGHT", row, "RIGHT", -170, 0)
+        row.name:SetJustifyH("LEFT")
+        row.name:SetWordWrap(false)
+        row.category = CreateLabel(row, 11, Palette.muted)
+        row.category:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        row:Hide()
+        pane.rows[index] = row
+    end
+
+    pane.pageLabel = CreateLabel(pane, 10, Palette.muted)
+    pane.pageLabel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT",
+        -INSET, INSET)
+    pane:EnableMouseWheel(true)
+    pane:SetScript("OnMouseWheel", function(_, delta)
+        pane.offset = math.max(0, pane.offset - delta * 2)
+        RenderConsumables()
+    end)
+end
+
 local function CreateAccountFrame()
     local frame, header = Components:CreateWindow("KamiUIAccountFrame", {
         metallic = true,
@@ -1473,12 +1599,14 @@ local function CreateAccountFrame()
     CreateCharactersPane(frame)
     CreateItemsPane(frame)
     CreateGoldPane(frame)
+    CreateConsumablesPane(frame)
 
     frame.tabs = {}
     for index, definition in ipairs({
         { label = "Characters", page = "characters" },
         { label = "Items", page = "items" },
         { label = "Gold", page = "gold" },
+        { label = "Consumables", page = "consumables" },
     }) do
         local tab = Components:CreateTab(frame, {
             metallic = true,

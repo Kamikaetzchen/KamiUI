@@ -722,6 +722,13 @@ actual saved binding counts (bound, unbound, unknown). An item icon
 can represent several differently bound copies; do not overwrite
 the native bind-type line or claim they share a single bind status.
 
+The fourth Account tab, Consumables, uses a shared metallic profile
+dropdown (Melee DPS, Ranged DPS, Caster DPS, Tank, Healer in that order).
+Show a compact scrollable reference list with 32-unit item icons, native
+item tooltips, names and right-aligned types. Initial profiles contain
+example items, explicitly not verified compatible stacks. No character
+selection, buff tracking or price/ownership columns in this preview.
+
 ### Expand and collapse controls
 
 Use the shared chamfered square plus/minus alpha textures for category
