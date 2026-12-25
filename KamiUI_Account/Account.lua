@@ -1073,7 +1073,7 @@ local function RenderConsumables()
         row:SetShown(item ~= nil)
         if item then
             local name, link, quality, _, _, _, _, _, _, icon =
-                GetItemInfo(itemID)
+                C_Item.GetItemInfo(itemID)
             if not icon and C_Item and C_Item.GetItemIconByID then
                 icon = C_Item.GetItemIconByID(itemID)
             end
