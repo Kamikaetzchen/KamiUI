@@ -1627,11 +1627,29 @@ local function CreateConsumablesPane(frame)
     button:SetSize(150, 23)
     button:SetPoint("LEFT", profileLabel, "RIGHT", 6, 0)
     Components:StyleButton(button, { metallic = true, text = " " })
+    local DeleteProfile
     pane.dropdown = Components:CreateDropdown(pane, {
         button = button, metallicMenu = true, menuParent = frame,
         closeWith = pane, menuFrameStrata = "DIALOG",
         minWidth = 150, rowHeight = 22,
         getEntries = function() return db.profiles end,
+        styleRow = function(row, profile, _, _, dropdown)
+            if not row.profileDelete then
+                local close = CreateFrame("Button", nil, row)
+                close:SetSize(16, 16)
+                close:SetPoint("RIGHT", row, "RIGHT", -2, 0)
+                close:SetFrameLevel(row:GetFrameLevel() + 2)
+                Components:StyleCloseButton(close, { metallic = true })
+                row.profileDelete = close
+                row.text:ClearAllPoints()
+                row.text:SetPoint("LEFT", row, "LEFT", 3, 0)
+                row.text:SetPoint("RIGHT", close, "LEFT", -4, 0)
+            end
+            row.profileDelete:SetScript("OnClick", function()
+                Components:CloseDropdown(dropdown)
+                DeleteProfile(profile)
+            end)
+        end,
         getText = function(profile) return profile.label end,
         getButtonText = function() return pane.profile and pane.profile.label or "No profile" end,
         isSelected = function(profile) return profile == pane.profile end,
@@ -1700,8 +1718,7 @@ local function CreateConsumablesPane(frame)
     end
     pane.newProfile = Action("New", 48, button, function() OpenNameDialog(false) end)
     pane.renameProfile = Action("Rename", 62, pane.newProfile, function() OpenNameDialog(true) end)
-    pane.deleteProfile = Action("X", 23, pane.renameProfile, function()
-        local target = pane.profile
+    DeleteProfile = function(target)
         if not target then return end
         StaticPopupDialogs["KAMIUI_CONSUMABLE_PROFILE_DELETE"] = {
             text = "Delete consumable profile %s?",
@@ -1716,7 +1733,7 @@ local function CreateConsumablesPane(frame)
             end,
         }
         StaticPopup_Show("KAMIUI_CONSUMABLE_PROFILE_DELETE", target.label)
-    end)
+    end
     local hint = CreateLabel(pane, 10, Palette.muted)
     hint:SetPoint("RIGHT", pane, "TOPRIGHT", 0, -12)
     hint:SetText("Click to select  |  Orange: overlap")
