@@ -1068,16 +1068,12 @@ local function GetConsumableDatabase()
     local db = GetDatabase()
     if type(db.consumables) ~= "table" then db.consumables = {} end
     local planner = db.consumables
-    if type(planner.selections) ~= "table" then planner.selections = {} end
+    if type(planner.profiles) ~= "table" then planner.profiles = {} end
     return planner
 end
 
 local function GetConsumableSelection(profile)
-    local selections = GetConsumableDatabase().selections
-    if type(selections[profile.id]) ~= "table" then
-        selections[profile.id] = {}
-    end
-    return selections[profile.id]
+    return profile and profile.selected or {}
 end
 
 local function ShowConsumableTooltip(tooltip, button)
@@ -1095,9 +1091,9 @@ local function ShowConsumableTooltip(tooltip, button)
     local pane = Module.frame.consumablesPane
     local selected = GetConsumableSelection(pane.profile)
     tooltip:AddLine(" ")
-    tooltip:AddLine(selected[id] and "Selected - click to remove"
+    tooltip:AddLine(not pane.profile and "Create a profile first" or selected[id] and "Selected - click to remove"
         or "Click to select", 0.25, 0.90, 0.40)
-    for _, other in ipairs(pane.profile.items) do
+    for _, other in ipairs(catalogue.itemOrder) do
         local kind, reason = catalogue:GetConflict(id, other)
         if selected[other] and kind then
             local name = catalogue.items[other].name
@@ -1114,7 +1110,7 @@ local function RenderConsumables()
     local pane = Module.frame.consumablesPane
     local catalogue = UI.Consumables
     local selected = GetConsumableSelection(pane.profile)
-    local groups = catalogue:GetRows(pane.profile)
+    local groups = catalogue:GetRows()
     pane.offset = math.min(pane.offset,
         math.max(0, #groups - #pane.rows))
     local cache = {}
@@ -1151,7 +1147,7 @@ local function RenderConsumables()
                     end
                     local active = selected[id] == true
                     local blocked, uncertain = false, false
-                    for _, other in ipairs(pane.profile.items) do
+                    for _, other in ipairs(catalogue.itemOrder) do
                         if selected[other] then
                             local kind = catalogue:GetConflict(id, other)
                             if kind == "exclusive" then blocked = true end
@@ -1189,7 +1185,7 @@ local function RenderConsumables()
     end
 
     local totals, count, warnings, incomplete =
-        catalogue:Summarize(pane.profile, selected)
+        catalogue:Summarize(selected)
     local parts = {}
     for _, stat in ipairs(catalogue.statOrder) do
         local value = totals[stat[1]]
@@ -1500,6 +1496,81 @@ local function CreateItemsPane(frame)
     Components:StyleInput(search)
     pane.search = search
 
+    local function RefreshProfile()
+        db.activeProfile = pane.profile and pane.profile.label or nil
+        pane.offset = 0
+        Components:RefreshDropdown(pane.dropdown)
+        RenderConsumables()
+    end
+    local function ProfileName(name, except)
+        name = (name or ""):match("^%s*(.-)%s*$")
+        if name == "" then return nil end
+        for _, profile in ipairs(db.profiles) do
+            if profile ~= except and profile.label:lower() == name:lower() then
+                return nil
+            end
+        end
+        return name
+    end
+    local function OpenNameDialog(rename)
+        if rename and not pane.profile then return end
+        local target = rename and pane.profile or nil
+        StaticPopupDialogs["KAMIUI_CONSUMABLE_PROFILE_NAME"] = {
+            text = rename and "Rename consumable profile" or "New consumable profile",
+            button1 = "Save", button2 = "Cancel", hasEditBox = true,
+            maxLetters = 40, timeout = 0, whileDead = true, hideOnEscape = true,
+            OnShow = function(self)
+                local edit = self.EditBox or self.editBox
+                edit:SetText(target and target.label or "")
+                edit:SetFocus()
+                edit:HighlightText()
+            end,
+            OnAccept = function(self)
+                local edit = self.EditBox or self.editBox
+                local name = ProfileName(edit:GetText(), target)
+                if not name then
+                    UI:Print("Profile name must be nonempty and unique.")
+                    return
+                end
+                if target then
+                    target.label = name
+                    pane.profile = target
+                else
+                    pane.profile = { label = name, selected = {} }
+                    db.profiles[#db.profiles + 1] = pane.profile
+                end
+                RefreshProfile()
+            end,
+        }
+        StaticPopup_Show("KAMIUI_CONSUMABLE_PROFILE_NAME")
+    end
+    local function Action(label, width, anchor, click)
+        local action = CreateFrame("Button", nil, pane)
+        action:SetSize(width, 23)
+        action:SetPoint("LEFT", anchor, "RIGHT", 4, 0)
+        Components:StyleButton(action, { metallic = true, text = label })
+        action:SetScript("OnClick", click)
+        return action
+    end
+    pane.newProfile = Action("New", 48, button, function() OpenNameDialog(false) end)
+    pane.renameProfile = Action("Rename", 62, pane.newProfile, function() OpenNameDialog(true) end)
+    pane.deleteProfile = Action("X", 23, pane.renameProfile, function()
+        local target = pane.profile
+        if not target then return end
+        StaticPopupDialogs["KAMIUI_CONSUMABLE_PROFILE_DELETE"] = {
+            text = "Delete consumable profile %s?",
+            button1 = "Delete", button2 = "Cancel",
+            timeout = 0, whileDead = true, hideOnEscape = true,
+            OnAccept = function()
+                for index, profile in ipairs(db.profiles) do
+                    if profile == target then table.remove(db.profiles, index) break end
+                end
+                if pane.profile == target then pane.profile = db.profiles[1] end
+                RefreshProfile()
+            end,
+        }
+        StaticPopup_Show("KAMIUI_CONSUMABLE_PROFILE_DELETE", target.label)
+    end)
     local hint = CreateLabel(pane, 10, Palette.muted)
     hint:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0,
         -Styles.Metrics.windowContentGap)
@@ -1612,15 +1683,14 @@ local function CreateConsumablesPane(frame)
     pane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -INSET, 26)
     local db = GetConsumableDatabase()
     local catalogue = UI.Consumables
-    pane.profile = catalogue.profiles[1]
-    local maxOptions = 1
-    for _, profile in ipairs(catalogue.profiles) do
-        if profile.id == db.selectedProfile then pane.profile = profile end
-        for _, group in ipairs(catalogue:GetRows(profile)) do
-            maxOptions = math.max(maxOptions, #group.items)
-        end
+    pane.profile = db.profiles[1]
+    for _, profile in ipairs(db.profiles) do
+        if profile.label == db.activeProfile then pane.profile = profile end
     end
-    db.selectedProfile = pane.profile.id
+    local maxOptions = 1
+    for _, group in ipairs(catalogue:GetRows()) do
+        maxOptions = math.max(maxOptions, #group.items)
+    end
     pane.offset = 0
     pane.rows = {}
     frame.consumablesPane = pane
@@ -1636,13 +1706,13 @@ local function CreateConsumablesPane(frame)
         button = button, metallicMenu = true, menuParent = frame,
         closeWith = pane, menuFrameStrata = "DIALOG",
         minWidth = 150, rowHeight = 22,
-        getEntries = function() return catalogue.profiles end,
+        getEntries = function() return db.profiles end,
         getText = function(profile) return profile.label end,
-        getButtonText = function() return pane.profile.label end,
+        getButtonText = function() return pane.profile and pane.profile.label or "No profile" end,
         isSelected = function(profile) return profile == pane.profile end,
         onSelect = function(profile)
             pane.profile = profile
-            db.selectedProfile = profile.id
+            db.activeProfile = profile.label
             pane.offset = 0
             RenderConsumables()
         end,
@@ -1656,8 +1726,8 @@ local function CreateConsumablesPane(frame)
         RenderConsumables()
     end
     local function Toggle(id)
-        if not id then return end
-        catalogue:Toggle(pane.profile, GetConsumableSelection(pane.profile), id)
+        if not id or not pane.profile then return end
+        catalogue:Toggle(GetConsumableSelection(pane.profile), id)
         RenderConsumables()
     end
 

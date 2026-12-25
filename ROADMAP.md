@@ -380,9 +380,10 @@ They do not require reopening completed design or implementation work.
   Items layout. The owner confirmed the corrected Bank icon
   and shortcut toggle behavior; different targets must still switch
   directly.
-- [ ] Account: validate the Consumables planner in-game (five profiles,
+- [ ] Account: validate the Consumables planner in-game (custom profiles,
   item cache, native tooltips, grouped rows, scrolling and dropdown).
-  Check live bag counts including zero, profile/selection persistence
+  Check create, rename, duplicate names, delete including last profile,
+  identical catalogue and stat sorting, live bag counts including zero, profile/selection persistence
   across reload and login, multi-group item selection, alternative
   replacement and uncertain overlap warnings. Verify mixed elixirs
   (especially Cunning, Ferocity, Grizzly and Sages), scrolls, class-buff

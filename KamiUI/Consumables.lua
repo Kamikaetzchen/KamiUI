@@ -80,29 +80,7 @@ local Catalogue = {
         [12662] = Entry("Demonic Rune", {"runes"}, "runes"),
         [20520] = Entry("Dark Rune", {"runes"}, "runes"),
     },
-    profiles = {
-        { id = "melee", label = "Melee DPS", items = {
-            13452, 9187, 250328, 250350, 12451, 9206, 250351, 13453,
-            12460, 12820, 246948, 9179, 8412, 8410, 250069, 250072, 10309,
-            12404, 12643, 18262, 13446,
-        } },
-        { id = "ranged", label = "Ranged DPS", items = {
-            13452, 9187, 250328, 9179, 13447, 250341, 8412,
-            250069, 250072, 10309, 13444, 13446,
-        } },
-        { id = "caster", label = "Caster DPS", items = {
-            13512, 13454, 9179, 13447, 250341, 13931, 20749,
-            20748, 13444, 12662, 20520,
-        } },
-        { id = "tank", label = "Tank", items = {
-            13510, 13445, 13453, 13452, 9187, 250328, 250350,
-            12451, 9206, 250351, 12460, 12820, 246948, 9179,
-            8412, 8410, 250069, 250072, 10309, 12404, 12643, 18262, 13446,
-        } },
-        { id = "healer", label = "Healer", items = {
-            13511, 9179, 13447, 250341, 249870, 20748, 13444, 12662, 20520,
-        } },
-    },
+    itemOrder = { 13452, 9187, 250328, 250350, 12451, 250351, 9206, 13453, 12460, 12820, 246948, 9179, 13447, 13445, 13454, 250341, 13512, 13510, 13511, 8412, 8410, 250069, 250072, 13931, 249870, 10309, 12404, 12643, 18262, 20749, 20748, 13444, 13446, 12662, 20520 },
     statOrder = {
         {"agi", "AGI"}, {"str", "STR"}, {"sta", "STA"}, {"int", "INT"},
         {"spi", "SPI"}, {"crit", "Crit", "%"}, {"ap", "AP"},
@@ -163,11 +141,11 @@ function Catalogue:GetConflict(a, b)
     return nil
 end
 
-function Catalogue:GetRows(profile)
+function Catalogue:GetRows()
     local rows = {}
     for _, group in ipairs(self.groups) do
         local row = { label = group.label, items = {} }
-        for _, id in ipairs(profile.items) do
+        for _, id in ipairs(self.itemOrder) do
             for _, key in ipairs(self.items[id].groups) do
                 if key == group.id then
                     row.items[#row.items + 1] = id
@@ -175,17 +153,27 @@ function Catalogue:GetRows(profile)
                 end
             end
         end
+        local rank = {}
+        for index, id in ipairs(row.items) do rank[id] = index end
+        table.sort(row.items, function(a, b)
+            local left, right = self.items[a].stats or {}, self.items[b].stats or {}
+            local av, bv = left[group.id] or 0, right[group.id] or 0
+            if av ~= bv then return av > bv end
+            if av > 0 then
+                local ac, bc = 0, 0
+                for _ in pairs(left) do ac = ac + 1 end
+                for _ in pairs(right) do bc = bc + 1 end
+                if ac ~= bc then return ac > bc end
+            end
+            return rank[a] < rank[b]
+        end)
         if #row.items > 0 then rows[#rows + 1] = row end
     end
     return rows
 end
 
-function Catalogue:Toggle(profile, selected, itemID)
-    local allowed = false
-    for _, id in ipairs(profile.items) do
-        if id == itemID then allowed = true break end
-    end
-    if not allowed then return end
+function Catalogue:Toggle(selected, itemID)
+    if not self.items[itemID] then return end
     if selected[itemID] then
         selected[itemID] = nil
         return
@@ -201,10 +189,10 @@ end
 -- This is an estimate of modeled long-duration buffs, not a simulator of
 -- aura application order. Same-layer bonuses use the largest value.
 -- Unmodeled effects (e.g. scrolls and weapon enhancements) are flagged.
-function Catalogue:Summarize(profile, selected)
+function Catalogue:Summarize(selected)
     local totals, layers, chosen = {}, {}, {}
     local warnings, incomplete = 0, false
-    for _, id in ipairs(profile.items) do
+    for _, id in ipairs(self.itemOrder) do
         if selected[id] then
             local item = self.items[id]
             for _, other in ipairs(chosen) do

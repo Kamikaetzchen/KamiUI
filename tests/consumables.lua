@@ -25,6 +25,7 @@ KamiUI = {
         SetTextColor = noop },
     Components = {
         StyleButton = noop,
+        RefreshDropdown = noop,
         CreateDropdown = function(self, parent, options) return options end,
         CreateItemDisplayButton = function() return widget() end,
         SetItemSlotData = function(self, button, data) button.data = data end,
@@ -38,29 +39,22 @@ KamiUI = {
 }
 dofile("KamiUI/Consumables.lua")
 local data = KamiUI.Consumables
-local order = {"Melee DPS", "Ranged DPS", "Caster DPS", "Tank", "Healer"}
-for i, profile in ipairs(data.profiles) do
-    assert(profile.label == order[i])
-    local seen = {}
-    for _, id in ipairs(profile.items) do
-        assert(data.items[id] and not seen[id])
-        seen[id] = true
-    end
-end
-assert(#data.profiles == #order)
-local melee = data.profiles[1]
+local rows = data:GetRows()
+local strength
+for _, row in ipairs(rows) do if row.label == "Strength" then strength = row.items end end
+assert(strength[1] == 12451 and strength[2] == 250351 and strength[3] == 9206)
 local selected = {}
-data:Toggle(melee, selected, 13452)
-data:Toggle(melee, selected, 9187)
+data:Toggle(selected, 13452)
+data:Toggle(selected, 9187)
 assert(selected[9187] and not selected[13452])
-data:Toggle(melee, selected, 250328)
+data:Toggle(selected, 250328)
 assert(selected[9187] and selected[250328])
 assert(data:GetConflict(9187, 250328) == "unknown")
-local totals, n, warnings = data:Summarize(melee, selected)
+local totals, n, warnings = data:Summarize(selected)
 assert(n == 2 and warnings == 1 and totals.agi == 25 and totals.int == 25)
-data:Toggle(melee, selected, 9187)
-data:Toggle(melee, selected, 250069)
-totals, n, warnings = data:Summarize(melee, selected)
+data:Toggle(selected, 9187)
+data:Toggle(selected, 250069)
+totals, n, warnings = data:Summarize(selected)
 assert(n == 2 and warnings == 0 and totals.agi == 45)
 assert(data:GetConflict(13452, 250351) == "partial")
 assert(data:GetConflict(13444, 13446) == "cooldown")
@@ -103,6 +97,15 @@ local function newPane()
     return frame.consumablesPane
 end
 local pane = newPane()
+assert(not pane.profile)
+StaticPopupDialogs = {}
+StaticPopup_Show = noop
+local function createProfile(name)
+    pane.newProfile:OnClick()
+    StaticPopupDialogs.KAMIUI_CONSUMABLE_PROFILE_NAME.OnAccept({EditBox={GetText=function() return name end}})
+end
+createProfile("Cat")
+local cat = pane.profile
 local function cellsFor(id)
     local matches = {}
     for _, row in ipairs(pane.rows) do
@@ -127,17 +130,14 @@ ready, owned = true, 6
 module:Refresh()
 assert(cells[1].icon.data.countText == "6")
 assert(cells[1].name.text == "Native 250328")
-for _, profile in ipairs(data.profiles) do
-    pane.dropdown.onSelect(profile)
-    assert(pane.dropdown.getButtonText() == profile.label)
-    assert(pane.offset == 0)
-end
-pane.dropdown.onSelect(melee)
+createProfile("Rogue")
+assert(not cellsFor(250328)[1].selected.shown)
+pane.dropdown.onSelect(cat)
 assert(cellsFor(250328)[1].selected.shown)
 pane:OnMouseWheel(-100)
-assert(pane.offset == math.max(0, #data:GetRows(melee) - #pane.rows))
+assert(pane.offset == math.max(0, #data:GetRows() - #pane.rows))
 pane = newPane()
-assert(pane.profile == melee and cellsFor(250328)[1].selected.shown)
+assert(pane.profile == cat and cellsFor(250328)[1].selected.shown)
 module:SetPage("gold")
 assert(not pane.shown)
 print("Consumables planner smoke test passed")

@@ -723,7 +723,9 @@ can represent several differently bound copies; do not overwrite
 the native bind-type line or claim they share a single bind status.
 
 The fourth Account tab, Consumables, uses a shared metallic profile
-dropdown (Melee DPS, Ranged DPS, Caster DPS, Tank, Healer in that order).
+dropdown with New, Rename and confirmed Delete actions. All profiles show
+ the same catalogue, sorted by the row stat descending with extra bonuses
+ breaking ties; non-stat groups retain catalogue order. New profiles start empty.
 Show each stat or buff group on a scrollable row with alternatives side
 by side, 32-unit item icons, native tooltips and wrapped names. Overlay
 current-character bag counts (red zero, unknown if unavailable) on icons.

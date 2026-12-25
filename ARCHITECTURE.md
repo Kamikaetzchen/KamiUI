@@ -9,7 +9,7 @@ It consists of a shared core and separate `KamiUI_*` addons. Consult
 | Path under KamiUI/ | Responsibility |
 | --- | --- |
 | Core.lua | Shared utilities, safe API access, character profiles and databases |
-| Consumables.lua | Shared static consumable catalogue and ordered role profiles (item ID references) |
+| Consumables.lua | Shared static consumable catalogue and stat-sorted display groups |
 | CharacterIdentity.lua | Player GUID lookup and session cache |
 | Media.lua | Shared texture paths and media helpers |
 | Palette.lua | Central semantic colors and opacity values |
@@ -27,7 +27,7 @@ layout and secure behavior separate.
 
 The Core consumable catalogue is static reference data. Display groups and
 stacking relationships are separate; an item can appear in multiple groups.
-Account stores the selected profile and per-profile item-ID selection sets
+Account stores user-created named profiles, the active profile and item-ID selection sets
 in `KamiUIDB.account.consumables` (shared across characters). No duplicated
 item selections or cached bag counts are persisted. Native item information
 supplies names, icons, tooltips and current-character bag counts.
