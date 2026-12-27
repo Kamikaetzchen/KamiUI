@@ -717,6 +717,7 @@ local function UpdateItemButton(button, bagID, slotID, borderColor, visualOnly)
     -- native identity and avoid treating missing quality as poor quality.
     button.KamiBagItemID = info and info.itemID or nil
     button.KamiBagQuality = info and info.quality or nil
+    Components:RefreshMerchantAppearanceGuard(button)
 end
 
 -- A rebuild is needed only when the grid's set of slots or equipped bag
