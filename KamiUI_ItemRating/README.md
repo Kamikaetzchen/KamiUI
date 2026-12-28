@@ -13,8 +13,8 @@ Druid profiles:
 3. **Bear Survival** — Pawn Forever endgame Bear scale, mixing defense
    with some threat; NOT a dedicated mitigation simulation.
 4. **Bear Balanced** — local Stamina-normalized hybrid tank scale.
-5. **Restoration (3 min)** — DoubleZug's Mobalytics three-minute
-   fully raid-buffed healing simulation.
+5. **Restoration (3 min)** — owner-adjusted healing weights, with
+   DoubleZug's Mobalytics three-minute simulation retained as reference.
 
 On a Druid, an equipment tooltip shows all five Item Rating lines
 by default, in that order. Individual lines can be hidden without
@@ -140,6 +140,14 @@ MP5 2.81, Intellect 1.65, Crit **11.43 per 1%**, Haste
 **4.26 per 1%**. Forever raw rating conversion gives
 Crit **11.43 / 14 = 0.8164 per rating** and Haste
 **4.26 / 10 = 0.426 per rating**.
+
+Default weights (Dec 28, 2026), manually adjusted by the owner:
+Healing Power and general Spell Power 1.00, Spirit 2.00, Intellect
+1.25, MP5 2.50, Crit Rating 0.80, Haste Rating 0.50.
+These are local gearing preferences favoring healing throughput
+relative to mana stats, not new simulation results. The original
+Mobalytics reference remains unchanged. Reset Defaults restores the
+manual weights; existing saved overrides are preserved.
 
 General Spell Power (bonus to damage and healing) is mapped to
 Healing Power at weight 1. If WoW's item API supplies both general

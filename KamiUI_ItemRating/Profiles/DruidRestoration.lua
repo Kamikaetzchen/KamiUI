@@ -16,12 +16,22 @@ local RESTO = {
     ITEM_MOD_HASTE_RATING_SHORT = 4.26 / 10,
 }
 
+-- Owner-selected defaults, not new simulation results.
+-- Favor healing throughput relative to mana stats.
+local defaults = Module:NewWeightTable(RESTO, {
+    ITEM_MOD_SPIRIT_SHORT = 2.00,
+    ITEM_MOD_INTELLECT_SHORT = 1.25,
+    ITEM_MOD_MANA_REGENERATION_SHORT = 2.50,
+    ITEM_MOD_CRIT_RATING_SHORT = 0.80,
+    ITEM_MOD_HASTE_RATING_SHORT = 0.50,
+})
+
 Module:RegisterProfile("DRUID", "resto3m", {
     label = "Restoration (3 min)",
     shortLabel = "Resto 3m",
     order = 5,
-    assumptions = "Level 60 / raid buffs / 3-minute healing",
-    weights = Module:NewWeightTable(RESTO),
+    assumptions = "Level 60 / raid buffs / 3 min / manual defaults",
+    weights = defaults,
     -- If both API keys represent the same healing bonus on an item,
     -- score it only once instead of double counting.
     exclusiveHealingPower = true,
@@ -30,7 +40,7 @@ Module:RegisterProfile("DRUID", "resto3m", {
             id = "mobalytics",
             label = "Mobalytics",
             date = "2026-11-15",
-            description = "DoubleZug, fully raid-buffed, P1, 3 min",
+            description = "DoubleZug, original P1 raid-buffed 3 min simulation",
             url = "https://mobalytics.gg/wow-forever/classes/"
                 .. "restoration-druid-guide-doublezug",
             weights = RESTO,
