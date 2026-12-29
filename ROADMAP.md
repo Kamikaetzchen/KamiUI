@@ -58,6 +58,13 @@ A planned test is not a confirmed bug.
 
 ## Swing Timer
 
+- [ ] Verify SwingTimer 0.2.1 ranged Haste probe on a hunter in Forever:
+  Rapid Fire and Deadly Aspects application/fade mid-swing; delayed
+  cast-time updates, no Aimed/Sniper learned, secret cast times,
+  weapon changes, correct dynamic red wind-up and authoritative next
+  PLAYER_SWING. Confirm Auto Shot keeps firing during Aimed/Sniper,
+  no manufactured clipping, and unchanged melee/Hawk behavior.
+
 - [ ] Verify Summon Hawk 0.2.0 in Forever: all learned ranks, two
   independent 18-second countdowns, third-cast replacement, native
   summon slot visibility and early dismissal/death, reloading with

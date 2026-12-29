@@ -2,7 +2,7 @@
 local now, pending, events, slots, commands, module
 local secret = {}
 local known, dead
-local setting
+local setting, castMs
 local function Object()
     local o = { shown = true }
     local noop = function() end
@@ -28,6 +28,7 @@ end
 local function Setup(class)
     now, pending, events, slots, commands = 100, {}, {}, {}, {}
     known, dead, setting = true, false, nil
+    castMs = 2000
     UIParent, KamiUIPlayerFrame = Object(), Object()
     CreateFrame = Object
     UnitClass = function() return class, class end
@@ -37,7 +38,10 @@ local function Setup(class)
         pending[#pending + 1] = { at = now + delay, fn = fn }
     end }
     C_SpellBook = { IsSpellKnown = function(id)
-        return known and id == 1293241
+        return known and (id == 1293241 or id == 20904)
+    end }
+    C_Spell = { GetSpellInfo = function(id)
+        if id == 20904 then return { castTime = castMs } end
     end }
     MAX_TOTEMS = 4
     GetTotemInfo = function(slot)
@@ -177,6 +181,53 @@ slots[1] = 106
 Fire("PLAYER_ENTERING_WORLD")
 Advance(108)
 assert(module.hawkBar:IsShown())
+
+-- Mid-swing Haste speeds up only an unstarted Auto Shot wind-up.
+Setup("HUNTER")
+local hasted = module.bars.ranged
+Fire("PLAYER_SWING", 3, 2)
+assert(hasted.rangedEnd == 103 and hasted.windupDuration == 0.5)
+now = 101
+Fire("UNIT_ATTACK_SPEED", "player")
+castMs = 2000 / 1.4
+Advance(101.25)
+assert(math.abs(hasted.rangedEnd - (103 - 0.5 + 0.5/1.4)) < 0.001)
+assert(math.abs(hasted.windupDuration - 0.5/1.4) < 0.001)
+-- A fade does not move the already-running ranged shot.
+now = 101.5
+Fire("UNIT_ATTACK_SPEED", "player")
+castMs = 2000
+Advance(101.75)
+assert(math.abs(hasted.rangedEnd - (103 - 0.5 + 0.5/1.4)) < 0.001)
+Fire("PLAYER_SWING", 3, 2)
+assert(hasted.rangedEnd == 104.75 and hasted.windupDuration == 0.5)
+-- Cast-speed changes without a recent ranged haste sign are not
+-- treated as weapon haste, even if they happen during a swing.
+Advance(103.3)
+Fire("PLAYER_SWING", 3, 2)
+castMs = 1600
+Advance(103.55)
+assert(hasted.rangedEnd == 106.3)
+-- Secret cast times are ignored without arithmetic or state corruption.
+castMs = secret
+Fire("UNIT_ATTACK_SPEED", "player")
+Advance(103.8)
+assert(hasted.rangedEnd == 106.3)
+-- A buff applied after the wind-up started must not clip the shot.
+castMs = 2000
+Fire("PLAYER_SWING", 3, 2)
+local due = hasted.rangedEnd
+now = due - 0.3
+Fire("COMBAT_TEXT_UPDATE", "SPELL_AURA_START")
+castMs = 2000/1.3
+Advance(due - 0.1)
+assert(hasted.rangedEnd == due)
+-- No Aimed or Sniper spell: fall back to the original 0.5 s window.
+C_SpellBook.IsSpellKnown = function(id) return id == 1293241 end
+Fire("SPELLS_CHANGED")
+assert(not module.castProbeSpell)
+Fire("PLAYER_SWING", 3, 2)
+assert(hasted.windupDuration == 0.5)
 
 Setup("DRUID")
 assert(not module.hawkBar and not events.UNIT_SPELLCAST_SUCCEEDED)

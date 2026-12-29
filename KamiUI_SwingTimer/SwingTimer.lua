@@ -23,7 +23,12 @@ local HAWK_SPELLS = {
 }
 local HAWK_SUMMON = 1312637
 local DISMISS_PET = 2641
-local RANGED_WINDUP = 0.5 -- Conservative stop-moving window at base haste.
+-- Default unhasted Auto Shot window; spell-cast probe adjusts it for haste.
+local RANGED_WINDUP = 0.5
+local AIMED_PROBES = { 20904, 20903, 20902, 20901, 20900, 19434 }
+local SNIPER_PROBES = { 1310786, 1310785, 1310687 }
+local HASTE_PROBE_DELAYS = { 0.10, 0.25, 0.50 }
+local RAPID_FIRE = 3045
 Module.bars = {}
 Module.autoShooting = false
 
@@ -349,6 +354,119 @@ local function RegisterHawkSettings()
     end, "Toggle Summon Hawk tracker (on/off)")
 end
 
+-- Independent, narrowly scoped interpretation of Forever measurements in
+-- LibClassicSwingTimerAPI v2.3.3 (GPL-3.0). No library code is embedded.
+-- Only cast-time ratios are used. Buff names and restricted aura payloads
+-- are never inspected. PLAYER_SWING remains the source of swing speed.
+local function CastTime(spellID)
+    if not spellID or not C_Spell or not C_Spell.GetSpellInfo then
+        return nil
+    end
+    local info = UI:SafeCall(C_Spell.GetSpellInfo, spellID)
+    if not UI:CanAccessValue(info) or type(info) ~= "table" then
+        return nil
+    end
+    -- Protected/secret tables may throw even when retrieving a field.
+    local value = UI:SafeCall(function() return info.castTime end)
+    if not UI:CanAccessValue(value) or type(value) ~= "number"
+        or value <= 0 or value ~= value or value == math.huge then
+        return nil
+    end
+    return value
+end
+
+local function RefreshCastProbe()
+    if playerClass ~= "HUNTER" then return end
+    local known = C_SpellBook and C_SpellBook.IsSpellKnown
+    if not known then return end
+    local chosen
+    for _, list in ipairs({ AIMED_PROBES, SNIPER_PROBES }) do
+        for _, spellID in ipairs(list) do
+            local value = UI:SafeCall(known, spellID)
+            if UI:CanAccessValue(value) and value == true then
+                chosen = spellID
+                break
+            end
+        end
+        if chosen then break end
+    end
+    if chosen ~= Module.castProbeSpell then
+        Module.castProbeSpell = chosen
+        Module.castProbeTime = CastTime(chosen)
+        -- Starting with a buff already running is an unknown baseline.
+        -- The longest later observed cast establishes a safer reference.
+        Module.castProbeBase = Module.castProbeTime
+        Module.rangedWindup = RANGED_WINDUP
+        Module.castProbeGeneration = (Module.castProbeGeneration or 0) + 1
+    end
+end
+
+local function ReadCastProbe(rebase)
+    local castTime = CastTime(Module.castProbeSpell)
+    if not castTime then return end
+    local old = Module.castProbeTime
+    Module.castProbeTime = castTime
+    local now = GetTime()
+    local recentlySignaled = Module.rangedHasteSign
+        and now - Module.rangedHasteSign <= 1
+    -- A cast-speed-only debuff does not imply weapon haste. The native
+    -- swing anchor can always rebase the visual wind-up safely.
+    if rebase or not old or recentlySignaled then
+        Module.castProbeBase = math.max(Module.castProbeBase or castTime, castTime)
+        local windup = RANGED_WINDUP * castTime / Module.castProbeBase
+        Module.rangedWindup = math.max(0.1, math.min(RANGED_WINDUP, windup))
+    end
+
+    if rebase or not old or castTime >= old
+        or now < (Module.castProbeRebaseUntil or 0) then
+        return -- Fade does not retime an already-running Auto Shot.
+    end
+    local factor = old / castTime
+    if factor <= 1.01 or not recentlySignaled then
+        return -- Ignore cast-speed-only effects without a haste signal.
+    end
+
+    local bar = Module.bars.ranged
+    if not bar or not bar.lastSwing or not bar.rangedEnd
+        or now - bar.lastSwing <= 0.05 then
+        return
+    end
+    -- If the most recent PLAYER_SWING already included this new haste,
+    -- adjusting the same shot again would count the effect twice.
+    if Module.anchorFactor and now - bar.lastSwing < 1
+        and math.abs(factor / Module.anchorFactor - 1) < 0.02 then
+        return
+    end
+
+    local oldWindow = bar.windupDuration or RANGED_WINDUP
+    if bar.rangedEnd - now > oldWindow then
+        -- Only shorten the Auto Shot's final cast window. Its weapon
+        -- cooldown is already in flight and is not rescaled.
+        local newWindow = oldWindow / factor
+        bar.rangedEnd = bar.rangedEnd - (oldWindow - newWindow)
+        bar.windupDuration = newWindow
+    end
+end
+
+local function ScheduleCastProbe()
+    if not Module.castProbeSpell then return end
+    Module.castProbeGeneration = (Module.castProbeGeneration or 0) + 1
+    local generation = Module.castProbeGeneration
+    for _, delay in ipairs(HASTE_PROBE_DELAYS) do
+        C_Timer.After(delay, function()
+            if generation == Module.castProbeGeneration then
+                ReadCastProbe(false)
+            end
+        end)
+    end
+end
+
+local function SignalRangedHaste(mightStart)
+    if not Module.castProbeSpell then return end
+    if mightStart then Module.rangedHasteSign = GetTime() end
+    ScheduleCastProbe()
+end
+
 local function IsMoving()
     if not IsPlayerMoving then return false end
     local moving = IsPlayerMoving()
@@ -376,6 +494,8 @@ end
 
 local function UpdateRanged(bar, now)
     local speed = bar.speed
+    local windupDuration = bar.windupDuration
+        or Module.rangedWindup or RANGED_WINDUP
     if not speed or not bar.lastSwing then
         if Module.autoShooting then
             -- First shot has no preceding PLAYER_SWING anchor yet.
@@ -383,30 +503,31 @@ local function UpdateRanged(bar, now)
             if IsMoving() then
                 bar.windupStart = nil
                 SetFill(bar, 0)
-                return RANGED_WINDUP
+                return windupDuration
             else
                 bar.windupStart = bar.windupStart or now
                 local elapsed = now - bar.windupStart
-                SetFill(bar, elapsed / RANGED_WINDUP)
-                return math.max(0, RANGED_WINDUP - elapsed)
+                SetFill(bar, elapsed / windupDuration)
+                return math.max(0, windupDuration - elapsed)
             end
         end
         return nil
     end
 
-    local windup = math.min(RANGED_WINDUP, speed)
+    local windup = math.min(windupDuration, speed)
     local recovery = math.max(0, speed - windup)
-    local elapsed = math.max(0, now - bar.lastSwing)
+    local endTime = bar.rangedEnd or bar.lastSwing + speed
+    local readyAt = endTime - windup
 
-    if elapsed < recovery then
+    if now < readyAt then
         bar.windupStart = nil
         SetPhase(bar, "cooldown")
         if recovery > 0 then
-            SetFill(bar, 1 - elapsed / recovery)
+            SetFill(bar, math.min(1, (readyAt - now) / recovery))
         else
             SetFill(bar, 0)
         end
-        return math.max(0, speed - elapsed)
+        return math.max(0, endTime - now)
     end
 
     SetPhase(bar, "windup")
@@ -418,7 +539,7 @@ local function UpdateRanged(bar, now)
         return windup
     else
         if not bar.windupStart then
-            bar.windupStart = math.max(bar.lastSwing + recovery, now - 0.02)
+            bar.windupStart = math.max(readyAt, now - 0.02)
         end
         local elapsedWindup = now - bar.windupStart
         SetFill(bar, elapsedWindup / math.max(0.01, windup))
@@ -475,7 +596,19 @@ local function StartSwing(duration, swingType)
     local bar = hand and Module.bars[hand]
     if not bar then return end
 
-    bar.lastSwing = GetTime()
+    local now = GetTime()
+    if hand == "ranged" then
+        local previousSpeed = bar.speed
+        -- The native duration is authoritative even when a proc and the
+        -- cast-time probe update in different frames.
+        Module.anchorFactor = previousSpeed and previousSpeed > 0
+            and previousSpeed / duration or nil
+        ReadCastProbe(true)
+        bar.rangedEnd = now + duration
+        bar.windupDuration = Module.rangedWindup or RANGED_WINDUP
+        ScheduleCastProbe()
+    end
+    bar.lastSwing = now
     bar.speed = duration
     bar.windupStart = nil
     bar.phase = nil
@@ -498,6 +631,8 @@ local function ResetBars()
     for _, bar in pairs(Module.bars) do
         bar.lastSwing = nil
         bar.speed = nil
+        bar.rangedEnd = nil
+        bar.windupDuration = nil
         bar.windupStart = nil
         bar.phase = nil
         SetRemaining(bar, nil)
@@ -538,11 +673,47 @@ function Module:Initialize()
     if playerClass == "HUNTER" then
         RegisterHawkSettings()
         RefreshHawkKnown()
+        RefreshCastProbe()
+        UI:RegisterEvent("UNIT_ATTACK_SPEED", function(_, unit)
+            if not UI:CanAccessValue(unit) then return end
+            if unit == "player" or unit == nil then
+                SignalRangedHaste(true)
+            elseif type(unit) == "string" and UnitGUID then
+                local guid = UI:SafeCall(UnitGUID, "player")
+                if UI:CanAccessValue(guid) and unit == guid then
+                    SignalRangedHaste(true)
+                end
+            end
+        end)
+        UI:RegisterEvent("COMBAT_TEXT_UPDATE", function(_, kind)
+            if not UI:CanAccessValue(kind) then return end
+            if kind == "SPELL_AURA_START" then
+                SignalRangedHaste(true)
+            elseif kind == "SPELL_AURA_END"
+                or kind == "SPELL_AURA_START_HARMFUL"
+                or kind == "SPELL_AURA_END_HARMFUL" then
+                SignalRangedHaste(false)
+            end
+        end)
+        UI:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", function(_, slot)
+            if UI:CanAccessValue(slot) and slot == 18 then
+                Module.castProbeRebaseUntil = GetTime() + 1
+                SignalRangedHaste(false)
+            end
+        end)
         UI:RegisterEvent("SPELLS_CHANGED", function()
             RefreshHawkKnown()
+            RefreshCastProbe()
             QueueNativeHawkRefresh()
         end)
-        UI:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", OnHawkCast)
+        UI:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", function(...)
+            OnHawkCast(...)
+            local _, unit, _, spellID = ...
+            if UI:CanAccessValue(unit) and unit == "player"
+                and UI:CanAccessValue(spellID) and spellID == RAPID_FIRE then
+                SignalRangedHaste(true)
+            end
+        end)
         UI:RegisterEvent("PLAYER_TOTEM_UPDATE", function()
             if Module.hawkKnown then
                 RefreshNativeHawks()
@@ -568,6 +739,8 @@ function Module:Initialize()
         if Module.hawkBar then
             ClearHawks()
             RefreshHawkKnown()
+            RefreshCastProbe()
+            ScheduleCastProbe()
             QueueNativeHawkRefresh()
         end
         C_Timer.After(0, function() Module:Apply() end)
