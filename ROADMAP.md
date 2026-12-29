@@ -33,6 +33,16 @@ A planned test is not a confirmed bug.
   issue predates its installation; do not assume it has the same root cause.
   Goal: replace the external addon without losing interoperability.
 
+## Consumable Bar and equipment targeting
+
+- [ ] Verify 0.1.0 ConsumableBar: active profile, empty/deleted profiles,
+  ascending known AH prices and unknown-price ordering, inventory count,
+  cooldown, modified clicks, combat-deferred layout, two-row overflow,
+  fixed position across Damage Meter collapse and bottom inset changes.
+- [ ] Verify Characters 0.8.4 native-window redirect with oils, weapon
+  stones, armor kits and permanent enchant replacement; check cancellation,
+  native fallback, combat and ordinary equipment flyout behavior.
+
 ## Dark-metallic design
 
 - [ ] Design and roll out the remaining HUD modules in focused iterations:

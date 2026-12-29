@@ -1,0 +1,194 @@
+local UI = KamiUI
+local Module = UI:NewModule("ConsumableBar", "KamiUI_ConsumableBar")
+local Components = UI.Components
+local Layout = UI.Layout.ConsumableBar
+local Meter = UI.Layout.DamageMeter
+local SIZE = Layout.BUTTON_SIZE
+local STEP = SIZE + Layout.BUTTON_SPACING
+local COLUMNS = math.floor((Meter.WIDTH + Layout.BUTTON_SPACING) / STEP)
+
+local function IsNumber(value)
+    return UI:CanAccessValue(value) and type(value) == "number"
+end
+
+local function GetEntries()
+    local account = UI:GetModule("Account")
+    local selected = account:GetActiveConsumableSelection()
+    local auctions = UI:GetModule("Auctions")
+    local items = UI.Consumables.items
+    local entries = {}
+    for id, active in pairs(selected) do
+        if active == true and items[id] then
+            local price = auctions and auctions.GetLatestPrice
+                and auctions:GetLatestPrice(id)
+            if not IsNumber(price) or price <= 0 then price = nil end
+            entries[#entries + 1] = {
+                id = id, price = price, name = items[id].name,
+            }
+        end
+    end
+    table.sort(entries, function(a, b)
+        if a.price ~= b.price then
+            if not a.price then return false end
+            if not b.price then return true end
+            return a.price < b.price
+        end
+        if a.name ~= b.name then return a.name < b.name end
+        return a.id < b.id
+    end)
+    return entries
+end
+
+local function UpdateCount(button)
+    local count = UI:SafeCall(C_Item.GetItemCount,
+        button.itemID, false, false, false, false)
+    local known = IsNumber(count)
+    button.Count:SetText(known and tostring(count) or "")
+    button.icon:SetDesaturated(known and count == 0)
+    button.icon:SetAlpha(known and count == 0 and 0.45 or 1)
+end
+
+local function UpdateCooldown(button)
+    local start, duration = UI:SafeCall(
+        C_Container.GetItemCooldown, button.itemID)
+    if IsNumber(start) and IsNumber(duration)
+        and start > 0 and duration > 0 then
+        button.cooldown:SetCooldown(start, duration)
+    else
+        button.cooldown:Clear()
+    end
+end
+
+local function CreateButton(parent)
+    local button = Components:CreateItemSlot(parent, {
+        template = "SecureActionButtonTemplate",
+        size = SIZE, metallic = true, rarityGlow = false,
+    })
+    button:RegisterForClicks("AnyUp", "AnyDown")
+    button:SetAttribute("useOnKeyDown", false)
+    -- Explicit no-op actions prevent modifiers from consuming an item.
+    for _, modifier in ipairs({
+        "alt-", "ctrl-", "shift-", "alt-ctrl-", "alt-shift-",
+        "ctrl-shift-", "alt-ctrl-shift-",
+    }) do
+        button:SetAttribute(modifier .. "type1", "none")
+    end
+
+    local cooldown = CreateFrame("Cooldown", nil, button,
+        "CooldownFrameTemplate")
+    cooldown:SetAllPoints(button.icon)
+    cooldown:EnableMouse(false)
+    cooldown:SetDrawEdge(false)
+    cooldown:SetDrawBling(false)
+    cooldown:SetHideCountdownNumbers(false)
+    button.cooldown = cooldown
+    local overlay = CreateFrame("Frame", nil, button)
+    overlay:SetAllPoints(button)
+    overlay:SetFrameLevel(cooldown:GetFrameLevel() + 1)
+    overlay:EnableMouse(false)
+    button.Count = overlay:CreateFontString(nil, "OVERLAY")
+    button.Count:SetFont("Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
+    button.Count:SetPoint("BOTTOMRIGHT", -2, 2)
+
+    button:SetScript("OnEnter", function(self)
+        if not self.itemID then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetItemByID(self.itemID)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function(self)
+        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    button:HookScript("PostClick", function(self, mouseButton, down)
+        if down or mouseButton ~= "LeftButton" or not self.itemID
+            or not (IsShiftKeyDown() or IsControlKeyDown()
+                or IsAltKeyDown()) then return end
+        local _, link = C_Item.GetItemInfo(self.itemID)
+        if UI:CanAccessValue(link) and link and HandleModifiedItemClick then
+            HandleModifiedItemClick(link)
+        end
+    end)
+    return button
+end
+
+function Module:RefreshCounts()
+    for _, button in ipairs(self.buttons) do
+        if button.itemID then UpdateCount(button) end
+    end
+end
+
+function Module:RefreshCooldowns()
+    for _, button in ipairs(self.buttons) do
+        if button.itemID then UpdateCooldown(button) end
+    end
+end
+
+function Module:Refresh()
+    UI:RunOutOfCombat("ConsumableBar.Refresh", function()
+        local entries = GetEntries()
+        for index, entry in ipairs(entries) do
+            local button = self.buttons[index]
+            if not button then
+                button = CreateButton(self.frame)
+                self.buttons[index] = button
+                local column = (index - 1) % COLUMNS
+                local row = math.floor((index - 1) / COLUMNS)
+                button:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT",
+                    column * STEP, row * STEP)
+            end
+            if button.itemID ~= entry.id then
+                if GameTooltip:IsOwned(button) then GameTooltip:Hide() end
+                button.itemID = entry.id
+                button:SetAttribute("type1", "item")
+                button:SetAttribute("item1", "item:" .. entry.id)
+            end
+            button.icon:SetTexture(C_Item.GetItemIconByID(entry.id) or 134400)
+            button:Show()
+        end
+        for index = #entries + 1, #self.buttons do
+            local button = self.buttons[index]
+            if button.itemID then
+                button.itemID = nil
+                button:SetAttribute("type1", nil)
+                button:SetAttribute("item1", nil)
+                button.cooldown:Clear()
+                button:Hide()
+            end
+        end
+        self.frame:SetShown(#entries > 0)
+        self:RefreshCounts()
+        self:RefreshCooldowns()
+    end)
+end
+
+function Module:Position()
+    UI:RunOutOfCombat("ConsumableBar.Position", function()
+        -- Anchor to the expanded meter geometry, never to its live frame.
+        self.frame:ClearAllPoints()
+        self.frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMRIGHT",
+            -Meter.WIDTH, UI:GetBottomInset() + Meter.HEIGHT + Layout.GAP)
+    end)
+end
+
+function Module:Initialize()
+    self.buttons = {}
+    self.frame = CreateFrame("Frame", "KamiUIConsumableBar", UIParent)
+    self.frame:SetSize(Meter.WIDTH, SIZE)
+    self.frame:Hide()
+    self:Position()
+    UI:RegisterBottomInsetCallback(function() self:Position() end)
+
+    UI:RegisterEvent("PLAYER_ENTERING_WORLD", function() self:Refresh() end)
+    UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function() self:Refresh() end)
+    UI:RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, id)
+        if IsNumber(id)
+            and UI:GetModule("Account"):GetActiveConsumableSelection()[id]
+        then self:Refresh() end
+    end)
+    UI:RegisterEvent("BAG_UPDATE_DELAYED", function() self:RefreshCounts() end)
+    UI:RegisterEvent("BAG_UPDATE_COOLDOWN", function() self:RefreshCooldowns() end)
+    UI:RegisterEvent("SPELL_UPDATE_COOLDOWN", function() self:RefreshCooldowns() end)
+    self:Refresh()
+end
+
+Module:Initialize()

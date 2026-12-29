@@ -39,6 +39,18 @@ Only a replacement popup created synchronously by the target click
 is accepted, using its native handler. The owner confirmed the behavior
 in game.
 
+## Equipment-targeting redirect (0.8.4)
+
+When the native CharacterFrame opens during an active equipment-targeting
+spell, wait for the panel manager to finish, hide the native panel through
+its normal API and show the live KamiUI Character page. Normal native
+window opening and combat behavior are not overridden. If hiding cancels
+the spell, restore the native panel and disable the redirect for that
+session. Plain left-click targets an equipped item without opening the
+equipment flyout, retaining native confirmation; Shift-click replacement
+behavior is unchanged. Test oils, stones, armor kits and enchant replacement
+in Forever; exact temporary-enchant event behavior is not yet verified.
+
 ## Pet page
 
 The Pet tab appears immediately after Character when the current player

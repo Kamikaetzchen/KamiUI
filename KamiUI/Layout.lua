@@ -159,6 +159,12 @@ UI.Layout = {
         Y = 300,
     },
 
+    ConsumableBar = {
+        BUTTON_SIZE = 24,
+        BUTTON_SPACING = 1,
+        GAP = 2,
+    },
+
     DamageMeter = {
         WIDTH = 400,
         HEIGHT = 240,

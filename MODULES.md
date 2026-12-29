@@ -14,6 +14,7 @@ additional dependencies, optional integrations and current versions.
 | KamiUI_Bags | Unified inventory and bank, Bagnon-style; 12-column inventory and 16-column bank with 32-unit slots, Consumables above the main grid, separate reagent/keyring rows, fixed Gear and Equipment Sets, compact collapsible categories including Tools |
 | KamiUI_Characters | Character equipment, live pet details, account-wide snapshots and Auto Equip |
 | KamiUI_Chat | Chat frames, tabs and chat styling |
+| [KamiUI_ConsumableBar](KamiUI_ConsumableBar/README.md) | Secure active-profile consumables, sorted by cached AH unit price, fixed above the Damage Meter |
 | KamiUI_Cooldowns | Blizzard cooldown viewer integration and Warrior Battle Shout reminder |
 | KamiUI_DamageMeter | Blizzard damage meter styling and layout |
 | KamiUI_InfoPanel | Location, XP, bags, durability, gold and session gold rates, profession cooldowns, performance and clock |

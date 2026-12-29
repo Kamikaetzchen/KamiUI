@@ -1074,6 +1074,25 @@ local function GetConsumableDatabase()
     return planner
 end
 
+-- One active account-wide selection, including the same fallback as the
+-- planner when a formerly active profile no longer exists.
+function Module:GetActiveConsumableSelection()
+    local db = GetConsumableDatabase()
+    local profile = db.profiles[1]
+    for _, candidate in ipairs(db.profiles) do
+        if candidate.label == db.activeProfile then
+            profile = candidate
+            break
+        end
+    end
+    return profile and profile.selected or {}
+end
+
+local function NotifyConsumableSelection()
+    local bar = UI:GetModule("ConsumableBar")
+    if bar and bar.Refresh then bar:Refresh() end
+end
+
 local function GetConsumableSelection(profile)
     return profile and profile.selected or {}
 end
@@ -1674,6 +1693,7 @@ local function CreateConsumablesPane(frame)
             db.activeProfile = profile.label
             pane.offset = 0
             RenderConsumables()
+            NotifyConsumableSelection()
         end,
     })
     local function RefreshProfile()
@@ -1681,6 +1701,7 @@ local function CreateConsumablesPane(frame)
         pane.offset = 0
         Components:RefreshDropdown(pane.dropdown)
         RenderConsumables()
+        NotifyConsumableSelection()
     end
     local function ProfileName(name, except)
         name = (name or ""):match("^%s*(.-)%s*$")
@@ -1762,6 +1783,7 @@ local function CreateConsumablesPane(frame)
         if not id or not pane.profile then return end
         catalogue:Toggle(GetConsumableSelection(pane.profile), id)
         RenderConsumables()
+        NotifyConsumableSelection()
     end
 
     for index = 1, CONSUMABLE_ROWS do

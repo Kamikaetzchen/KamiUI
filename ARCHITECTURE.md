@@ -29,7 +29,14 @@ The Core consumable catalogue is static reference data. Display groups and
 stacking relationships are separate; an item can appear in multiple groups.
 Account stores user-created named profiles, the active profile and item-ID selection sets
 in `KamiUIDB.account.consumables` (shared across characters). No duplicated
-item selections or cached bag counts are persisted. Native item information
+item selections or cached bag counts are persisted. The optional ConsumableBar
+reads the active Account selection through its public accessor; it never
+changes or duplicates profiles. Secure item-ID actions and positioning
+are updated out of combat, while counts and cooldowns refresh on events.
+Cached prices come from the Auctions provider, with unknown prices last.
+Equipment targeting uses a narrowly scoped native character OnShow hook
+with normal pickup clicks and native confirmations; keep the native panel
+if the redirect cannot preserve the targeting workflow. Native item information
 supplies names, icons, tooltips and current-character bag counts.
 Only explicit alternatives are automatically replaced; uncertain overlaps
 and partial conflicts are advisory. Totals estimate the maximum modeled

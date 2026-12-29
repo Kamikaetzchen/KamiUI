@@ -1,5 +1,16 @@
 # KamiUI design direction
 
+## Consumable Bar
+
+The separate fixed HUD preview uses shared chamfered metallic item frames
+and masks, 24-unit buttons and a 1-unit gap. Start at the left edge of the
+expanded Damage Meter, 2 units above it, and fill toward the screen edge
+before wrapping upward. The anchor uses the shared expanded meter geometry
+and bottom inset, not the live meter frame; collapsing it does not move
+the bar. Counts sit at bottom right above native cooldown swipes. Missing
+items are dimmed. No drag handle, independent settings or changes to the
+ordinary action bars.
+
 ## Auctions
 
 Use the shared dark-metallic window, bottom tabs, input and
