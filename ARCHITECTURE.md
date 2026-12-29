@@ -31,7 +31,9 @@ Account stores user-created named profiles, the active profile and item-ID selec
 in `KamiUIDB.account.consumables` (shared across characters). No duplicated
 item selections or cached bag counts are persisted. The optional ConsumableBar
 reads the active Account selection through its public accessor; it never
-changes or duplicates profiles. Secure item-ID actions and positioning
+changes or duplicates profiles. Potions, Runes, Recovery and Explosives
+are filtered only on the HUD. The fixed anchor stays unscaled while its
+child row scales uniformly to fit. Secure item-ID actions and positioning
 are updated out of combat, while counts and cooldowns refresh on events.
 Cached prices come from the Auctions provider, with unknown prices last.
 Equipment targeting uses a narrowly scoped native character OnShow hook

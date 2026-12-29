@@ -35,9 +35,10 @@ A planned test is not a confirmed bug.
 
 ## Consumable Bar and equipment targeting
 
-- [ ] Verify 0.1.0 ConsumableBar: active profile, empty/deleted profiles,
+- [ ] Verify 0.1.1 ConsumableBar: active profile, empty/deleted profiles,
   ascending known AH prices and unknown-price ordering, inventory count,
-  cooldown, modified clicks, combat-deferred layout, two-row overflow,
+  cooldown, modified clicks, combat-deferred layout, excluded combat
+  categories, single-row scaling and restoration of full-size buttons,
   fixed position across Damage Meter collapse and bottom inset changes.
 - [ ] Verify Characters 0.8.4 native-window redirect with oils, weapon
   stones, armor kits and permanent enchant replacement; check cancellation,

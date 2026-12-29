@@ -160,7 +160,7 @@ UI.Layout = {
     },
 
     ConsumableBar = {
-        BUTTON_SIZE = 24,
+        BUTTON_SIZE = 30,
         BUTTON_SPACING = 1,
         GAP = 2,
     },

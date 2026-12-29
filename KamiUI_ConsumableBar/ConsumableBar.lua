@@ -4,8 +4,20 @@ local Components = UI.Components
 local Layout = UI.Layout.ConsumableBar
 local Meter = UI.Layout.DamageMeter
 local SIZE = Layout.BUTTON_SIZE
-local STEP = SIZE + Layout.BUTTON_SPACING
-local COLUMNS = math.floor((Meter.WIDTH + Layout.BUTTON_SPACING) / STEP)
+local SPACING = Layout.BUTTON_SPACING
+
+-- This bar is for preparation, not the combat consumable loadout.
+local excludedGroups = {
+    potions = true, runes = true, recovery = true, explosives = true,
+}
+
+local function IsPreparationItem(item)
+    if not item or excludedGroups[item.layer] then return false end
+    for _, group in ipairs(item.groups or {}) do
+        if excludedGroups[group] then return false end
+    end
+    return true
+end
 
 local function IsNumber(value)
     return UI:CanAccessValue(value) and type(value) == "number"
@@ -18,7 +30,7 @@ local function GetEntries()
     local items = UI.Consumables.items
     local entries = {}
     for id, active in pairs(selected) do
-        if active == true and items[id] then
+        if active == true and IsPreparationItem(items[id]) then
             local price = auctions and auctions.GetLatestPrice
                 and auctions:GetLatestPrice(id)
             if not IsNumber(price) or price <= 0 then price = nil end
@@ -126,16 +138,25 @@ end
 function Module:Refresh()
     UI:RunOutOfCombat("ConsumableBar.Refresh", function()
         local entries = GetEntries()
+        local count = #entries
+        -- Scale the whole row so icons, frames and text stay proportional.
+        -- Its unscaled parent retains the fixed HUD anchor. Compensate for
+        -- scale in the slot offsets to preserve the one-unit visible gap.
+        local scale = count > 0 and math.min(1,
+            (Meter.WIDTH - (count - 1) * SPACING) / (count * SIZE)) or 1
+        local step = SIZE + SPACING / scale
+        self.row:SetScale(scale)
+        self.row:SetSize(count > 0 and (count - 1) * step + SIZE or SIZE,
+            SIZE)
         for index, entry in ipairs(entries) do
             local button = self.buttons[index]
             if not button then
-                button = CreateButton(self.frame)
+                button = CreateButton(self.row)
                 self.buttons[index] = button
-                local column = (index - 1) % COLUMNS
-                local row = math.floor((index - 1) / COLUMNS)
-                button:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT",
-                    column * STEP, row * STEP)
             end
+            button:ClearAllPoints()
+            button:SetPoint("BOTTOMLEFT", self.row, "BOTTOMLEFT",
+                (index - 1) * step, 0)
             if button.itemID ~= entry.id then
                 if GameTooltip:IsOwned(button) then GameTooltip:Hide() end
                 button.itemID = entry.id
@@ -174,6 +195,8 @@ function Module:Initialize()
     self.buttons = {}
     self.frame = CreateFrame("Frame", "KamiUIConsumableBar", UIParent)
     self.frame:SetSize(Meter.WIDTH, SIZE)
+    self.row = CreateFrame("Frame", nil, self.frame)
+    self.row:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", 0, 0)
     self.frame:Hide()
     self:Position()
     UI:RegisterBottomInsetCallback(function() self:Position() end)
@@ -181,7 +204,7 @@ function Module:Initialize()
     UI:RegisterEvent("PLAYER_ENTERING_WORLD", function() self:Refresh() end)
     UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function() self:Refresh() end)
     UI:RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, id)
-        if IsNumber(id)
+        if IsNumber(id) and IsPreparationItem(UI.Consumables.items[id])
             and UI:GetModule("Account"):GetActiveConsumableSelection()[id]
         then self:Refresh() end
     end)

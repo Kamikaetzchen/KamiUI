@@ -2,7 +2,9 @@
 
 Optional addon, requiring Account. Enable it in the addon list.
 The active account-wide Consumables profile supplies one secure item
-button per selected item ID (even if it belongs to multiple categories).
+button per selected preparation item ID (even if it belongs to multiple
+categories). Potions, Runes, Recovery and Explosives are excluded from
+the bar only; the Account planner and its selections are unchanged.
 No profile or inventory data is duplicated. Select, switch, rename or
 delete profiles in Account to update the bar; an empty selection hides it.
 
@@ -14,11 +16,11 @@ but dimmed. Native item cooldowns and item tooltips are displayed.
 Unmodified left-click uses the item; modified clicks do not consume it
 and use native chat-link/dressing-room handling where applicable.
 
-24 x 24 buttons, 1-unit spacing and shared neutral chamfered metallic
-slot art; 16 per 400-unit row. The first button is 2 units above the
-expanded Damage Meter's left edge. More buttons wrap upwards; two rows
-fit before Player Auras, larger profiles may require a future layout
-decision. The bar does not move when the meter is collapsed. No independent
+30 x 30 maximum button size, 1-unit spacing and shared neutral chamfered
+metallic slot art; up to 12 full-size buttons per 400-unit row. The first
+button is 2 units above the expanded Damage Meter's left edge.
+Larger selections scale the entire row proportionally to fit that width
+without wrapping or dropping entries. The bar does not move when the meter is collapsed. No independent
 movement or visibility settings. All protected layout and action updates
 are deferred until out of combat; bag counts and cooldowns remain live.
 
