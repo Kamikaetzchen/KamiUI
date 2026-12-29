@@ -32,5 +32,4 @@ movement or visibility settings. All protected layout and action updates
 are deferred until out of combat; bag counts and cooldowns remain live.
 
 Manual /use and ShowUIPanel tests confirmed native targeting and application
-in Forever. In-game validation of the automatic PostClick opening and
-absence of taint is pending.
+in Forever. Automatic native CharacterFrame opening with a Whetstone was confirmed in-game by the owner. Other enhancements and broader taint validation remain pending.

@@ -811,7 +811,7 @@ when injured and alive. For restricted HP use native zero-truncating
 string formatting, retaining the native numeric formatter as fallback
 (which may display -0).
 Tint the entire empty raid health area with the same class color as
-the filled bar, heavily darkened (0.04 + 0.35 times the filled RGB,
+the filled bar, darkened (0.04 + 0.60 times the filled RGB,
 retaining existing background opacity). This also preserves class
 identity at zero health. Share this coloring with preview frames.
 Role sits bottom-left, leader/assistant bottom-right, loot master
