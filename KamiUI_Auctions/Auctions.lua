@@ -15,6 +15,26 @@ function Module:IsString(value)
         and value ~= ""
 end
 
+-- Consume modified clicks even if the native action cannot be performed.
+-- Never let a failed chat link or dressing-room action select an auction.
+function Module:HandleItemRowModifier(data)
+    if not IsModifiedClick() and not IsShiftKeyDown()
+        and not IsControlKeyDown() and not IsAltKeyDown() then
+        return false
+    end
+    if not data then return true end
+    local link = self:IsString(data.link) and data.link or nil
+    if not link and self:IsNumber(data.itemID) and data.itemID > 0 then
+        local _, cachedLink = UI:SafeCall(
+            (C_Item and C_Item.GetItemInfo) or GetItemInfo, data.itemID)
+        if self:IsString(cachedLink) then link = cachedLink end
+    end
+    if link and HandleModifiedItemClick then
+        UI:SafeCall(HandleModifiedItemClick, link)
+    end
+    return true
+end
+
 function Module:Now()
     return GetServerTime and GetServerTime() or time()
 end

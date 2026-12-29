@@ -292,7 +292,18 @@ function Module:CreateWishlistPanel(frame)
                 Module:RenderWishlist()
             end,
         })
-        row:SetScript("OnClick", function(self) Module:EditWishlist(self.data) end)
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row:SetScript("OnClick", function(self, mouseButton)
+            if not self.data then return end
+            if mouseButton == "LeftButton" then
+                if Module:HandleItemRowModifier(self.data) then return end
+                Module:EditWishlist(self.data)
+            elseif mouseButton == "RightButton" and not IsModifiedClick()
+                and not IsShiftKeyDown() and not IsControlKeyDown()
+                and not IsAltKeyDown() then
+                Module:SearchClickedItem(self.data.link, self.data.name)
+            end
+        end)
         row:SetScript("OnEnter", function(self)
             local data = self.data
             if not data then return end

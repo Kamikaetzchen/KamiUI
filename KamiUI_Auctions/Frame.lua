@@ -92,8 +92,10 @@ local function MakeRow(parent, index)
     end
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnClick", function(self, mouseButton)
+        if mouseButton == "LeftButton" and Module:HandleItemRowModifier(self.data) then return end
         if mouseButton == "RightButton" then
-            if self.data and not IsModifiedClick() then
+            if self.data and not IsModifiedClick() and not IsShiftKeyDown()
+                and not IsControlKeyDown() and not IsAltKeyDown() then
                 Module:SearchClickedItem(self.data.link, self.data.name)
             end
             return

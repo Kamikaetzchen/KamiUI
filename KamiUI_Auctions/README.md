@@ -645,3 +645,7 @@ redundant unit/observed price, Usual and Observed lines; the table and
 selected-row details retain their information. No Aux runtime
 dependency after migration. Test import, reload, repeat protection,
 market mismatch, suffix variants, tooltip duplication and crafting costs.
+
+### Item row interactions (0.20.1)
+
+Browse, History, Auctions, Wishlist and Sell inventory item rows support native modified left-clicks (chat links and dressing room, respecting client bindings). Modified clicks never fall through to ordinary selection. Right-click an item in Auctions or Wishlist to perform the same exact-name search as Browse/History. Missing links use cached item information when available. Sell price-tier controls remain unchanged.

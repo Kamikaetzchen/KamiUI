@@ -701,6 +701,7 @@ local function CreateInventory(panel)
         row:SetScript("OnClick", function(self)
             local item = self.item
             if not item then return end
+            if Module:HandleItemRowModifier(item) then return end
             local live = ReadSlot(item.bag, item.slot)
             if not SameSelection(item, live) then
                 Module.sellInventoryDirty = true

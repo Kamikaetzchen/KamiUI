@@ -186,6 +186,17 @@ function Module:CreateOwnedPanel(frame)
             label:SetWordWrap(false)
             row.cells[column.key] = label
         end
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        row:SetScript("OnClick", function(self, mouseButton)
+            if not self.data then return end
+            if mouseButton == "LeftButton" then
+                Module:HandleItemRowModifier(self.data)
+            elseif mouseButton == "RightButton" and not IsModifiedClick()
+                and not IsShiftKeyDown() and not IsControlKeyDown()
+                and not IsAltKeyDown() then
+                Module:SearchClickedItem(self.data.link, self.data.name)
+            end
+        end)
         row:SetScript("OnEnter", function(self)
             local data = self.data
             if not data then return end
