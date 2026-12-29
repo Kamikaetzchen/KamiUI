@@ -56,6 +56,14 @@ A planned test is not a confirmed bug.
   strings, combat and incomplete-data rejection, cached character view,
   and repeated import into WoWDB. No background sync client.
 
+## Swing Timer
+
+- [ ] Verify Summon Hawk 0.2.0 in Forever: all learned ranks, two
+  independent 18-second countdowns, third-cast replacement, native
+  summon slot visibility and early dismissal/death, reloading with
+  active Hawks, settings persistence, and gapless ranged/melee layout.
+  Confirm the existing non-Hunter swing behavior remains unchanged.
+
 ## Open investigations
 
 - [ ] Verify Philosopher's Stone appears in Tools in live and cached Bags.

@@ -16,6 +16,13 @@ local HANDS = {
     [2] = "ranged",
 }
 local ORDER = { "ranged", "offhand", "mainhand" }
+local HAWK_DURATION = 18
+local HAWK_SPELLS = {
+    [1293241] = true, [1293525] = true,
+    [1293526] = true, [1293527] = true,
+}
+local HAWK_SUMMON = 1312637
+local DISMISS_PET = 2641
 local RANGED_WINDUP = 0.5 -- Conservative stop-moving window at base haste.
 Module.bars = {}
 Module.autoShooting = false
@@ -59,7 +66,18 @@ local function CreateBar(hand)
     fill:SetTexture(UI.Media.KamiFacet)
     fill:SetHeight(Layout.HEIGHT - 2)
     fill:SetWidth(0.01)
-    if hand == "ranged" then
+    if hand == "hawk" then
+        fill:SetPoint("LEFT", fillContainer, "LEFT")
+        fill:SetVertexColor(0.25, 0.95, 0.35, 0.65)
+        local second = fillContainer:CreateTexture(nil, "ARTWORK", nil, 1)
+        second:SetTexture(UI.Media.KamiFacet)
+        second:SetPoint("LEFT", fillContainer, "LEFT")
+        second:SetHeight(Layout.HEIGHT - 2)
+        second:SetWidth(0.01)
+        second:SetVertexColor(0.25, 0.95, 0.35, 0.65)
+        second:Hide()
+        frame.secondFill = second
+    elseif hand == "ranged" then
         -- YaHT's centered fill: white shrinks inward after a shot, then
         -- red grows outward while the stationary wind-up completes.
         fill:SetPoint("CENTER", fillContainer, "CENTER", 0, 0)
@@ -107,8 +125,7 @@ local function LayoutBars()
     if not KamiUIPlayerFrame then return end
 
     local previous
-    for _, hand in ipairs(ORDER) do
-        local bar = Module.bars[hand]
+    local function Place(bar)
         if bar and bar:IsShown() then
             bar:ClearAllPoints()
             if previous then
@@ -121,6 +138,10 @@ local function LayoutBars()
             previous = bar
         end
     end
+    for _, hand in ipairs(ORDER) do
+        Place(Module.bars[hand])
+    end
+    Place(Module.hawkBar)
 end
 
 local function SetPhase(bar, phase)
@@ -137,6 +158,195 @@ local function SetFill(bar, fraction)
     local width = math.max(0.01,
         (Layout.WIDTH - 2) * math.max(0, math.min(fraction, 1)))
     bar.fill:SetWidth(width)
+end
+
+-- Hawks share the swing stack and its existing visual update driver.
+local function UpdateHawks(now)
+    local bar = Module.hawkBar
+    if not bar then return end
+    local ends = Module.hawkEnds
+    while ends[1] and ends[1] <= now do
+        table.remove(ends, 1)
+    end
+
+    local active = Module.hawkDB.hawkTracker and Module.hawkKnown
+        and ends[1] ~= nil
+    if active then
+        SetFill(bar, (ends[1] - now) / HAWK_DURATION)
+        local first = math.ceil((ends[1] - now) * 10)
+        local second = ends[2] and math.ceil((ends[2] - now) * 10)
+        if second then
+            bar.secondFill:SetWidth(math.max(0.01,
+                (Layout.WIDTH - 2) *
+                math.min(1, (ends[2] - now) / HAWK_DURATION)))
+            bar.secondFill:Show()
+        else
+            bar.secondFill:Hide()
+        end
+        if bar.shownTenth ~= first or bar.secondTenth ~= second then
+            bar.timeText:SetText(second
+                and string.format("%.1f / %.1f", first / 10, second / 10)
+                or string.format("%.1f", first / 10))
+            bar.shownTenth = first
+            bar.secondTenth = second
+        end
+        if not bar:IsShown() then
+            bar:Show()
+            LayoutBars()
+        end
+    elseif bar:IsShown() then
+        bar:Hide()
+        LayoutBars()
+    end
+end
+
+local function ClearHawks()
+    Module.hawkEnds = {}
+    Module.hawkLastCast = nil
+    Module.hawkNativeSeen = false
+    UpdateHawks(GetTime())
+end
+
+local function RefreshHawkKnown()
+    local known = C_SpellBook and C_SpellBook.IsSpellKnown
+    if not known then return end
+    local readable = true
+    for spellID in pairs(HAWK_SPELLS) do
+        local value = UI:SafeCall(known, spellID)
+        if not UI:CanAccessValue(value) or type(value) ~= "boolean" then
+            readable = false
+        elseif value then
+            Module.hawkKnown = true
+            return
+        end
+    end
+    if readable then
+        Module.hawkKnown = false
+        ClearHawks()
+    end
+end
+
+-- Some temporary summons use the native totem slots. Only trust a fully
+-- readable snapshot, and never infer absence until actual hawks were seen
+-- through this API. In restricted combat the cast estimates remain valid.
+local function RefreshNativeHawks()
+    if not Module.hawkKnown or not GetTotemInfo then return end
+    local dead = UI:SafeCall(UnitIsDeadOrGhost, "player")
+    if UI:CanAccessValue(dead) and dead == true then return end
+    local now = GetTime()
+    local ends = {}
+    for slot = 1, (MAX_TOTEMS or 4) do
+        local _, name, start, duration, _, _, spellID =
+            UI:SafeCall(GetTotemInfo, slot)
+        if not UI:CanAccessValue(name) or type(name) ~= "string" then
+            return
+        end
+        if name ~= "" then
+            if not UI:CanAccessValue(spellID) then return end
+            if HAWK_SPELLS[spellID] or spellID == HAWK_SUMMON
+                or name == "Hawk" or name == "Summon Hawk"
+            then
+                if not UI:CanAccessValue(start)
+                    or not UI:CanAccessValue(duration)
+                    or type(start) ~= "number"
+                    or type(duration) ~= "number"
+                then
+                    return
+                end
+                if duration > 0 and start + duration > now then
+                    ends[#ends + 1] = start + duration
+                end
+            end
+        end
+    end
+    if #ends > 0 then
+        Module.hawkNativeSeen = true
+    end
+    if not Module.hawkNativeSeen then return end
+    -- Do not overwrite a fresh cast estimate with a pre-summon snapshot.
+    -- The totem event or a deferred refresh will reconcile the new summon.
+    if Module.hawkLastCast and now - Module.hawkLastCast < 0.5 then
+        return
+    end
+    table.sort(ends)
+    while #ends > 2 do table.remove(ends, 1) end
+    Module.hawkEnds = ends
+    UpdateHawks(now)
+end
+
+local function QueueNativeHawkRefresh()
+    if Module.hawkRefreshPending then return end
+    Module.hawkRefreshPending = true
+    local function Refresh()
+        local lastCast = Module.hawkLastCast
+        local delay = lastCast and 0.55 - (GetTime() - lastCast)
+        if delay and delay > 0.001 then
+            C_Timer.After(delay, Refresh)
+            return
+        end
+        Module.hawkRefreshPending = false
+        RefreshNativeHawks()
+    end
+    C_Timer.After(0.55, Refresh)
+end
+
+local function OnHawkCast(_, unit, _, spellID)
+    if not UI:CanAccessValue(unit) or unit ~= "player"
+        or not UI:CanAccessValue(spellID) or type(spellID) ~= "number"
+    then
+        return
+    end
+    if spellID == DISMISS_PET then
+        ClearHawks()
+    elseif HAWK_SPELLS[spellID] then
+        -- A successful own cast also proves the spell is learned.
+        Module.hawkKnown = true
+        local now = GetTime()
+        UpdateHawks(now)
+        local ends = Module.hawkEnds
+        -- A third cast replaces the earliest-expiring hawk.
+        if #ends == 2 then table.remove(ends, 1) end
+        ends[#ends + 1] = now + HAWK_DURATION
+        table.sort(ends)
+        Module.hawkLastCast = now
+        UpdateHawks(now)
+        QueueNativeHawkRefresh()
+    end
+end
+
+local function RegisterHawkSettings()
+    -- This module previously had no settings UI; use Blizzard's addon
+    -- settings and the existing shared KamiUI slash-command dispatcher.
+    if Settings and Settings.RegisterVerticalLayoutCategory
+        and Settings.RegisterAddOnSetting and Settings.CreateCheckbox
+        and Settings.RegisterAddOnCategory
+    then
+        local category = Settings.RegisterVerticalLayoutCategory(
+            "KamiUI - Swing Timer")
+        local setting = Settings.RegisterAddOnSetting(category,
+            "KamiUI_SwingTimer_HawkTracker", "hawkTracker", Module.hawkDB,
+            "boolean", "Summon Hawk Tracker", true)
+        setting:SetValueChangedCallback(function()
+            UpdateHawks(GetTime())
+        end)
+        Settings.CreateCheckbox(category, setting,
+            "Show the remaining duration of your summoned Hawks.")
+        Settings.RegisterAddOnCategory(category)
+        Module.hawkSetting = setting
+    end
+
+    UI:RegisterCommand("swingtimer", "hawk", function(mode)
+        local value = not Module.hawkDB.hawkTracker
+        if mode == "on" then value = true
+        elseif mode == "off" then value = false end
+        if Module.hawkSetting then
+            Module.hawkSetting:SetValue(value)
+        else
+            Module.hawkDB.hawkTracker = value
+        end
+        UpdateHawks(GetTime())
+        UI:Print("Summon Hawk Tracker: " .. (value and "on" or "off"))
+    end, "Toggle Summon Hawk tracker (on/off)")
 end
 
 local function IsMoving()
@@ -244,6 +454,9 @@ local function UpdateBars()
             end
         end
     end
+    if Module.hawkBar and Module.hawkEnds[1] then
+        UpdateHawks(now)
+    end
 end
 
 local function StartSwing(duration, swingType)
@@ -299,7 +512,10 @@ function Module:Apply()
                 self.bars[hand] = CreateBar(hand)
             end
         end
-        -- A lightweight visual update; timing comes from PLAYER_SWING.
+        if playerClass == "HUNTER" then
+            self.hawkBar = CreateBar("hawk")
+        end
+        -- A lightweight visual update; swing timing comes from PLAYER_SWING.
         self.driver = CreateFrame("Frame")
         self.driver:SetScript("OnUpdate", UpdateBars)
     end
@@ -309,6 +525,10 @@ function Module:Apply()
 end
 
 function Module:Initialize()
+    if playerClass == "HUNTER" then
+        self.hawkDB = UI:GetDatabase("swingTimer", { hawkTracker = true })
+        self.hawkEnds = {}
+    end
     self:Apply()
 
     UI:RegisterEvent("PLAYER_SWING", function(_, duration, swingType)
@@ -316,6 +536,19 @@ function Module:Initialize()
     end)
 
     if playerClass == "HUNTER" then
+        RegisterHawkSettings()
+        RefreshHawkKnown()
+        UI:RegisterEvent("SPELLS_CHANGED", function()
+            RefreshHawkKnown()
+            QueueNativeHawkRefresh()
+        end)
+        UI:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", OnHawkCast)
+        UI:RegisterEvent("PLAYER_TOTEM_UPDATE", function()
+            if Module.hawkKnown then
+                RefreshNativeHawks()
+                QueueNativeHawkRefresh()
+            end
+        end)
         UI:RegisterEvent("START_AUTOREPEAT_SPELL", function()
             Module.autoShooting = true
             local ranged = Module.bars.ranged
@@ -332,18 +565,26 @@ function Module:Initialize()
     UI:RegisterEvent("PLAYER_ENTERING_WORLD", function()
         Module.autoShooting = false
         ResetBars()
+        if Module.hawkBar then
+            ClearHawks()
+            RefreshHawkKnown()
+            QueueNativeHawkRefresh()
+        end
         C_Timer.After(0, function() Module:Apply() end)
     end)
 
     UI:RegisterEvent("PLAYER_REGEN_ENABLED", function()
         Module.autoShooting = false
         ResetBars()
+        LayoutBars()
+        if Module.hawkBar then QueueNativeHawkRefresh() end
         DisableNativeSwingTimers()
     end)
 
     UI:RegisterEvent("PLAYER_DEAD", function()
         Module.autoShooting = false
         ResetBars()
+        if Module.hawkBar then ClearHawks() end
     end)
 
     UI:RegisterEvent("PLAYER_LEVEL_UP", function()

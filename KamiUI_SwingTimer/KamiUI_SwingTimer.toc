@@ -2,7 +2,7 @@
 ## Title: KamiUI - SwingTimer
 ## Notes: Swing timer layout module for KamiUI
 ## Author: Kami Katze
-## Version: 0.1.0
+## Version: 0.2.0
 ## IconTexture: Interface\Icons\Ability_Parry
 ## RequiredDeps: KamiUI
 

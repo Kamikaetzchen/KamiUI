@@ -10,6 +10,7 @@ supported target; other client languages are not required.
 - [DESIGN.md](DESIGN.md): shared UI design direction.
 - [ROADMAP.md](ROADMAP.md): current work, test status and next steps.
 - [MODULES.md](MODULES.md): module overview.
+- [Swing Timer](KamiUI_SwingTimer/README.md): Hunter Summon Hawk tracker and settings.
 - [Dark-metallic texture kit](KamiUI/Media/dark-metallic/README.md): asset contract.
 
 When starting a new development session, read AGENTS.md first, then the

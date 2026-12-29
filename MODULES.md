@@ -27,7 +27,7 @@ additional dependencies, optional integrations and current versions.
 | KamiUI_RadialMenu | Q/E consumable wheels with per-character favorites |
 | KamiUI_RareAlert | Database-free rare NPC detection, sound and screen alert |
 | KamiUI_SpellMetrics | Spell tooltip and action-bar damage/resource estimates |
-| KamiUI_SwingTimer | Native Forever swing timer styling and layout |
+| [KamiUI_SwingTimer](KamiUI_SwingTimer/README.md) | Native Forever swing timers and Hunter Summon Hawk duration tracker |
 | KamiUI_ThreatMeter | Threat display and threat meter |
 | KamiUI_Timers | Native aura and totem timer bars |
 | KamiUI_Tooltips | Unit, item, spell and hyperlink tooltips |
