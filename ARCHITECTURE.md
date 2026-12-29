@@ -35,9 +35,13 @@ changes or duplicates profiles. Potions, Runes, Recovery and Explosives
 are filtered only on the HUD. The fixed anchor stays unscaled while its
 child row scales uniformly to fit. Secure item-ID actions and positioning
 are updated out of combat, while counts and cooldowns refresh on events.
-Cached prices come from the Auctions provider, with unknown prices last.
-Temporary equipment enchants use the native Character window; do not
-redirect it or introduce protected children into the KamiUI window. Native item information
+Weapon enhancements precede Well Fed food, then remaining preparation items;
+within each group cached prices come from the Auctions provider, with
+unknown prices last. No reserved empty slots. For weapon enhancements,
+PostClick opens the native Character window outside combat only when
+native item targeting is active. It does not check weapon compatibility.
+Do not redirect the panel or introduce protected children into the KamiUI
+window. Native item information
 supplies names, icons, tooltips and current-character bag counts.
 Only explicit alternatives are automatically replaced; uncertain overlaps
 and partial conflicts are advisory. Totals estimate the maximum modeled

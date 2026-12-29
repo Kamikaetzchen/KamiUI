@@ -9,8 +9,10 @@ edge in one row. Scale buttons proportionally when the selected preparation
 items would exceed the 400-unit width. The anchor uses the shared expanded meter geometry
 and bottom inset, not the live meter frame; collapsing it does not move
 the bar. Counts sit at bottom right above native cooldown swipes. Missing
-items are dimmed. No drag handle, independent settings or changes to the
-ordinary action bars.
+items are dimmed. Weapon enhancements lead the row, followed by Well Fed
+food, then other preparation items; within each group use ascending cached
+unit prices with unknown prices last. No empty reserved slots. No drag
+handle, independent settings or changes to the ordinary action bars.
 
 ## Auctions
 

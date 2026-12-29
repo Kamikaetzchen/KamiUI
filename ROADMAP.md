@@ -35,11 +35,16 @@ A planned test is not a confirmed bug.
 
 ## Consumable Bar and equipment targeting
 
-- [ ] Verify 0.1.1 ConsumableBar: active profile, empty/deleted profiles,
-  ascending known AH prices and unknown-price ordering, inventory count,
+- [ ] Verify 0.1.2 ConsumableBar: active profile, empty/deleted profiles,
+  weapon enhancements first, Well Fed food second, remaining items by price,
+  unknown-price ordering within groups, no empty reserved slots, inventory count,
   cooldown, modified clicks, combat-deferred layout, excluded combat
   categories, single-row scaling and restoration of full-size buttons,
   fixed position across Damage Meter collapse and bottom inset changes.
+  Manual /use plus ShowUIPanel(CharacterFrame) worked; verify automatic
+  native panel opening after an unmodified weapon enhancement click,
+  actual application/overwrite confirmation, cancellation, no compatible
+  weapon, no item, modified clicks, combat and absence of taint.
 - [ ] Verify Characters 0.8.5 native equipment-targeting workflow after
   removing the 0.8.4 redirect (protected pickup errors reported in game).
   Check oils, stones, armor kits and ordinary character window combat use.

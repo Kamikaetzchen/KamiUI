@@ -19,6 +19,24 @@ local function IsPreparationItem(item)
     return true
 end
 
+local function GetSortPriority(item)
+    if item.layer == "weapon" then return 1 end
+    if item.layer == "food" then return 2 end
+    return 3
+end
+
+local function OpenEquipmentTarget()
+    if InCombatLockdown() or not CharacterFrame or not ShowUIPanel then
+        return
+    end
+    local targeting = UI:SafeCall(SpellIsTargeting)
+    local itemTarget = UI:SafeCall(SpellCanTargetItem)
+    if UI:CanAccessValue(targeting) and targeting == true
+        and UI:CanAccessValue(itemTarget) and itemTarget == true then
+        ShowUIPanel(CharacterFrame)
+    end
+end
+
 local function IsNumber(value)
     return UI:CanAccessValue(value) and type(value) == "number"
 end
@@ -36,10 +54,14 @@ local function GetEntries()
             if not IsNumber(price) or price <= 0 then price = nil end
             entries[#entries + 1] = {
                 id = id, price = price, name = items[id].name,
+                priority = GetSortPriority(items[id]),
             }
         end
     end
     table.sort(entries, function(a, b)
+        if a.priority ~= b.priority then
+            return a.priority < b.priority
+        end
         if a.price ~= b.price then
             if not a.price then return false end
             if not b.price then return true end
@@ -112,12 +134,21 @@ local function CreateButton(parent)
         if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
     end)
     button:HookScript("PostClick", function(self, mouseButton, down)
-        if down or mouseButton ~= "LeftButton" or not self.itemID
-            or not (IsShiftKeyDown() or IsControlKeyDown()
-                or IsAltKeyDown()) then return end
-        local _, link = C_Item.GetItemInfo(self.itemID)
-        if UI:CanAccessValue(link) and link and HandleModifiedItemClick then
-            HandleModifiedItemClick(link)
+        if down or mouseButton ~= "LeftButton" or not self.itemID then
+            return
+        end
+        if IsShiftKeyDown() or IsControlKeyDown() or IsAltKeyDown() then
+            local _, link = C_Item.GetItemInfo(self.itemID)
+            if UI:CanAccessValue(link) and link and HandleModifiedItemClick then
+                HandleModifiedItemClick(link)
+            end
+        else
+            local item = UI.Consumables.items[self.itemID]
+            if item and item.layer == "weapon" then
+                -- The secure action has already activated item targeting.
+                -- Leave the actual enchant and confirmation to Blizzard.
+                OpenEquipmentTarget()
+            end
         end
     end)
     return button
