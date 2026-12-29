@@ -36,9 +36,8 @@ are filtered only on the HUD. The fixed anchor stays unscaled while its
 child row scales uniformly to fit. Secure item-ID actions and positioning
 are updated out of combat, while counts and cooldowns refresh on events.
 Cached prices come from the Auctions provider, with unknown prices last.
-Equipment targeting uses a narrowly scoped native character OnShow hook
-with normal pickup clicks and native confirmations; keep the native panel
-if the redirect cannot preserve the targeting workflow. Native item information
+Temporary equipment enchants use the native Character window; do not
+redirect it or introduce protected children into the KamiUI window. Native item information
 supplies names, icons, tooltips and current-character bag counts.
 Only explicit alternatives are automatically replaced; uncertain overlaps
 and partial conflicts are advisory. Totals estimate the maximum modeled

@@ -420,19 +420,6 @@ local ENCHANT_REPLACEMENT_POPUPS = {
     "REPLACE_TRADESKILL_ENCHANT",
 }
 
-local function IsEquipmentSpellTargeting()
-    local targeting = UI:SafeCall(SpellIsTargeting)
-    if not UI:CanAccessValue(targeting) or not targeting then return false end
-    local enchanting = C_Spell
-        and UI:SafeCall(C_Spell.TargetSpellIsEnchanting)
-    if UI:CanAccessValue(enchanting) and enchanting == true then
-        return true
-    end
-    local itemTarget = UI:SafeCall(SpellCanTargetItem)
-    return UI:CanAccessValue(itemTarget)
-        and (itemTarget == true or itemTarget == 1)
-end
-
 local function ShiftEnchantEquipmentSlot(slotID)
     if not IsShiftKeyDown or not IsShiftKeyDown()
         or (IsAltKeyDown and IsAltKeyDown())
@@ -580,21 +567,6 @@ local function CreateEquipmentSlot(parent, definition)
         if not self.slotID then return end
         if mouseButton == "LeftButton" then
             if isCurrent and ShiftEnchantEquipmentSlot(self.slotID) then
-                return
-            end
-            -- Target enchants/oils/stones/kits on a live equipped item
-            -- without opening the equipment flyout. Normal clicks leave
-            -- native overwrite confirmations intact.
-            if isCurrent and IsEquipmentSpellTargeting()
-                and not IsModifiedClick() and not IsShiftKeyDown()
-                and not IsControlKeyDown() and not IsAltKeyDown() then
-                if not InCombatLockdown() then
-                    local link = UI:SafeCall(GetInventoryItemLink,
-                        "player", self.slotID)
-                    if UI:CanAccessValue(link) and link then
-                        PickupInventoryItem(self.slotID)
-                    end
-                end
                 return
             end
             if UI:CanAuctionItemSearch(mouseButton) then
@@ -5018,42 +4990,6 @@ local function CreateFrameUI()
     return frame
 end
 
--- Only reroute a native character window that actually opens during
--- equipment targeting. Wait for the native panel-manager call to finish.
--- Never suppress the native window globally or change its event scripts.
-local function InstallEquipmentTargetRedirect()
-    local native = CharacterFrame
-    if not native or Module.equipmentTargetHook == native then return end
-    Module.equipmentTargetHook = native
-    local queued = false
-    local disabled = false
-    local function QueueRedirect()
-        if disabled or queued or InCombatLockdown() then return end
-        queued = true
-        C_Timer.After(0, function()
-            queued = false
-            if disabled or InCombatLockdown() or not native:IsShown()
-                or not IsEquipmentSpellTargeting() then return end
-            -- Hide through Blizzard's own manager. If the client rejects
-            -- the hide, keep its original usable targeting panel.
-            if not HideUIPanel then return end
-            UI:SafeCall(HideUIPanel, native)
-            if native:IsShown() then return end
-            if not IsEquipmentSpellTargeting() then
-                -- Some clients cancel targeting on panel hide. Restore
-                -- the native workflow for the remainder of this session.
-                disabled = true
-                if ShowUIPanel then UI:SafeCall(ShowUIPanel, native) end
-                return
-            end
-            if Module.CloseEquipmentFlyout then Module:CloseEquipmentFlyout() end
-            Module:Show()
-        end)
-    end
-    native:HookScript("OnShow", QueueRedirect)
-    UI:RegisterEvent("ENCHANT_SPELL_SELECTED", QueueRedirect)
-end
-
 function Module:Initialize()
     addon.EquipmentSets.Initialize(self)
     GetDatabase()
@@ -5061,8 +4997,6 @@ function Module:Initialize()
     UpdateCurrentCharacter()
     self.frame = CreateFrameUI()
     self:Refresh()
-    InstallEquipmentTargetRedirect()
-    UI:RegisterEvent("ADDON_LOADED", InstallEquipmentTargetRedirect)
 
     local function RegisterHotkey(name, key, action)
         local button = CreateFrame("Button", name, UIParent)

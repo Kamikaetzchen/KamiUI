@@ -40,9 +40,9 @@ A planned test is not a confirmed bug.
   cooldown, modified clicks, combat-deferred layout, excluded combat
   categories, single-row scaling and restoration of full-size buttons,
   fixed position across Damage Meter collapse and bottom inset changes.
-- [ ] Verify Characters 0.8.4 native-window redirect with oils, weapon
-  stones, armor kits and permanent enchant replacement; check cancellation,
-  native fallback, combat and ordinary equipment flyout behavior.
+- [ ] Verify Characters 0.8.5 native equipment-targeting workflow after
+  removing the 0.8.4 redirect (protected pickup errors reported in game).
+  Check oils, stones, armor kits and ordinary character window combat use.
 
 ## Dark-metallic design
 
