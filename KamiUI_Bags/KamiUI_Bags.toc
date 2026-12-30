@@ -2,11 +2,12 @@
 ## Title: KamiUI - Bags
 ## Notes: Inventory and bank module for KamiUI
 ## Author: Kami Katze
-## Version: 0.9.11
+## Version: 0.9.12
 ## IconTexture: Interface\Icons\INV_Misc_Bag_07
 ## RequiredDeps: KamiUI
 ## OptionalDeps: KamiUI_Characters
 
+BagTooltips.lua
 MerchantGuard.lua
 Bags.lua
 Bank.lua

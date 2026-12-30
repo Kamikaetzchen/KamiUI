@@ -1510,7 +1510,15 @@ local function CreateBagBarButton(parent)
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
 
         if self.isCached then
-            GameTooltip:SetText(self.cachedName or ("Bag " .. tostring(self.bagID)))
+            if Components:ShowCachedBagTooltip(
+                GameTooltip, self.cachedBagItem
+            ) then
+                GameTooltip:AddLine(" ")
+            else
+                GameTooltip:SetText(
+                    self.cachedName or ("Bag " .. tostring(self.bagID))
+                )
+            end
             GameTooltip:AddLine("Click: show/hide bag", 0.75, 0.75, 0.75)
             GameTooltip:Show()
             return
@@ -1566,6 +1574,7 @@ function Module:UpdateBagBar()
             }
         end
     elseif character then
+        local equipped = Components:GetCachedBagItems(character.equippedBags)
         for _, bag in ipairs(character.bags or {}) do
             local used = 0
 
@@ -1581,6 +1590,8 @@ function Module:UpdateBagBar()
                 bagID = bag.bagID,
                 icon = bag.icon,
                 name = bag.name,
+                item = not bag.isKeyring and bag.bagID ~= (BACKPACK_CONTAINER or 0)
+                    and equipped[bag.bagID] or nil,
                 free = math.max(0, (bag.slotCount or 0) - used),
                 isKeyring = bag.isKeyring,
                 isCached = true,
@@ -1599,6 +1610,7 @@ function Module:UpdateBagBar()
         button.bagID = bag.bagID
         button.isCached = bag.isCached
         button.cachedName = bag.name
+        button.cachedBagItem = bag.item
         button.icon:SetTexture(bag.icon)
 
         if bag.isKeyring then

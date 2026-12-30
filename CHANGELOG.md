@@ -2,6 +2,11 @@
 
 ## 2026-12-30
 
+- Bags 0.9.12: show full equipped-bag item tooltips in cached inventory
+  and bank bag bars using existing item snapshots. Save the container IDs
+  of bank bags; reconstruct older ordered snapshots only when complete
+  and matching. Preserve the native live tooltips and safe text fallbacks.
+
 - Professions 0.6.0 / ObjectiveTracker 0.2.0: click tracked normal
   recipes to open the current character's crafting page at the exact
   recipe, including across profession switches. Reveal the selected row

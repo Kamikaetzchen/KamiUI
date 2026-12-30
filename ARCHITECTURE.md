@@ -137,6 +137,11 @@ hide realm names and restrict API values.
   cache or guarded native skill-line lookups; consume a short-lived
   request only when the exact learned recipe appears in the live list.
   Manual navigation cancels it. Recraft rows retain existing behavior.
+- Cached inventory and bank bag-bar tooltips use the viewed character's
+  existing equipped-bag records, not the live player's item locations.
+  Bank snapshots record the equipped bag's container ID and empty slots.
+  Legacy bank records can be matched by complete tab order and icons;
+  ambiguous or incomplete mappings fall back to tab names.
 - Offline data are snapshots, not live server data. Rested XP is an estimate;
   do not present estimated values as authoritative.
 - Unknown or inaccessible data must not silently overwrite valid snapshots.

@@ -242,6 +242,7 @@ local function SaveCurrentBank()
             icon = tab.icon,
             family = tab.family,
             slotCount = tab.slotCount,
+            emptyBagSlot = tab.emptyBagSlot,
             slots = {},
         }
 
@@ -297,6 +298,7 @@ local function SaveCurrentBank()
                         )
                     end
                     snapshot.equippedBags[#snapshot.equippedBags + 1] = {
+                        bagID = tab.bagID,
                         itemID = info.itemID,
                         link = info.hyperlink,
                         name = name or info.itemName,
@@ -796,7 +798,9 @@ local function CreateBankBagButton(parent)
 
         if bagInfo and bagInfo.itemID then
             GameTooltip:SetBagItem(bankBagSlots, self.tabIndex)
-        else
+        elseif not (self.isCached and Components:ShowCachedBagTooltip(
+            GameTooltip, self.cachedBagItem
+        )) then
             GameTooltip:SetText(self.tabName or "Bank")
         end
 
@@ -892,11 +896,15 @@ function Module:UpdateBagBar()
 
     local _, character, isCurrent = GetViewedCharacter()
     local tabs = {}
+    local equipped = {}
 
     if isCurrent and bankOpen then
         tabs = GetBankTabs()
     elseif character and character.bank then
         tabs = character.bank.tabs or {}
+        equipped = Components:GetCachedBagItems(
+            character.bank.equippedBags, tabs
+        )
     end
 
     for index, tab in ipairs(tabs) do
@@ -912,6 +920,8 @@ function Module:UpdateBagBar()
         button.tabName = tab.name
         button.isCached = not (isCurrent and bankOpen)
         button.emptyBagSlot = tab.emptyBagSlot == true
+        button.cachedBagItem = button.isCached and button.tabIndex > 1
+            and not button.emptyBagSlot and equipped[tab.bagID] or nil
         button.icon:SetTexture(tab.icon)
 
         local free
