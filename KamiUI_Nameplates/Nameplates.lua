@@ -751,11 +751,6 @@ local function ConfigureNativeFriendlyPlates()
         end
     end
 
-    -- The 12.0 client has a separate switch for friendly NPC nameplates.
-    -- Keep vendor titles visible by disabling those plates, without
-    -- changing the player's friendly-player nameplate preference.
-    SetOption("nameplateShowFriendlyNpcs", "0")
-
     -- On Forever's 12.0 client 0 is displayed as "Large" and 2 as
     -- "Block". The slimmer "Default" preset is the intermediate value.
     -- Don't use Enum.NamePlateStyle.Default: that member is absent here.
@@ -851,8 +846,9 @@ end
 -- Visibility belongs to the character; Blizzard still owns the
 -- actual nameplate visibility and the standard keybindings.
 local visibilityCVars = {
+    "nameplateShowAll",
     "nameplateShowEnemies",
-    "nameplateShowFriends",
+    "nameplateShowFriendlyPlayers",
     "nameplateShowFriendlyNPCs",
 }
 local visibilityDatabase
@@ -894,13 +890,29 @@ local function RestoreVisibility()
         local saved = visibilityDatabase[name]
         if current ~= nil then
             if saved ~= "0" and saved ~= "1" then
-                visibilityDatabase[name] = current
-            elseif current ~= saved and SetCVar then
-                UI:SafeCall(SetCVar, name, saved)
-                if ReadVisibility(name) ~= saved then
-                    visibilityPending = true
-                end
+                -- Migrate clients that previously exposed the old CVar.
+                local old = name == "nameplateShowFriendlyPlayers"
+                    and visibilityDatabase.nameplateShowFriends
+                saved = (old == "0" or old == "1") and old
+                    or (name == "nameplateShowFriendlyNPCs" and "0")
+                    or current
+                visibilityDatabase[name] = saved
             end
+        end
+    end
+    -- Capture all missing preferences before changing any CVar: native
+    -- master visibility changes can affect other visibility switches.
+    for _, name in ipairs(visibilityCVars) do
+        local current = ReadVisibility(name)
+        local saved = visibilityDatabase[name]
+        if current ~= nil and current ~= saved and SetCVar then
+            UI:SafeCall(SetCVar, name, saved)
+        end
+    end
+    for _, name in ipairs(visibilityCVars) do
+        local current = ReadVisibility(name)
+        if current ~= nil and current ~= visibilityDatabase[name] then
+            visibilityPending = true
         end
     end
     visibilityRestoring = false
@@ -1086,3 +1098,4 @@ function Module:Initialize()
 end
 
 Module:Initialize()
+
