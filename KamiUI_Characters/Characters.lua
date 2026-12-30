@@ -1568,13 +1568,14 @@ local function GetNativeStatLayout()
     local role = spec and GetSpecializationRoleEnum
         and UI:SafeCall(GetSpecializationRoleEnum, spec)
         or nil
-    local primaryStat = spec
-        and C_SpecializationInfo
-        and select(6, UI:SafeCall(
+    local primaryStat
+    if spec and C_SpecializationInfo then
+        local _, _, _, _, _, stat = UI:SafeCall(
             C_SpecializationInfo.GetSpecializationInfo,
             spec, false, false, nil, UnitSex("player")
-        ))
-        or nil
+        )
+        primaryStat = stat
+    end
 
     for categoryIndex, category in ipairs(PAPERDOLL_STATCATEGORIES) do
         if (not category.unit or category.unit == "player")
@@ -2932,12 +2933,12 @@ end
 local function GetNumSkillLinesValue()
     if C_SkillInfo and C_SkillInfo.GetNumSkillLines then
         return tonumber(
-            UI:SafeCall(C_SkillInfo.GetNumSkillLines)
+            (UI:SafeCall(C_SkillInfo.GetNumSkillLines))
         ) or 0
     end
 
     if GetNumSkillLines then
-        return tonumber(UI:SafeCall(GetNumSkillLines)) or 0
+        return tonumber((UI:SafeCall(GetNumSkillLines))) or 0
     end
 
     return 0

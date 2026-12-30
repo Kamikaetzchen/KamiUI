@@ -106,6 +106,12 @@ hide realm names and restrict API values.
 
 - Forever uses modern client APIs (including C_Item, C_Container and
   C_TooltipInfo), but verify the actual supported signatures and events.
+- `UI:SafeCall(fn, ...)` forwards all successful API results unchanged,
+  including nil holes, false and zero results. A missing function or
+  caught error returns a single nil. Use fixed local assignments for
+  optional result positions and parentheses when a consumer needs
+  exactly one result. This does not bypass secret-value restrictions
+  or protected actions.
 - Check `UI:CanAccessValue()` / `UI:SafeCall()` as appropriate before
   comparing, formatting or calculating with potentially secret API values.
   Raid health deficits use UnitHealthMissing(unit, false) when health

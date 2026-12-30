@@ -106,18 +106,21 @@ function UI:GetDatabase(key, defaults)
     return ApplyDefaults(KamiUIDB[key], defaults)
 end
 
+local function SafeCallResult(ok, ...)
+    if not ok then
+        return nil
+    end
+
+    -- Preserve the complete return list, including nil holes.
+    return ...
+end
+
 function UI:SafeCall(func, ...)
     if type(func) ~= "function" then
         return nil
     end
 
-    local ok, a, b, c, d, e, f, g, h = pcall(func, ...)
-
-    if not ok then
-        return nil
-    end
-
-    return a, b, c, d, e, f, g, h
+    return SafeCallResult(pcall(func, ...))
 end
 
 function UI:GetCurrentCharacterNames()

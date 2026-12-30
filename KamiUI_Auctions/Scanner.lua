@@ -1056,8 +1056,8 @@ function Module:ReadDetails(job)
     self:FinishJob(job, message)
 end
 
--- ReplicateItems has a 0-based index and 18 return values. UI:SafeCall
--- returns only eight values, so use pcall directly for this API.
+-- ReplicateItems has a 0-based index and 18 return values.
+-- Use pcall directly here to retain the explicit success flag.
 local function ReadListing(index, allowIncomplete)
     local ok, name, icon, count, quality, _, _, _, _, _, buyout,
         _, _, _, _, _, _, id, complete =

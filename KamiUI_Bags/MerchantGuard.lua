@@ -26,7 +26,7 @@ local function NeedsWarning(info)
     local getInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
     local _, _, _, _, _, _, _, _, _, _, _, _, _, bindType =
         UI:SafeCall(getInfo, info.hyperlink)
-    if bindType ~= 2 then return false end
+    if not UI:CanAccessValue(bindType) or bindType ~= 2 then return false end
     local api = C_TransmogCollection
     if not api then return false end
     local appearance, source = UI:SafeCall(api.GetItemInfo, info.hyperlink)
