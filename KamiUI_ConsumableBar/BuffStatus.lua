@@ -28,7 +28,6 @@ local auraByItem = {
     [13511] = 17627, -- Distilled Wisdom
     [8412] = 10669, -- Strike of the Scorpok
     [8410] = 10667, -- Rage of Ages
-    [10309] = 12174, -- Agility
     [250337] = 1250940, -- Elixir of the Owl
     [250338] = 1250941, -- Elixir of Sages
     [250348] = 1250981, -- Elixir of the Whale
@@ -54,11 +53,6 @@ local auraByItem = {
     [8424] = 10693, -- Spiritual Domination
     [21151] = 25804, -- Rumsey Rum Black Label
     [12217] = 15852, -- Dragonbreath Chili
-    [10310] = 12179, -- Strength
-    [10308] = 12176, -- Intellect
-    [10307] = 12178, -- Stamina
-    [10306] = 12177, -- Spirit
-    [10305] = 12175, -- Armor
     [9224] = 11406, -- Potion of Demon Slaying
     [9088] = 11371, -- Gift of Arthas
     [247755] = 1245249, -- Elixir of Minor Force
@@ -73,6 +67,8 @@ local auraByItem = {
 local equivalentAura = {
     [1250941] = 1250981, -- Elixir of Sages / Elixir of the Whale
     [1250981] = 1250941,
+    [1248688] = 1294007, -- Westfall Stew / Sweetpaw Jam
+    [1294007] = 1248688,
 }
 
 -- Food/drink use spells trigger shared Well Fed auras with a dynamic
@@ -163,17 +159,19 @@ function Status:ReadAuras()
 end
 
 function Status:IsAuraActive(itemID, item, active, food)
+    local id = item.auraID or auraByItem[itemID]
+    if id then
+        return active[id] == true or active[equivalentAura[id]] == true
+    end
     if item.layer == "food" then
-        -- All listed Well Fed foods have one stat. If a new composite
-        -- food is added, require an explicit mapping before marking it.
+        -- Dynamic Well Fed requires the actual amount; static composite
+        -- foods are matched by their distinct persistent aura above.
         local stat, amount = next(item.stats or {})
         if not stat or next(item.stats, stat) then return false end
-        local id = foodAuras[stat]
+        local id = item.foodAuraID or foodAuras[stat]
         return id and food[id] and food[id][amount] == true or false
     end
-    local id = auraByItem[itemID]
-    return id and (active[id] == true
-        or active[equivalentAura[id]] == true) or false
+    return false
 end
 
 local function AddEnchant(active, hasEnchant, remaining, id)
@@ -232,16 +230,20 @@ function Status:ReadWeaponEnchants()
 end
 
 function Status:IsWeaponActive(itemID, active)
-    local id = enchantByItem[itemID]
+    local item = UI.Consumables.items[itemID]
+    local id = item and item.enchantID or enchantByItem[itemID]
     return id ~= nil and active[id] == true
 end
 
 -- Keep this data independently testable against the preparation catalogue.
 function Status:HasMapping(itemID, item)
-    if item.layer == "weapon" then return enchantByItem[itemID] ~= nil end
+    if item.layer == "weapon" then
+        return (item.enchantID or enchantByItem[itemID]) ~= nil
+    end
+    if item.auraID then return true end
     if item.layer == "food" then
         local stat = next(item.stats or {})
-        return stat ~= nil and foodAuras[stat] ~= nil
+        return stat ~= nil and (item.foodAuraID or foodAuras[stat]) ~= nil
             and next(item.stats, stat) == nil
     end
     return auraByItem[itemID] ~= nil

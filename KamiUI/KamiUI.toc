@@ -2,7 +2,7 @@
 ## Title: KamiUI
 ## Notes: Core framework for KamiUI
 ## Author: Kami Katze
-## Version: 0.6.9
+## Version: 0.7.0
 ## IconTexture: Interface\AddOns\KamiUI\Media\KamiUI.tga
 ## SavedVariables: KamiUIDB
 
@@ -28,3 +28,4 @@ Scheduler.lua
 Modules.lua
 Commands.lua
 DebugDump.lua
+

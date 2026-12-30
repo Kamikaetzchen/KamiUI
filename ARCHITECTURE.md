@@ -30,16 +30,24 @@ stacking relationships are separate; an item can appear in multiple groups.
 Account stores user-created named profiles and item-ID selection sets
 in `KamiUIDB.account.consumables.profiles` (shared across characters).
 The active profile label belongs to each player GUID under
-`consumables.characters`; the former global label is a migration default.
+`consumables.characters`; the former global label is a migration default. The planner filter is also
+per GUID, independent of the selected profile. Best available (default)
+compares explicit like-for-like rank families by stat magnitude at the
+character level, preserving ties and usable selected lower ranks. All
+usable filters by required level only; All consumables bypasses the filter.
+None of these modes mutates profile selections.
 Rename and delete update all references. No duplicated item selections
 or cached bag counts are persisted. The optional ConsumableBar
 reads the active Account selection through its public accessor; it never
 changes or duplicates profiles. Potions, Runes, Recovery and Explosives
-are filtered only on the HUD. The fixed anchor stays unscaled while its
+are filtered only on the HUD. Above-level selections are also hidden on
+the HUD and omitted from estimated bonuses without removing their IDs.
+Unknown legacy item requirements remain visible until cached. The fixed anchor stays unscaled while its
 child row scales uniformly to fit. Secure item-ID actions and positioning
 are updated out of combat, while counts, cooldowns and buff status refresh
 without touching protected attributes. The bar's private BuffStatus
-reader maps preparation item IDs to actual aura or temporary enchant IDs;
+reader uses catalogue aura/enchant IDs for leveling entries and legacy
+mappings for the remaining items;
 Well Fed requires the exact applied stat amount, not the use spell.
 Player aura events drive aura refresh; equipment/inventory events and a
 one-second timer while a weapon button is present drive enchant refresh
@@ -56,14 +64,17 @@ supplies names, icons, tooltips and current-character bag counts.
 Only explicit alternatives are automatically replaced; uncertain overlaps
 and partial conflicts are advisory. Totals estimate the maximum modeled
 stat per buff layer and sum across layers, not actual aura application or
-class-buff overwrite behavior. Scroll stats, short potion bonuses and
-conditional Natural flask bonuses are excluded from totals. Core can
+class-buff overwrite behavior. Scrolls are retired (old profile IDs are
+ignored); short potion bonuses are excluded from totals. Core can
 return either full display groups or fixed-column continuation rows;
 both use the same persistent item IDs. The expanded reference catalogue
 uses WoW Forever client item data (including ForeverDB build
 1.60.1.71619 and Wowhead's Forever item records and consumables guide).
 Item existence in client data is not proof of current-phase obtainability.
-Major Troll's Blood Elixir is intentionally omitted pending Zandalar.
+The 2026-12-30 owner SQL exports supply level, aura, food-trigger values
+and enchant ID metadata. Neither level eligibility nor client data proves
+phase, profession, faction or recipe availability. Major Troll's Blood
+Elixir remains intentionally omitted pending Zandalar.
 Sources: https://foreverdb.net/consumables and
 https://www.wowhead.com/forever/guide/consumables-elixirs-stacking-overview-guide.
 

@@ -341,4 +341,43 @@ for _, sample in ipairs({
         assert(status:IsAuraActive(id, item, active, food) == (n == amount))
     end
 end
+-- New low-level ranks, static food and retired scrolls.
+local level = 20
+UnitLevel = function() return level end
+selected = { [2454] = true, [9206] = true, [2871] = true,
+    [12404] = true, [10308] = true, [20746] = true, [3664] = true,
+    [3727] = true, [2680] = true, [7807] = true, [7808] = true }
+auras = {{spellId = 2367}, {spellId = 1248420, points = {5}},
+    {spellId = 19705}}
+enchants = {[0] = {{hasEnchant = true, enchantID = 14,
+    enchantType = 2, timeLeft = 1000}}}
+legacy = {}
+bar:Refresh()
+expect(2454, true)
+expect(2871, true)
+expect(3664, true)
+expect(3727, true)
+expect(2680, false)
+expect(7807, true)
+expect(7808, true)
+local function hasVisible(id)
+    for _, b in ipairs(bar.buttons) do
+        if b.itemID == id and b.shown then return true end
+    end
+    return false
+end
+assert(not hasVisible(9206) and not hasVisible(10308)
+    and not hasVisible(12404) and not hasVisible(20746))
+events.PLAYER_LEVEL_UP("PLAYER_LEVEL_UP", 30)
+level = 30
+assert(hasVisible(20746) and not hasVisible(12404))
+level = 60
+events.PLAYER_LEVEL_UP()
+expect(9206, false)
+expect(12404, false)
+assert(selected[9206] and selected[10308])
+assert(status:IsAuraActive(267341, KamiUI.Consumables.items[267341],
+    {[1248688] = true}, {}))
+assert(not status:IsAuraActive(16971, KamiUI.Consumables.items[16971],
+    {[19705] = true}, {}))
 print("Consumable Bar tests passed")

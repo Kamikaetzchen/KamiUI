@@ -1085,6 +1085,12 @@ local function GetConsumableCharacter(db)
     return db.characters[key]
 end
 
+local function GetConsumableFilter(db)
+    local character = GetConsumableCharacter(db)
+    local mode = character and character.filter
+    return (mode == "all" or mode == "usable") and mode or "best"
+end
+
 local function ResolveConsumableProfile(db)
     local character = GetConsumableCharacter(db)
     local label = character and character.activeProfile or db.activeProfile
@@ -1155,6 +1161,10 @@ local function ShowConsumableTooltip(tooltip, button)
             tooltip:AddLine(name .. ": " .. reason, 1, 0.72, 0.27, true)
         end
     end
+    local required = catalogue:GetRequiredLevel(id)
+    if required and not catalogue:IsUsable(id, catalogue:GetPlayerLevel()) then
+        tooltip:AddLine("Requires level " .. required, 1, 0.3, 0.3)
+    end
     if item.classNote then
         tooltip:AddLine(item.classNote, 1, 0.72, 0.27, true)
     end
@@ -1165,7 +1175,22 @@ local function RenderConsumables()
     local pane = Module.frame.consumablesPane
     local catalogue = UI.Consumables
     local selected = GetConsumableSelection(pane.profile)
-    local groups = catalogue:GetRows(CONSUMABLE_COLUMNS)
+    local mode = GetConsumableFilter(GetConsumableDatabase())
+    local level = catalogue:GetPlayerLevel()
+    local groups = catalogue:GetRows(CONSUMABLE_COLUMNS, mode, level, selected)
+    for key, filter in pairs(pane.filters) do
+        Components:SetTabState(filter, mode == key, true)
+    end
+    local usable, unavailable = {}, 0
+    for id, active in pairs(selected) do
+        if active and catalogue.items[id] then
+            if catalogue:IsUsable(id, level) then
+                usable[id] = true
+            else
+                unavailable = unavailable + 1
+            end
+        end
+    end
     pane.offset = math.min(pane.offset,
         math.max(0, #groups - #pane.rows))
     local cache = {}
@@ -1203,6 +1228,7 @@ local function RenderConsumables()
                         cache[id] = data
                     end
                     local active = selected[id] == true
+                    local usableItem = catalogue:IsUsable(id, level)
                     local blocked, uncertain = false, false
                     for _, other in ipairs(catalogue.itemOrder) do
                         if selected[other] then
@@ -1234,7 +1260,7 @@ local function RenderConsumables()
                         cell.name:SetFont("Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
                     end
                     local color = active and CONSUMABLE_SELECTED
-                        or blocked and Palette.muted
+                        or (blocked or not usableItem) and Palette.muted
                         or uncertain and CONSUMABLE_WARNING or Palette.text
                     Styles:SetTextColor(cell.name, color)
                     Styles:SetTextColor(cell.detail, active and CONSUMABLE_SELECTED or Palette.muted)
@@ -1244,7 +1270,7 @@ local function RenderConsumables()
                         quality = data.quality, icon = data.icon,
                         countText = count and tostring(count) or "?",
                         countColor = count == 0 and {1, 0.3, 0.3} or nil,
-                        desaturated = blocked and not active,
+                        desaturated = not usableItem or (blocked and not active),
                         tooltip = ShowConsumableTooltip,
                     })
                     Components:SetItemSlotFrameColor(cell.icon,
@@ -1258,7 +1284,7 @@ local function RenderConsumables()
     end
 
     local totals, count, warnings, incomplete =
-        catalogue:Summarize(selected)
+        catalogue:Summarize(usable)
     local parts = {}
     for _, stat in ipairs(catalogue.statOrder) do
         local value = totals[stat[1]]
@@ -1269,7 +1295,10 @@ local function RenderConsumables()
     end
     pane.summary:SetText(#parts > 0 and table.concat(parts, "   ")
         or "No modeled buff bonuses")
-    local notes = { count .. " selected" }
+    local notes = { (count + unavailable) .. " selected" }
+    if unavailable > 0 then
+        notes[#notes + 1] = unavailable .. " above level"
+    end
     if warnings > 0 then notes[#notes + 1] = warnings .. " overlap(s)" end
     if incomplete then notes[#notes + 1] = "Some effects not modeled" end
     pane.status:SetText(table.concat(notes, "  |  "))
@@ -1809,9 +1838,33 @@ local function CreateConsumablesPane(frame)
         }
         StaticPopup_Show("KAMIUI_CONSUMABLE_PROFILE_DELETE", target.label)
     end
-    local hint = CreateLabel(pane, 10, Palette.muted)
-    hint:SetPoint("RIGHT", pane, "TOPRIGHT", 0, -12)
-    hint:SetText("Click to select  |  Orange: overlap")
+    -- Mutually exclusive metallic tabs behave like a radio group.
+    pane.filters = {}
+    local anchor
+    for _, option in ipairs({
+        {"all", "All consumables", 112},
+        {"usable", "All usable", 85},
+        {"best", "Best available", 105},
+    }) do
+        local mode = option[1]
+        local filter = Components:CreateTab(pane, {
+            metallic = true, text = option[2],
+            width = option[3], height = 23, orientation = "top",
+        })
+        if anchor then
+            filter:SetPoint("RIGHT", anchor, "LEFT", -3, 0)
+        else
+            filter:SetPoint("RIGHT", pane, "TOPRIGHT", 0, -12)
+        end
+        anchor = filter
+        pane.filters[mode] = filter
+        filter:SetScript("OnClick", function()
+            local character = GetConsumableCharacter(db)
+            if character then character.filter = mode end
+            pane.offset = 0
+            RenderConsumables()
+        end)
+    end
 
     local function Scroll(_, delta)
         pane.offset = math.max(0, pane.offset - delta)

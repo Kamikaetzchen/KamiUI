@@ -4,17 +4,27 @@ Optional addon, requiring Account. Enable it in the addon list.
 The current character's active Consumables profile supplies one secure item
 button per selected preparation item ID (even if it belongs to multiple
 categories). Potions, Runes, Recovery and Explosives are excluded from
-the bar only; the Account planner and its selections are unchanged.
+the bar only. Selected items above the character's level are hidden
+without removing them from profiles. Retired scrolls are ignored.
 Profile definitions remain account-wide; the active profile label is saved
 per player GUID. No profile or inventory data is duplicated. Select, switch, rename or
 delete profiles in Account to update the bar; an empty selection hides it.
+
+The Account Consumables pane has three character-specific filter tabs:
+**Best available** (default) shows the strongest level-eligible items in
+each explicit rank family, retaining ties and selected usable lower ranks;
+**All usable** shows all level-eligible ranks; **All consumables** also
+shows items above the character's level. Distinct buff families and
+mixed effects are not collapsed into a single stat. No automatic profile
+changes or upgrades are performed. Level eligibility does not guarantee
+phase availability, class, profession or weapon compatibility.
 
 Weapon enhancements first, Well Fed food second, then other preparation
 items. Within each group, sort by ascending cached AH unit price from the
 optional Auctions module, unknown prices last, ties alphabetical then by
 ID. No empty reserved slots; multiple selected weapon enhancements remain
 visible. Refresh on profile edits, login,
-relevant item info and AH close; never trigger a market query. Current
+level-up, relevant item info and AH close; never trigger a market query. Current
 character bag quantities exclude the bank. Missing items remain visible
 but dimmed. Native item cooldowns and item tooltips are displayed.
 Unmodified left-click uses the item; modified clicks do not consume it
@@ -30,8 +40,9 @@ shown, including outside groups/raids and in combat, independently of
 stock or cooldown. No icon, layout or protected button attribute changes
 are needed for status updates. Only confirmed effects turn green.
 
-`BuffStatus.lua` maps every current preparation item to its Forever aura
-or temporary enchant ID. Well Fed uses the triggered aura ID and exact
+The shared catalogue and `BuffStatus.lua` map every preparation item to
+its Forever aura or temporary enchant ID. Static food uses its actual
+persistent aura; dynamic Well Fed uses the triggered aura ID and exact
 actual stat amount (AuraData points, or the matching live English aura
 tooltip line when points are unavailable); the eating/drinking spell is
 not the buff. Equivalent foods, both Firewaters, and Elixir of Sages /
@@ -41,6 +52,7 @@ own distinct aura IDs, regardless of zone. Weapon enhancements require
 the corresponding temporary enchant ID and positive remaining time on
 at least one equipped weapon. Permanent enchants and Shaman imbues do
 not count; sharp and blunt +8 damage enchants retain distinct IDs.
+Leveling mappings are based on the owner's 2026-12-30 Forever SQL exports.
 Mapping references: [Forever item/spell data](https://www.wowhead.com/forever),
 [weapon enchant API](https://warcraft.wiki.gg/wiki/API:C_Item.GetWeaponEnchantInfo),
 [native temporary enchant API](https://warcraft.wiki.gg/wiki/API:C_PaperDollInfo.GetTemporaryEnchantmentInfo).

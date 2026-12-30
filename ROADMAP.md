@@ -35,8 +35,10 @@ A planned test is not a confirmed bug.
 
 ## Consumable Bar and equipment targeting
 
-- [ ] Verify 0.2.1 ConsumableBar: character-specific active profile across
-  logins/reloads, shared definitions, rename/delete fallback, empty profiles,
+- [x] Owner confirmed character-specific active Consumable profile,
+  Nameplates visibility and simultaneous weapon-enchant Aura bars in game.
+- [ ] Verify remaining ConsumableBar profile cases: shared definitions,
+  rename/delete fallback, empty profiles,
   weapon enhancements first, Well Fed food second, remaining items by price,
   unknown-price ordering within groups, no empty reserved slots, inventory count,
   cooldown, modified clicks, combat-deferred layout, excluded combat
@@ -459,16 +461,23 @@ They do not require reopening completed design or implementation work.
   identical catalogue and stat sorting, live bag counts including zero, profile/selection persistence
   across reload and login, multi-group item selection, alternative
   replacement and uncertain overlap warnings. Verify mixed elixirs
-  (especially Cunning, Ferocity, Grizzly and Sages), scrolls, class-buff
+  (especially Cunning, Ferocity, Grizzly and Sages), class-buff
   overwrite and weapon-hand rules before making stronger stacking claims.
   Expanded catalogue includes health/health regeneration, spell schools,
   healing, flasks (including Natural variants), Blasted Lands, food,
-  scrolls, potions, recovery and utility. Verify item availability
+  potions, recovery and utility. Verify item availability
   and current tooltips on the live realm, especially phase-dependent
   items and weapon enhancements. Major Troll's Blood remains excluded.
   Verify 24-unit icons, 30-unit rows, five aligned columns, category
   separators/continuation shading, scrolling and effect captions in-game.
-  No live buff monitoring or automatic AH-price optimization is planned.
+  Automatic AH-price optimization is not planned.
+- [ ] Verify Account 0.9.0 / ConsumableBar 0.3.0 on leveling characters:
+  three metallic filter tabs, per-GUID persistence, rank boundaries,
+  equivalent food, distinct weapon types, selected lower ranks retained,
+  above-level selections hidden only in the HUD/filtered planner, level-up
+  refresh, exact new aura/enchant IDs, shield coatings and live availability.
+  Automatic rank upgrades intentionally deferred; scroll selections ignored.
+  SQL client records do not establish current-phase obtainability.
 - [ ] Account: verify account-wide AH valuation and tooltip binding counts
   after refreshing each character's equipment, bags and bank. Owner
   confirmed a plausible AH total with one bank still unrefreshed. Test
@@ -534,13 +543,13 @@ for completed work rather than maintaining a second changelog.
 
 - [ ] Verify Characters 0.7.1 auto-equipment restoration across instance entry/exit and loading screens with Carrot, riding gloves and boots; confirm manual equipment changes remain respected.
 
-- [ ] Verify Nameplates 0.3.6 per-character enemy, friendly-player,
-  friendly-NPC and master visibility across character switches and reload.
+- [ ] Verify remaining Nameplates 0.3.6 individual toggles and reload: enemy,
+  friendly-player, friendly-NPC and master visibility.
   Forever uses `nameplateShowFriendlyPlayers`, not `nameplateShowFriends`.
   Verify native keybindings and options remain functional, including NPC
   visibility after subsequent zone transitions.
-- [ ] Verify Auras 0.3.0 with simultaneous stone/oil and Shaman imbue,
-  main/offhand (and ranged where applicable), same-duration effects,
+- [ ] Verify remaining Auras 0.3.0 cases: main/offhand (and ranged where
+  applicable), same-duration effects,
   refresh, expiry, weapon swaps, combat and reload. Confirm native
   enchant IDs, names and icons; ambiguous metadata must not be mislabelled.
   Custom weapon rows show inventory tooltips, not secure cancellation;

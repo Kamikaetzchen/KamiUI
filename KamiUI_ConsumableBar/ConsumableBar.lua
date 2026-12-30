@@ -44,14 +44,17 @@ local function IsNumber(value)
     return UI:CanAccessValue(value) and type(value) == "number"
 end
 
-local function GetEntries()
+local function GetEntries(level)
     local account = UI:GetModule("Account")
     local selected = account:GetActiveConsumableSelection()
     local auctions = UI:GetModule("Auctions")
-    local items = UI.Consumables.items
+    local catalogue = UI.Consumables
+    local items = catalogue.items
+    level = level or catalogue:GetPlayerLevel()
     local entries = {}
     for id, active in pairs(selected) do
-        if active == true and IsPreparationItem(items[id]) then
+        if active == true and IsPreparationItem(items[id])
+            and catalogue:IsUsable(id, level) then
             local price = auctions and auctions.GetLatestPrice
                 and auctions:GetLatestPrice(id)
             if not IsNumber(price) or price <= 0 then price = nil end
@@ -213,9 +216,9 @@ function Module:RefreshWeaponStatus()
     end
 end
 
-function Module:Refresh()
+function Module:Refresh(level)
     UI:RunOutOfCombat("ConsumableBar.Refresh", function()
-        local entries = GetEntries()
+        local entries = GetEntries(level)
         local count = #entries
         -- Scale the whole row so icons, frames and text stay proportional.
         -- Its unscaled parent retains the fixed HUD anchor. Compensate for
@@ -294,6 +297,9 @@ function Module:Initialize()
         self:RefreshWeaponStatus()
     end)
     UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function() self:Refresh() end)
+    UI:RegisterEvent("PLAYER_LEVEL_UP", function(_, level)
+        self:Refresh(IsNumber(level) and level or nil)
+    end)
     UI:RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, id)
         if IsNumber(id) and IsPreparationItem(UI.Consumables.items[id])
             and UI:GetModule("Account"):GetActiveConsumableSelection()[id]

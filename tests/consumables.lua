@@ -29,6 +29,7 @@ KamiUI = {
         SetTextColor = noop },
     Components = {
         StyleButton = noop,
+        CreateTab = function() return widget() end,
         RefreshDropdown = noop,
         CreateDropdown = function(self, parent, options) return options end,
         CreateItemDisplayButton = function(_, _, options)
@@ -84,7 +85,7 @@ assert(groupsSeen == #rows)
 assert(#data:GetRows(5) > #rows)
 assert(data:GetDetail(data.items[13934]) == "+40 AP")
 assert(data:GetDetail(data.items[250081]) == "+20 STA")
-assert(data:GetConflict(10308, 250328) == "unknown")
+assert(not data.items[10308] and not data:GetConflict(10308, 250328))
 assert(data:GetConflict(3826, 250336) == "unknown")
 assert(data:GetConflict(250335, 250329) == "unknown")
 local loadout = {}
@@ -107,7 +108,40 @@ data:Toggle(loadout, 250943)
 data:Toggle(loadout, 13446)
 assert(loadout[250943] and loadout[13446])
 assert(data:GetConflict(250943, 13446) == "cooldown")
-assert(not data.items[20004]) -- Major Troll's Blood intentionally omitted
+assert(not data.items[20004]) -- Zandalar phase availability still unverified
+assert(data.items[20747].stats.mp5 == 10 and data.items[20747].stats.heal == 20)
+assert(data.items[20746].enchantID == 2626)
+assert(not data.items[287979] and not data.items[287974])
+assert(not data.items[6533] and not data.items[217347])
+local function visible(mode, level, selected)
+    local result = {}
+    for _, row in ipairs(data:GetRows(5, mode, level, selected)) do
+        for _, id in ipairs(row.items) do result[id] = true end
+    end
+    return result
+end
+local all = visible("all", 20)
+local usable = visible("usable", 20)
+local best = visible("best", 20)
+assert(all[9206] and all[2454] and not all[10308])
+assert(usable[2454] and usable[3391] and not usable[9206])
+assert(best[3391] and not best[2454] and not best[9206])
+assert(best[2871] and best[3241] and not best[2862] and not best[12404])
+assert(best[3664] and best[3727] and not best[2680]) -- equivalent food
+assert(visible("best", 20, {[2454] = true})[2454])
+assert(not visible("best", 20, {[9206] = true})[9206])
+local max = visible("best", 60)
+assert(max[9206] and max[250351] and not max[2454] and not max[3391])
+assert(max[250069] and max[250072] and max[238638] and not max[3664])
+assert(max[20749] and max[20748] and not max[20746])
+assert(max[12404] and max[12643] and max[18262])
+assert(max[21151] and not max[20709])
+assert(max[16971] and not max[7807] and max[733] and max[267341])
+assert(data:GetConflict(2454, 3391) == "exclusive")
+local oldSelection = {[10308] = true, [2454] = true}
+assert(select(2, data:Summarize(oldSelection)) == 1 and oldSelection[10308])
+data:Toggle(oldSelection, 3391)
+assert(not oldSelection[2454] and oldSelection[3391])
 
 local selected = {}
 data:Toggle(selected, 13452)
@@ -162,7 +196,12 @@ local function newPane()
     assert(frame.consumablesPane.shown and frame.tabs[4].active)
     return frame.consumablesPane
 end
+local level = 60
+UnitLevel = function() return level end
 local pane = newPane()
+assert(pane.filters.best.active)
+pane.filters.all:OnClick()
+assert(pane.filters.all.active and not pane.filters.best.active)
 assert(not pane.profile)
 assert(#pane.rows == 13)
 for index, row in ipairs(pane.rows) do
@@ -227,12 +266,19 @@ local rogue = db.consumables.profiles[2]
 db.consumables.activeProfile = "Rogue" -- pre-upgrade migration default
 guid = "Player-1-00000002"
 pane = newPane()
-assert(pane.profile == rogue)
+assert(pane.filters.best.active and pane.profile == rogue)
+pane.filters.usable:OnClick()
+assert(pane.filters.usable.active)
+level = 20
+module:Refresh()
+assert(not cellsFor(250328)[1])
+level = 60
+module:Refresh()
 pane.dropdown.onSelect(cat)
 assert(db.consumables.activeProfile == "Rogue")
 guid = "Player-1-00000001"
 pane = newPane()
-assert(pane.profile == cat)
+assert(pane.filters.all.active and pane.profile == cat)
 pane.dropdown.onSelect(rogue)
 guid = "Player-1-00000002"
 pane = newPane()
