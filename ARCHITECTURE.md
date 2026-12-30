@@ -130,6 +130,13 @@ hide realm names and restrict API values.
   Return nil if no reliable link is available. LinkProfession inserts
   into the active chat or opens the last chat without sending; no
   SavedVariables, background scans or offline character link support.
+- ObjectiveTracker's normal tracked-recipe rows use the existing row
+  click callback to invoke optional `Professions:OpenTrackedRecipe`.
+  Only the hardware click may open the native profession, outside
+  combat. Resolve the current character's profession from its recipe
+  cache or guarded native skill-line lookups; consume a short-lived
+  request only when the exact learned recipe appears in the live list.
+  Manual navigation cancels it. Recraft rows retain existing behavior.
 - Offline data are snapshots, not live server data. Rested XP is an estimate;
   do not present estimated values as authoritative.
 - Unknown or inaccessible data must not silently overwrite valid snapshots.

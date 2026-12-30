@@ -2,6 +2,13 @@
 
 ## 2026-12-30
 
+- Professions 0.6.0 / ObjectiveTracker 0.2.0: click tracked normal
+  recipes to open the current character's crafting page at the exact
+  recipe, including across profession switches. Reveal the selected row
+  by expanding its category, clearing obstructing search text and
+  scrolling into view; keep the existing tracking checkbox and hover.
+  No opening in combat, recraft routing or automatic crafting.
+
 - Core 0.8.0 / Account 0.10.0 / ConsumableBar 0.3.1: group
   preparation food by stat, strongest first, and label the 5% kill-XP
   bonus. Validate 52 distinct nutritious use spells; keep 101 XP foods

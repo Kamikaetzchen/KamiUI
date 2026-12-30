@@ -937,6 +937,7 @@ local function AcquireRecipeRow(frame, index)
     row.selectionBorder = selectionBorder
 
     row:SetScript("OnClick", function(self)
+        Module.pendingTrackedRecipe = nil
         if self.categoryID then
             frame.collapsedCategories[self.categoryID] =
                 not frame.collapsedCategories[self.categoryID]
@@ -1704,7 +1705,10 @@ local function CreateCraftingPage(frame)
             self.Instructions:SetShown(self:GetText() == "")
         end
 
-        Module:RefreshRecipeList()
+        if not Module.revealingTrackedRecipe then
+            Module.pendingTrackedRecipe = nil
+            Module:RefreshRecipeList()
+        end
     end)
     frame.searchBox = search
 
@@ -2169,6 +2173,7 @@ function Module:CreateFrame()
     Components:StyleButton(back, { metallic = true, text = "<" })
     back:Hide()
     back:SetScript("OnClick", function()
+        Module.pendingTrackedRecipe = nil
         Module.forceOverview = true
         Module.cachedProfessionID = nil
         Module.selectedRecipeID = nil
@@ -2238,6 +2243,9 @@ function Module:CreateFrame()
     end)
 
     frame:SetScript("OnHide", function()
+        if not Module.suppressBackendClose then
+            Module.pendingTrackedRecipe = nil
+        end
         Module:StopLocationRequirementWatch()
         Module:StopRecipeCooldownWatch()
         Module:StopRecipeListCooldownWatch()
@@ -2266,6 +2274,7 @@ function Module:CreateFrame()
 end
 
 function Module:SetViewedCharacter(key)
+    self.pendingTrackedRecipe = nil
     local characters = GetCharactersModule()
 
     if not characters then
@@ -2311,7 +2320,10 @@ function Module:IsViewingProfession(key, profession)
     return shownID ~= nil and shownID == targetID
 end
 
-function Module:OpenProfession(profession)
+function Module:OpenProfession(profession, trackedRequest)
+    if not trackedRequest then
+        self.pendingTrackedRecipe = nil
+    end
     if not profession then
         return
     end
@@ -2367,6 +2379,108 @@ function Module:OpenProfession(profession)
             )
         end
     end
+end
+
+local function MatchesLiveProfession(profession)
+    local live, base = GetLiveProfessionInfo()
+    if not live or not profession then return false end
+
+    local id = profession.professionID
+    local parent = profession.parentProfessionID
+    return id == live.professionID
+        or id == (base and base.professionID)
+        or id == live.parentProfessionID
+        or (parent ~= nil and parent == live.professionID)
+end
+
+local function FindTrackedRecipeProfession(recipeID)
+    if not C_TradeSkillUI then return nil end
+
+    -- The current character's own recipe cache is valid even while a
+    -- different character or profession is displayed.
+    local _, character = Module:GetCurrentCharacterData()
+    local professions = character and character.professions or {}
+    for _, profession in pairs(professions) do
+        if profession.recipes and profession.recipes[recipeID] then
+            return profession
+        end
+    end
+
+    -- Native tracking can predate our cache. Prefer the recipe's skill
+    -- line when the client exposes it; otherwise check learned skills.
+    local info = UI:SafeCall(
+        C_TradeSkillUI.GetProfessionInfoByRecipeID, recipeID)
+    if type(info) == "table" and type(info.professionID) == "number"
+        and info.professionID > 0 then
+        return info
+    end
+
+    local live, base = GetLiveProfessionInfo()
+    for _, profession in pairs(professions) do
+        if UI:SafeCall(C_TradeSkillUI.IsRecipeInSkillLine,
+            recipeID, profession.professionID) == true then
+            return profession
+        end
+    end
+    if live and UI:SafeCall(C_TradeSkillUI.IsRecipeInSkillLine,
+        recipeID, live.professionID) == true then
+        return live
+    end
+    if base and UI:SafeCall(C_TradeSkillUI.IsRecipeInSkillLine,
+        recipeID, base.professionID) == true then
+        return base
+    end
+end
+
+function Module:OpenTrackedRecipe(recipeID)
+    if InCombatLockdown and InCombatLockdown() then
+        UI:Print("Cannot open a tracked recipe in combat.")
+        return false
+    end
+    if type(recipeID) ~= "number" or recipeID <= 0 then
+        return false
+    end
+
+    self.pendingTrackedRecipe = nil
+    local profession = FindTrackedRecipeProfession(recipeID)
+    if not profession then
+        UI:Print("Cannot find the profession for this tracked recipe.")
+        return false
+    end
+
+    local request = {
+        recipeID = recipeID,
+        profession = profession,
+        waitingForShow = not MatchesLiveProfession(profession),
+    }
+    self.pendingTrackedRecipe = request
+    self.viewCharacterKey = nil
+    self.cachedProfessionID = nil
+    self.forceOverview = false
+    self.selectedRecipeID = nil
+    if self.frame and self.frame.characterMenu then
+        self.frame.characterMenu:Hide()
+    end
+
+    -- Only the actual tracker click may open a native profession.
+    -- Subsequent list events select the requested recipe, never cast.
+    if request.waitingForShow then
+        self:OpenProfession(profession, request)
+    else
+        self:ShowFrame()
+    end
+
+    if self.pendingTrackedRecipe == request then
+        C_Timer.After(5, function()
+            if self.pendingTrackedRecipe == request then
+                self.pendingTrackedRecipe = nil
+                UI:Print(
+                    "The tracked recipe is not available in the profession."
+                )
+            end
+        end)
+    end
+    return true
 end
 
 function Module:RefreshOverview()
@@ -2626,11 +2740,53 @@ local function RecipeMatchesSearch(recipeID, name, reagentIDs, search, live)
     return false
 end
 
+-- Use the same normalized learned recipe IDs as the visible list.
+local function GetListRecipeInfo(recipeID)
+    local info = UI:SafeCall(C_TradeSkillUI.GetRecipeInfo, recipeID)
+    if info and Professions and Professions.GetFirstRecipe then
+        info = Professions.GetFirstRecipe(info)
+    end
+    return info
+end
+
+function Module:ResolveTrackedRecipe(ids)
+    local request = self.pendingTrackedRecipe
+    if not request or request.waitingForShow
+        or not MatchesLiveProfession(request.profession)
+        or (InCombatLockdown and InCombatLockdown()) then
+        return nil
+    end
+
+    local _, _, isCurrent = GetViewedCharacter()
+    if not isCurrent or self:GetDisplayedCachedProfession() then
+        return nil
+    end
+
+    -- The backend may still expose the previous or an incomplete list.
+    -- Consume the request only when its exact learned row is available.
+    for _, id in ipairs(ids) do
+        local info = GetListRecipeInfo(id)
+        if info and info.learned
+            and (info.recipeID or id) == request.recipeID then
+            local frame = self.frame
+            self.pendingTrackedRecipe = nil
+            self.selectedRecipeID = request.recipeID
+            frame.collapsedCategories[info.categoryID or 0] = nil
+            local search = string.lower(frame.searchBox:GetText() or "")
+            if not RecipeMatchesSearch(
+                request.recipeID, info.name, nil, search, true
+            ) then
+                self.revealingTrackedRecipe = true
+                frame.searchBox:SetText("")
+                self.revealingTrackedRecipe = nil
+            end
+            return request.recipeID
+        end
+    end
+end
+
 local function BuildLiveRecipeEntries(frame)
     local entries = {}
-    local search = string.lower(
-        frame.searchBox:GetText() or ""
-    )
     local ids = C_TradeSkillUI
         and C_TradeSkillUI.GetAllRecipeIDs
         and UI:SafeCall(C_TradeSkillUI.GetAllRecipeIDs)
@@ -2642,16 +2798,11 @@ local function BuildLiveRecipeEntries(frame)
         return entries
     end
 
+    local revealRecipeID = Module:ResolveTrackedRecipe(ids)
+    local search = string.lower(frame.searchBox:GetText() or "")
+
     for _, recipeID in ipairs(ids) do
-        local info = UI:SafeCall(
-            C_TradeSkillUI.GetRecipeInfo,
-            recipeID
-        )
-
-        if info and Professions and Professions.GetFirstRecipe then
-            info = Professions.GetFirstRecipe(info)
-        end
-
+        local info = GetListRecipeInfo(recipeID)
         local resolvedID = info and info.recipeID or recipeID
 
         if info
@@ -2759,7 +2910,7 @@ local function BuildLiveRecipeEntries(frame)
         end
     end
 
-    return entries
+    return entries, revealRecipeID
 end
 
 local function BuildCachedRecipeEntries(profession, searchText)
@@ -2852,10 +3003,10 @@ function Module:RefreshRecipeList()
     local _, _, isCurrent = GetViewedCharacter()
     local liveInfo = isCurrent and GetLiveProfessionInfo() or nil
     local cachedProfession = self:GetDisplayedCachedProfession()
-    local entries
+    local entries, revealRecipeID
 
     if liveInfo and not cachedProfession then
-        entries = BuildLiveRecipeEntries(frame)
+        entries, revealRecipeID = BuildLiveRecipeEntries(frame)
     else
         entries = BuildCachedRecipeEntries(
             cachedProfession,
@@ -2867,6 +3018,7 @@ function Module:RefreshRecipeList()
     local y = 0
     local selectedVisible = false
     local firstRecipeID
+    local revealOffset
 
     for _, entry in ipairs(entries) do
         rowIndex = rowIndex + 1
@@ -2968,6 +3120,9 @@ function Module:RefreshRecipeList()
 
             if selected then
                 selectedVisible = true
+                if revealRecipeID == entry.recipeID then
+                    revealOffset = y
+                end
             end
 
             firstRecipeID = firstRecipeID or entry.recipeID
@@ -2994,6 +3149,22 @@ function Module:RefreshRecipeList()
         math.max(1, frame.recipeScroll:GetWidth())
     )
     SetScrollHeight(frame.recipeScroll, frame.recipeContent, y)
+
+    if revealOffset then
+        local scroll = frame.recipeScroll
+        local height = scroll:GetHeight()
+        local value = scroll:GetVerticalScroll()
+        if revealOffset < value then
+            value = revealOffset
+        elseif revealOffset + Layout.ROW_HEIGHT > value + height then
+            value = revealOffset + Layout.ROW_HEIGHT - height
+        end
+        value = math.max(0, math.min(value, math.max(0, y - height)))
+        scroll:SetVerticalScroll(value)
+        if scroll.KamiScrollBar then
+            scroll.KamiScrollBar:SetValue(value)
+        end
+    end
 
     if not Module.selectedRecipeID or not selectedVisible then
         Module.selectedRecipeID = firstRecipeID
@@ -4021,6 +4192,7 @@ function Module:ShowFrame()
 end
 
 function Module:CloseFrame()
+    self.pendingTrackedRecipe = nil
     if self.frame and self.frame:IsShown() then
         self.frame:Hide()
         return
@@ -4114,6 +4286,8 @@ function Module:SuppressNativeFrame()
         frame:HookScript("OnHide", function()
             if not IsLiveProfessionOpen()
                 and Module.frame
+                and not (Module.pendingTrackedRecipe
+                    and Module.pendingTrackedRecipe.waitingForShow)
             then
                 Module.frame:Hide()
             end
@@ -4141,6 +4315,9 @@ function Module:InitializeFrame()
         Module.forceOverview = false
         Module.cachedProfessionID = nil
         Module.selectedRecipeID = nil
+        if Module.pendingTrackedRecipe then
+            Module.pendingTrackedRecipe.waitingForShow = false
+        end
 
         Module:SuppressNativeFrame()
         Module:ShowFrame()
@@ -4168,6 +4345,17 @@ function Module:InitializeFrame()
             if native and native:IsShown() then
                 SuppressNativeProfessionVisuals(native)
             end
+            -- LIST_UPDATE already schedules a refresh in InitializeData.
+            -- A data-source change can also complete the pending list.
+            local request = Module.pendingTrackedRecipe
+            if event == "TRADE_SKILL_DATA_SOURCE_CHANGED" and request
+                and not request.waitingForShow then
+                C_Timer.After(0, function()
+                    if Module.pendingTrackedRecipe == request then
+                        Module:RefreshFrame()
+                    end
+                end)
+            end
         end)
     end
 
@@ -4193,6 +4381,10 @@ function Module:InitializeFrame()
 
     UI:RegisterEvent("TRADE_SKILL_CLOSE", function()
         Module.craftBatch = nil
+        if not (Module.pendingTrackedRecipe
+            and Module.pendingTrackedRecipe.waitingForShow) then
+            Module.pendingTrackedRecipe = nil
+        end
         if Module.frame and Module.frame:IsShown() then
             Module.suppressBackendClose = true
             Module.frame:Hide()

@@ -509,6 +509,12 @@ They do not require reopening completed design or implementation work.
   confirmed 0.5.0 Enchanting link after reload and delayed chat insertion.
   Other professions, rank changes and character switches remain unverified;
   manual construction is limited to Alchemy and Enchanting.
+- [ ] Verify Professions 0.6.0 / ObjectiveTracker 0.2.0 tracked-recipe
+  navigation in game: closed/current/different profession, cached alt
+  view, collapsed category and search, untracking via the existing
+  checkbox, and combat rejection. Offline regression covers dispatch,
+  delayed data, exact selection, scrolling and cancellation; native
+  opening and client event order remain unverified.
 - [ ] Professions: check live ability use/drag, recipe selection, crafting
   quantities, input focus, X/Escape during combat, reopening before
   combat ends and missing schematic fallback (only when encountered).

@@ -229,6 +229,13 @@ local function GetRecipeData(recipeID, isRecraft)
         objectiveIndent = 14,
         recipeID = recipeID,
         isRecraft = isRecraft,
+        -- Recraft tracking has a different native crafting workflow.
+        onClick = not isRecraft and function()
+            local professions = UI:GetModule("Professions")
+            if professions and professions.OpenTrackedRecipe then
+                professions:OpenTrackedRecipe(recipeID)
+            end
+        end or nil,
     }
 end
 

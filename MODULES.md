@@ -22,7 +22,7 @@ additional dependencies, optional integrations and current versions.
 | KamiUI_Loot | Loot window styling and item slots |
 | KamiUI_Minimap | Minimap styling, layout and overlays |
 | KamiUI_Nameplates | Friendly and hostile nameplates with per-character visibility |
-| KamiUI_ObjectiveTracker | Objective tracker styling and controls |
+| KamiUI_ObjectiveTracker | Objective tracker styling and controls, tracked recipe shortcuts to Professions |
 | KamiUI_Professions | Live crafting, cached recipes and character profession cooldown snapshots |
 | KamiUI_Quests | Native quest list, detail and NPC quest panels |
 | KamiUI_RadialMenu | Q/E consumable wheels with per-character favorites |
