@@ -40,6 +40,7 @@ KamiUI = {
         SetTabState = function(self, tab, active) tab.active = active end,
     },
     NewModule = function() return {} end,
+    GetModule = function() return nil end,
     GetDatabase = function(self, key) assert(key == "account"); return db end,
     SafeCall = function(self, f, ...) return f(...) end,
     CanAccessValue = function() return true end,
@@ -91,8 +92,9 @@ local combined = data:Summarize(loadout)
 assert(combined.health == 1600)
 data:Toggle(loadout, 274274)
 assert(not loadout[13510] and loadout[274274])
-local _, _, _, incomplete = data:Summarize(loadout)
-assert(incomplete) -- conditional Natural flask effects not totaled
+local natural, _, _, incomplete = data:Summarize(loadout)
+assert(not incomplete and natural.sta == 30 and natural.crit == 2
+    and natural.health == 400) -- Natural flask bonuses are now totaled
 data:Toggle(loadout, 250081)
 data:Toggle(loadout, 21151)
 data:Toggle(loadout, 12217)

@@ -58,6 +58,9 @@ A planned test is not a confirmed bug.
 - [ ] Verify Characters 0.8.5 native equipment-targeting workflow after
   removing the 0.8.4 redirect (protected pickup errors reported in game).
   Check oils, stones, armor kits and ordinary character window combat use.
+  Keep permanent enchanting on KamiUI equipment slots: the updated
+  equipment-targeting regression checks the Shift replacement path;
+  ConsumableBar regression covers native temporary-enchant panel opening.
 
 ## Dark-metallic design
 
@@ -549,6 +552,6 @@ for completed work rather than maintaining a second changelog.
 
 - [ ] Verify RadialMenu 0.2.5 E-wheel Mana Recovery beside Mana Potions: strongest usable Mage mana gem, Demonic Rune, Dark Rune, Night Dragon's Breath in that order; favorites, stack counts, native cooldowns, no duplicate categories, Warrior/Rogue exclusion and combat submenu fallback. Confirm shared cooldowns and any Forever-specific gem variants in game.
 
-- [ ] Verify Bags 0.9.11 / Core 0.6.9 merchant appearance warning in Forever: unbound BoE with unknown appearance, known alternate source, bound gear, cold item data, native Yes/No/Escape, slot movement, merchant close/reopen, combat, modified clicks and native bag actions. Right-click guard covers KamiUI carried slots only; cursor-drop and other addons/native bags are not covered. Owner diagnostics confirmed the uncollected appearance of an unbound green BoE and isolated the missing guard to Core SafeCall truncating GetItemInfo before bindType (result 14). Core now preserves all returns; mocked regression tests for SafeCall and the guard fail before the fix and pass after it. Five existing tests pass both before and after; four existing tests (consumables, equipment-target-redirect, profession-cooldowns, tooltip-auction-prices) fail at the same assertions in both runs. Re-test the popup and confirmed UseContainerItem action in the client before marking verified; unknown API data does not trigger a warning.
+- [ ] Verify Bags 0.9.11 / Core 0.6.9 merchant appearance warning in Forever: unbound BoE with unknown appearance, known alternate source, bound gear, cold item data, native Yes/No/Escape, slot movement, merchant close/reopen, combat, modified clicks and native bag actions. Right-click guard covers KamiUI carried slots only; cursor-drop and other addons/native bags are not covered. Owner diagnostics confirmed the uncollected appearance of an unbound green BoE and isolated the missing guard to Core SafeCall truncating GetItemInfo before bindType (result 14). Core now preserves all returns; mocked regression tests for SafeCall and the guard fail before the fix and pass after it. Owner confirmed the warning popup for the uncollected green BoE in-game. Check the confirmed sale action and remaining cases before marking fully verified; unknown API data does not trigger a warning. The four outdated standalone tests were updated or replaced; all 12 mocked regression scripts now pass.
 
 - [ ] Verify Core 0.6.4 /kdump and KamiUI:Dump in Forever: nested tooltip tables, multiple returns including nil, secret values, cycles, errors, scrolling, Ctrl+C and Escape. Output has explicit depth/size limits; expression evaluation uses the client loadstring API.

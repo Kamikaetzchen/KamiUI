@@ -5,7 +5,7 @@ local live = 171
 local rank = 300
 local itemCount = 1
 local itemDuration = 0
-local remaining = {}
+local remaining = { [1] = 0, [2] = 0, [3] = 0, [4] = 0, [5] = 0 }
 local known = {}
 local spells = {}
 KamiUI = {
@@ -63,6 +63,11 @@ local function expect(n, ready)
     assert(count == ready, "unexpected ready " .. count)
     return rows
 end
+remaining[5] = nil
+cd:CaptureRecipes(171, recipes)
+local unknown = expect(4, 3)
+assert(unknown[4].group == "fire" and unknown[4].remaining == nil)
+remaining[5] = 0
 cd:CaptureRecipes(171, recipes)
 local initial = expect(4, 4)
 local shared
@@ -76,6 +81,7 @@ remaining[1], remaining[2] = 100, 100
 cd:CaptureRecipes(171, recipes)
 assert(expect(4, 3)[4].remaining == 100)
 live = 0
+remaining[1], remaining[2] = nil, nil
 known[1] = true
 spells[1] = { startTime = 0, duration = 0, isEnabled = true }
 cd:RefreshKnown()
@@ -96,21 +102,19 @@ now = now + 101
 rows = expect(7, 5)
 assert(rows[1].remaining == 0 and rows[2].remaining == 0)
 assert(rows[7].remaining == nil)
-db.professionCooldowns.showShort = false
-expect(7, 5)
 -- Empty snapshot and API failures preserve the last valid timer.
 current = "Player-1-AAAA"
 cd:CaptureRecipes(171, {})
 expect(7, 5)
--- Unlearning alchemy prunes its recipe snapshots.
+-- A temporarily missing profession/closed UI cannot erase snapshots.
 GetProfessions = function() return 1 end
-cd:RefreshKnown(true)
-expect(3, 0)
+itemDuration = 0 -- salt cooldown has expired on the live character
+cd:RefreshKnown()
+expect(7, 5)
 -- Non-GUID identity cannot create a duplicate record.
 current = "Realm::Transient"
 cd:CaptureRecipes(171, recipes)
 assert(db.professionCooldowns.characters[current] == nil)
-print("Profession cooldown tests passed")
 
 -- Match observed duration to the native timer and retain it across
 -- refreshes of the same expiry, including shared and offline reads.
@@ -156,4 +160,4 @@ equalColor(palette:GetCooldownColor(nil), palette.muted)
 local midway = palette:GetCooldownColor(12.25, 49)
 assert(midway[1] < palette.difficulty.normal[1])
 assert(midway[1] > palette.difficulty.easy[1])
-print("Cooldown duration and gradient tests passed")
+print("Profession cooldown, duration and gradient tests passed")

@@ -2,7 +2,7 @@ local module, events = {}, {}
 local sellPost, itemPost
 local recipe = "|cffffffff|Hitem:20755:0|h[Formula: Wizard Oil]|h|r"
 local oil = "|cffffffff|Hitem:20750:0|h[Wizard Oil]|h|r"
-local prices = { [recipe] = 37998, [oil] = 3349 }
+local prices = { [20755] = 37998, [oil] = 3349 }
 local auctions = {
     GetItemPrices = function(_, link) return prices[link], nil end,
     IsNumber = function(_, n) return type(n) == "number" end,
@@ -80,7 +80,7 @@ sellPost(tip)
 itemPost(tip, tip.info.tooltipData)
 assert(#tip.lines == 1 and tip.lines[1].text:find("37998c", 1, true))
 tip:Clear()
-prices[recipe] = nil
+prices[20755] = nil
 module:AppendAuctionPrice(tip, formula)
 module:AppendAuctionPrice(tip, output)
 module:AppendAuctionPrice(tip, output)
@@ -89,7 +89,7 @@ print("Tooltip recipe/output price tests passed")
 -- Shift only updates the matched concrete stack, even with another
 -- item section rendered afterwards.
 tip:Clear()
-prices[recipe] = 3349
+prices[20755] = 3349
 owner.KamiCachedSlot = { count = 10, link = oil }
 function tip:IsShown() return true end
 module:AppendAuctionPrice(tip, output)
