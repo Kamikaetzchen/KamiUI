@@ -1,11 +1,12 @@
 # KamiUI - Consumable Bar
 
 Optional addon, requiring Account. Enable it in the addon list.
-The active account-wide Consumables profile supplies one secure item
+The current character's active Consumables profile supplies one secure item
 button per selected preparation item ID (even if it belongs to multiple
 categories). Potions, Runes, Recovery and Explosives are excluded from
 the bar only; the Account planner and its selections are unchanged.
-No profile or inventory data is duplicated. Select, switch, rename or
+Profile definitions remain account-wide; the active profile label is saved
+per player GUID. No profile or inventory data is duplicated. Select, switch, rename or
 delete profiles in Account to update the bar; an empty selection hides it.
 
 Weapon enhancements first, Well Fed food second, then other preparation
@@ -62,5 +63,6 @@ are deferred until out of combat; bag counts and cooldowns remain live.
 
 Manual /use and ShowUIPanel tests confirmed native targeting and application
 in Forever. Automatic native CharacterFrame opening with a Whetstone was confirmed in-game by the owner. Other enhancements and broader taint validation remain pending. The 0.2.0
-buff status is covered by mocked regression tests; confirm actual aura
-points/tooltip values, enchant state and color visibility in Forever.
+buff status is covered by mocked regression tests; the owner confirmed
+red/green frames in Forever. Confirm exact aura points/tooltip values and
+remaining enchant cases in game.

@@ -1074,17 +1074,51 @@ local function GetConsumableDatabase()
     return planner
 end
 
--- One active account-wide selection, including the same fallback as the
--- planner when a formerly active profile no longer exists.
-function Module:GetActiveConsumableSelection()
-    local db = GetConsumableDatabase()
+-- Profiles are shared; only the selected profile belongs to the character.
+-- Retain the former global selection as a migration default for characters
+-- that have not yet chosen their own profile.
+local function GetConsumableCharacter(db)
+    local key = UI:GetCharacterGUIDKey()
+    if not key then return nil end
+    if type(db.characters) ~= "table" then db.characters = {} end
+    if type(db.characters[key]) ~= "table" then db.characters[key] = {} end
+    return db.characters[key]
+end
+
+local function ResolveConsumableProfile(db)
+    local character = GetConsumableCharacter(db)
+    local label = character and character.activeProfile or db.activeProfile
     local profile = db.profiles[1]
     for _, candidate in ipairs(db.profiles) do
-        if candidate.label == db.activeProfile then
+        if candidate.label == label then
             profile = candidate
             break
         end
     end
+    if character then
+        character.activeProfile = profile and profile.label or nil
+    end
+    return profile
+end
+
+local function SelectConsumableProfile(db, profile)
+    local character = GetConsumableCharacter(db)
+    if character then
+        character.activeProfile = profile and profile.label or nil
+    end
+end
+
+local function ReplaceConsumableProfileReferences(db, oldLabel, newLabel)
+    if db.activeProfile == oldLabel then db.activeProfile = newLabel end
+    for _, character in pairs(db.characters or {}) do
+        if type(character) == "table" and character.activeProfile == oldLabel then
+            character.activeProfile = newLabel
+        end
+    end
+end
+
+function Module:GetActiveConsumableSelection()
+    local profile = ResolveConsumableProfile(GetConsumableDatabase())
     return profile and profile.selected or {}
 end
 
@@ -1282,6 +1316,9 @@ function Module:SetPage(page)
     elseif page == "gold" then
         RenderGoldHistory()
     elseif page == "consumables" then
+        self.frame.consumablesPane.profile =
+            ResolveConsumableProfile(GetConsumableDatabase())
+        Components:RefreshDropdown(self.frame.consumablesPane.dropdown)
         RenderConsumables()
     else
         self.allItems, self.itemValuation = BuildItems()
@@ -1647,10 +1684,7 @@ local function CreateConsumablesPane(frame)
     pane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -INSET, 26)
     local db = GetConsumableDatabase()
     local catalogue = UI.Consumables
-    pane.profile = db.profiles[1]
-    for _, profile in ipairs(db.profiles) do
-        if profile.label == db.activeProfile then pane.profile = profile end
-    end
+    pane.profile = ResolveConsumableProfile(db)
     pane.offset = 0
     pane.rows = {}
     frame.consumablesPane = pane
@@ -1690,14 +1724,14 @@ local function CreateConsumablesPane(frame)
         isSelected = function(profile) return profile == pane.profile end,
         onSelect = function(profile)
             pane.profile = profile
-            db.activeProfile = profile.label
+            SelectConsumableProfile(db, profile)
             pane.offset = 0
             RenderConsumables()
             NotifyConsumableSelection()
         end,
     })
     local function RefreshProfile()
-        db.activeProfile = pane.profile and pane.profile.label or nil
+        SelectConsumableProfile(db, pane.profile)
         pane.offset = 0
         Components:RefreshDropdown(pane.dropdown)
         RenderConsumables()
@@ -1734,6 +1768,7 @@ local function CreateConsumablesPane(frame)
                     return
                 end
                 if target then
+                    ReplaceConsumableProfileReferences(db, target.label, name)
                     target.label = name
                     pane.profile = target
                 else
@@ -1765,7 +1800,10 @@ local function CreateConsumablesPane(frame)
                 for index, profile in ipairs(db.profiles) do
                     if profile == target then table.remove(db.profiles, index) break end
                 end
-                if pane.profile == target then pane.profile = db.profiles[1] end
+                local fallback = db.profiles[1]
+                ReplaceConsumableProfileReferences(db, target.label,
+                    fallback and fallback.label or nil)
+                if pane.profile == target then pane.profile = fallback end
                 RefreshProfile()
             end,
         }
@@ -2024,6 +2062,11 @@ function Module:Initialize()
 
     UI:RegisterEvent("PLAYER_ENTERING_WORLD", function()
         EnsureAccountHotkey()
+        local pane = Module.frame.consumablesPane
+        pane.profile = ResolveConsumableProfile(GetConsumableDatabase())
+        Components:RefreshDropdown(pane.dropdown)
+        if Module.frame.page == "consumables" then RenderConsumables() end
+        NotifyConsumableSelection()
         C_Timer.After(0, function()
             Module.goldHistoryReady = true
             Module:CaptureGoldHistory()

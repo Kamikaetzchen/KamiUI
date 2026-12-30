@@ -27,9 +27,12 @@ layout and secure behavior separate.
 
 The Core consumable catalogue is static reference data. Display groups and
 stacking relationships are separate; an item can appear in multiple groups.
-Account stores user-created named profiles, the active profile and item-ID selection sets
-in `KamiUIDB.account.consumables` (shared across characters). No duplicated
-item selections or cached bag counts are persisted. The optional ConsumableBar
+Account stores user-created named profiles and item-ID selection sets
+in `KamiUIDB.account.consumables.profiles` (shared across characters).
+The active profile label belongs to each player GUID under
+`consumables.characters`; the former global label is a migration default.
+Rename and delete update all references. No duplicated item selections
+or cached bag counts are persisted. The optional ConsumableBar
 reads the active Account selection through its public accessor; it never
 changes or duplicates profiles. Potions, Runes, Recovery and Explosives
 are filtered only on the HUD. The fixed anchor stays unscaled while its

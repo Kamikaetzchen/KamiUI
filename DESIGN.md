@@ -756,8 +756,8 @@ bag counts (red zero, unknown if unavailable) on icons.
 Click to toggle the item; all its appearances share one selection. Green
 indicates selected, muted indicates a replaceable alternative, and orange
 indicates a possible overlap. Keep partial or uncertain conflicts selected
-and explain them in tooltips. Store the last profile and each profile's
-selections account-wide. Show estimated bonuses and incomplete/overlap
+and explain them in tooltips. Store profile definitions and item selections account-wide, but each
+character's last active profile separately. Show estimated bonuses and incomplete/overlap
 status below the rows. No live buff tracking, price optimization or
 weapon-hand assignment. Potions are selectable together despite the shared
 cooldown; all flasks are exclusive, with classic flasks preceding the four

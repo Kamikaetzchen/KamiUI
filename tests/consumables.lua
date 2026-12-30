@@ -15,12 +15,13 @@ local function widget()
         if key == "CreateFontString" or key == "CreateTexture" then
             return widget
         end
-        if key == "profile" then return nil end
+        if key == "profile" or key == "profileDelete" then return nil end
         return noop
     end })
 end
 CreateFrame = widget
 local db = {}
+local guid = "Player-1-00000001"
 KamiUI = {
     Palette = { muted = {1,1,1}, text = {1,1,1}, gold = {1,1,1},
         metallicTint = { neutral = {1,1,1} } },
@@ -41,6 +42,7 @@ KamiUI = {
     },
     NewModule = function() return {} end,
     GetModule = function() return nil end,
+    GetCharacterGUIDKey = function() return guid end,
     GetDatabase = function(self, key) assert(key == "account"); return db end,
     SafeCall = function(self, f, ...) return f(...) end,
     CanAccessValue = function() return true end,
@@ -220,4 +222,53 @@ pane = newPane()
 assert(pane.profile == cat and cellsFor(250328)[1].selected.shown)
 module:SetPage("gold")
 assert(not pane.shown)
-print("Consumables planner smoke test passed")
+-- Each GUID keeps its selection while definitions remain account-wide.
+local rogue = db.consumables.profiles[2]
+db.consumables.activeProfile = "Rogue" -- pre-upgrade migration default
+guid = "Player-1-00000002"
+pane = newPane()
+assert(pane.profile == rogue)
+pane.dropdown.onSelect(cat)
+assert(db.consumables.activeProfile == "Rogue")
+guid = "Player-1-00000001"
+pane = newPane()
+assert(pane.profile == cat)
+pane.dropdown.onSelect(rogue)
+guid = "Player-1-00000002"
+pane = newPane()
+assert(pane.profile == cat and module:GetActiveConsumableSelection()[250328])
+pane.renameProfile:OnClick()
+StaticPopupDialogs.KAMIUI_CONSUMABLE_PROFILE_NAME.OnAccept(
+    {EditBox={GetText=function() return "Feral" end}})
+assert(cat.label == "Feral")
+assert(db.consumables.characters[guid].activeProfile == "Feral")
+guid = "Player-1-00000001"
+pane = newPane()
+assert(pane.profile == rogue)
+pane.dropdown.onSelect(cat)
+guid = "Player-1-00000002"
+pane = newPane()
+assert(pane.profile == cat)
+-- Build the actual dropdown delete callback and confirm the popup.
+local row = widget()
+row.GetFrameLevel = function() return 1 end
+row.text = widget()
+KamiUI.Components.CloseDropdown = noop
+KamiUI.Components.StyleCloseButton = noop
+pane.dropdown.styleRow(row, cat, nil, nil, pane.dropdown)
+row.profileDelete:OnClick()
+StaticPopupDialogs.KAMIUI_CONSUMABLE_PROFILE_DELETE.OnAccept()
+assert(pane.profile == rogue)
+guid = "Player-1-00000001"
+pane = newPane()
+assert(pane.profile == rogue)
+pane.dropdown.styleRow(row, rogue, nil, nil, pane.dropdown)
+row.profileDelete:OnClick()
+StaticPopupDialogs.KAMIUI_CONSUMABLE_PROFILE_DELETE.OnAccept()
+assert(not pane.profile and not next(module:GetActiveConsumableSelection()))
+assert(db.consumables.activeProfile == nil)
+assert(db.consumables.characters[guid].activeProfile == nil)
+guid = nil
+assert(not next(module:GetActiveConsumableSelection()))
+assert(db.consumables.characters[""] == nil)
+print("Consumables planner and character profiles smoke test passed")
