@@ -2,6 +2,13 @@
 
 ## 2026-12-30
 
+- Core 0.8.0 / Account 0.10.0 / ConsumableBar 0.3.1: group
+  preparation food by stat, strongest first, and label the 5% kill-XP
+  bonus. Validate 52 distinct nutritious use spells; keep 101 XP foods
+  and retire nine non-XP foods without deleting saved selection IDs.
+  Keep Rumsey Rum and Dragonbreath Chili separate. Distinguish the
+  zone-specific movement effects of Westfall Stew and Sweetpaw Jam.
+
 - Core 0.7.0 / Account 0.9.0 / ConsumableBar 0.3.0: extend the
   Forever catalogue with leveling elixirs, stat food, Rumsey Rum ranks
   and temporary weapon enhancements using the owner's SQL exports.

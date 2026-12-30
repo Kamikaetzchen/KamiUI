@@ -5,7 +5,8 @@ The current character's active Consumables profile supplies one secure item
 button per selected preparation item ID (even if it belongs to multiple
 categories). Potions, Runes, Recovery and Explosives are excluded from
 the bar only. Selected items above the character's level are hidden
-without removing them from profiles. Retired scrolls are ignored.
+without removing them from profiles. Retired scrolls and non-XP food
+IDs are ignored without deleting saved selection IDs.
 Profile definitions remain account-wide; the active profile label is saved
 per player GUID. No profile or inventory data is duplicated. Select, switch, rename or
 delete profiles in Account to update the bar; an empty selection hides it.
@@ -18,6 +19,15 @@ shows items above the character's level. Distinct buff families and
 mixed effects are not collapsed into a single stat. No automatic profile
 changes or upgrades are performed. Level eligibility does not guarantee
 phase availability, class, profession or weapon compatibility.
+
+Food rows are grouped by their stat and sorted by strength. Ordinary
+food is limited to items whose use spell grants 5% extra experience
+from kills; the compact item caption includes the bonus. Alcohol
+(Rumsey Rum) and Dragonbreath Chili are exempt as independent buffs.
+The 52 distinct nutritious use-spell descriptions were checked against
+Forever data; the XP metadata is kept separate from aura IDs/amounts.
+The two movement-speed foods retain separate aura IDs because their
+speed benefits apply in Westfall and Hyjal respectively.
 
 Weapon enhancements first, Well Fed food second, then other preparation
 items. Within each group, sort by ascending cached AH unit price from the

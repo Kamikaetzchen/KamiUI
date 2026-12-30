@@ -67,8 +67,6 @@ local auraByItem = {
 local equivalentAura = {
     [1250941] = 1250981, -- Elixir of Sages / Elixir of the Whale
     [1250981] = 1250941,
-    [1248688] = 1294007, -- Westfall Stew / Sweetpaw Jam
-    [1294007] = 1248688,
 }
 
 -- Food/drink use spells trigger shared Well Fed auras with a dynamic

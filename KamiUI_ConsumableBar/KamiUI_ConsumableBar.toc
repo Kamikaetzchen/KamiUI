@@ -2,7 +2,7 @@
 ## Title: KamiUI - Consumable Bar
 ## Notes: Secure action buttons for the active consumables profile
 ## Author: Kami Katze
-## Version: 0.3.0
+## Version: 0.3.1
 ## IconTexture: Interface\Icons\INV_Potion_54
 ## RequiredDeps: KamiUI, KamiUI_Account
 ## OptionalDeps: KamiUI_Auctions

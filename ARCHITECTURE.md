@@ -35,7 +35,18 @@ per GUID, independent of the selected profile. Best available (default)
 compares explicit like-for-like rank families by stat magnitude at the
 character level, preserving ties and usable selected lower ranks. All
 usable filters by required level only; All consumables bypasses the filter.
-None of these modes mutates profile selections.
+None of these modes mutates profile selections. Food display groups use
+separate stat keys for descending strength; the shared food stacking
+layer remains unchanged. Ordinary food is restricted to verified
+5% kill-XP items. The catalogue records the use-spell ID confirming XP
+separately from aura IDs, stat amounts and rank families. XP is a detail
+caption, not a modeled stat used by buff-status matching. The 52
+distinct nutritious use-spell tooltips were checked against Wowhead's
+Forever data; the SQL exports alone do not expose the XP effect.
+Retired food IDs are ignored without rewriting profiles. Alcohol and
+Dragonbreath Chili are exempt and remain separately stackable.
+Westfall Stew and Sweetpaw Jam have distinct zone-specific movement
+effects; neither is an equivalent aura for the other.
 Rename and delete update all references. No duplicated item selections
 or cached bag counts are persisted. The optional ConsumableBar
 reads the active Account selection through its public accessor; it never

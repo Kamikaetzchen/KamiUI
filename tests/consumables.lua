@@ -83,8 +83,8 @@ for i, row in ipairs(flattened) do
 end
 assert(groupsSeen == #rows)
 assert(#data:GetRows(5) > #rows)
-assert(data:GetDetail(data.items[13934]) == "+40 AP")
-assert(data:GetDetail(data.items[250081]) == "+20 STA")
+assert(data:GetDetail(data.items[13934]) == "+40 AP / +5% XP")
+assert(data:GetDetail(data.items[250081]) == "+20 STA / +5% XP")
 assert(not data.items[10308] and not data:GetConflict(10308, 250328))
 assert(data:GetConflict(3826, 250336) == "unknown")
 assert(data:GetConflict(250335, 250329) == "unknown")
@@ -132,11 +132,65 @@ assert(visible("best", 20, {[2454] = true})[2454])
 assert(not visible("best", 20, {[9206] = true})[9206])
 local max = visible("best", 60)
 assert(max[9206] and max[250351] and not max[2454] and not max[3391])
-assert(max[250069] and max[250072] and max[238638] and not max[3664])
+assert(max[250069] and max[250072] and not max[238638] and not max[3664])
 assert(max[20749] and max[20748] and not max[20746])
 assert(max[12404] and max[12643] and max[18262])
 assert(max[21151] and not max[20709])
-assert(max[16971] and not max[7807] and max[733] and max[267341])
+assert(not max[16971] and not max[7807] and max[733] and max[267341])
+-- Every food has a checked use spell and exactly one stat display row.
+-- Retired food stays out of all modes even if selected; the saved ID
+-- is not rewritten. Alcohol and the independent chili proc still stack.
+local retired = {7806, 7807, 7808, 11584, 16971, 17197, 17198, 21023, 238638}
+local countFood, useSpells = 0, {}
+for _, id in ipairs(data.itemOrder) do
+    local item = data.items[id]
+    if item.layer == "food" then
+        local stat = next(item.stats)
+        assert(item.xpBonus == 5 and item.xpUseSpellID)
+        assert(#item.groups == 1 and item.groups[1] == "food:" .. stat)
+        assert(data:GetDetail(item):find("+5% XP", 1, true))
+        countFood = countFood + 1
+        useSpells[item.xpUseSpellID] = true
+    elseif item.layer == "alcohol" then
+        assert(item.groups[1] == "alcohol" and not item.xpBonus)
+    end
+end
+local spellCount = 0
+for _ in pairs(useSpells) do spellCount = spellCount + 1 end
+assert(countFood == 101 and spellCount == 52)
+assert(data.items[12217].groups[1] == "food:other")
+assert(not data.items[12217].xpBonus)
+for _, id in ipairs(retired) do
+    local prior = {[id] = true}
+    assert(not data.items[id] and not visible("all", 60, prior)[id])
+    assert(not visible("best", 60, prior)[id])
+    assert(select(2, data:Summarize(prior)) == 0 and prior[id])
+end
+-- Per-stat rows sort descending regardless of catalogue insertion order.
+-- Equal-power choices survive Best available, selected lower ranks too.
+local level18 = data:GetRows(5, "usable", 18)
+local seenFoodGroups, last = {}, {}
+for _, row in ipairs(level18) do
+    local stat = row.group:match("^food:(.+)$")
+    if stat and stat ~= "other" then
+        seenFoodGroups[stat] = true
+        for _, id in ipairs(row.items) do
+            local val = data.items[id].stats[stat]
+            assert(val and (not last[stat] or last[stat] >= val))
+            last[stat] = val
+        end
+    end
+end
+assert(seenFoodGroups.str and seenFoodGroups.agi and seenFoodGroups.sta
+    and seenFoodGroups.int and seenFoodGroups.spi and seenFoodGroups.ap
+    and seenFoodGroups.heal and seenFoodGroups.spell)
+assert(not seenFoodGroups.crit and not seenFoodGroups.armor)
+assert(visible("best", 18, {[2680] = true})[2680])
+assert(not visible("best", 18)[2680])
+assert(visible("best", 18)[3664] and visible("best", 18)[3727])
+assert(data:GetConflict(3664, 5480) == "exclusive")
+assert(not data:GetConflict(3664, 21151))
+assert(not data:GetConflict(3664, 12217))
 assert(data:GetConflict(2454, 3391) == "exclusive")
 local oldSelection = {[10308] = true, [2454] = true}
 assert(select(2, data:Summarize(oldSelection)) == 1 and oldSelection[10308])

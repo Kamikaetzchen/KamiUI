@@ -471,13 +471,22 @@ They do not require reopening completed design or implementation work.
   Verify 24-unit icons, 30-unit rows, five aligned columns, category
   separators/continuation shading, scrolling and effect captions in-game.
   Automatic AH-price optimization is not planned.
-- [ ] Verify Account 0.9.0 / ConsumableBar 0.3.0 on leveling characters:
-  three metallic filter tabs, per-GUID persistence, rank boundaries,
+- [x] Owner confirmed the level-18 Shaman's Best available and All usable
+  filters show the expected leveling ranks.
+- [ ] Verify remaining Account / ConsumableBar leveling cases:
+  per-GUID persistence, rank boundaries,
   equivalent food, distinct weapon types, selected lower ranks retained,
   above-level selections hidden only in the HUD/filtered planner, level-up
   refresh, exact new aura/enchant IDs, shield coatings and live availability.
   Automatic rank upgrades intentionally deferred; scroll selections ignored.
   SQL client records do not establish current-phase obtainability.
+- [ ] Verify Account 0.10.0 / ConsumableBar 0.3.1 food stat groups in
+  Forever: descending strength, continuation rows, compact XP captions
+  and empty groups hidden. Confirm ordinary food grants 5% kill XP,
+  alcohol/proc stacking, and the two distinct zone-specific movement
+  auras. 52 use-spell tooltips verified; Lua regression tests cover
+  all 101 retained foods, nine retired IDs, rank filtering and status.
+  In-game XP behavior and caption fit remain unverified.
 - [ ] Account: verify account-wide AH valuation and tooltip binding counts
   after refreshing each character's equipment, bags and bank. Owner
   confirmed a plausible AH total with one bank still unrefreshed. Test

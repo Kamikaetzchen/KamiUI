@@ -749,9 +749,12 @@ scrollable rows, with 24-unit item icons, native tooltips and wrapped
 names. Thirteen rows fit the existing window. Longer categories wrap
 to continuation rows without repeating the category label; alternating
 category shading and a one-unit separator at category boundaries keep
-continuations visually grouped. Food is a separate category, with compact
-stat captions beneath the item names; scrolls and selected situational
-items can also have short effect captions. Overlay current-character
+continuations visually grouped. Food has dedicated stat categories
+(e.g. Food: Strength, Food: Agility, Food: Stamina), sorted by descending
+stat strength with empty categories omitted. Show compact stat and
++5% XP captions beneath item names; the XP is from kills. Keep Alcohol
+and Food: Other (independent proc) separate, and never duplicate an item
+across food rows. Selected situational items can have short effect captions. Overlay current-character
 bag counts (red zero, unknown if unavailable) on icons.
 Click to toggle the item; all its appearances share one selection. Green
 indicates selected, muted indicates a replaceable alternative, and orange
