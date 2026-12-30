@@ -35,7 +35,8 @@ A planned test is not a confirmed bug.
 
 ## Consumable Bar and equipment targeting
 
-- [ ] Verify 0.2.0 ConsumableBar: active profile, empty/deleted profiles,
+- [ ] Verify 0.2.1 ConsumableBar: character-specific active profile across
+  logins/reloads, shared definitions, rename/delete fallback, empty profiles,
   weapon enhancements first, Well Fed food second, remaining items by price,
   unknown-price ordering within groups, no empty reserved slots, inventory count,
   cooldown, modified clicks, combat-deferred layout, excluded combat
@@ -45,7 +46,8 @@ A planned test is not a confirmed bug.
   panel opening with a Whetstone was confirmed in-game by the owner.
   Verify other enhancements, application/overwrite confirmation, cancellation, no compatible
   weapon, no item, modified clicks, combat and absence of taint.
-- [ ] Verify 0.2.0 red/green metallic buff frames on the English Forever
+- [x] Owner confirmed red/green metallic buff frames in Forever.
+- [ ] Verify remaining 0.2.0 buff status cases on the English Forever
   client: existing buffs at login/reload, apply/remove/expire in and out of
   combat, identical and differently ranked food, separate alcohol/procs,
   equivalent firewaters and spirit elixirs, natural flasks inside/outside
@@ -532,7 +534,17 @@ for completed work rather than maintaining a second changelog.
 
 - [ ] Verify Characters 0.7.1 auto-equipment restoration across instance entry/exit and loading screens with Carrot, riding gloves and boots; confirm manual equipment changes remain respected.
 
-- [ ] Verify Nameplates 0.3.5 per-character enemy, friendly and friendly NPC visibility across character switches and reload; verify Blizzard keybindings and options remain functional.
+- [ ] Verify Nameplates 0.3.6 per-character enemy, friendly-player,
+  friendly-NPC and master visibility across character switches and reload.
+  Forever uses `nameplateShowFriendlyPlayers`, not `nameplateShowFriends`.
+  Verify native keybindings and options remain functional, including NPC
+  visibility after subsequent zone transitions.
+- [ ] Verify Auras 0.3.0 with simultaneous stone/oil and Shaman imbue,
+  main/offhand (and ranged where applicable), same-duration effects,
+  refresh, expiry, weapon swaps, combat and reload. Confirm native
+  enchant IDs, names and icons; ambiguous metadata must not be mislabelled.
+  Custom weapon rows show inventory tooltips, not secure cancellation;
+  ordinary helpful/harmful auras retain native behavior.
 
 - [ ] Verify DamageMeter 0.4.6 scrolling with more than eleven sources, mouse wheel, slider drag, view/session changes, percentages and source detail clicks.
 

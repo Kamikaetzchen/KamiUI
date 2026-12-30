@@ -19,10 +19,11 @@ local weaponEnchantCount = 0
 local pendingEnchantLayout = false
 local weaponAnchor
 local weaponAnchorHeight
+local weaponTicker
+local RefreshWeaponEnchants
 
--- Forever exposes Shaman imbues separately from the temporary enchants
--- consumed by Blizzard's AuraContainer. Keep this reader separate: only
--- effects NOT already represented by the native container are drawn here.
+-- Forever can expose multiple independent effects on one weapon.
+-- The native AuraContainer represents only one per slot.
 local function IsReadable(value)
     return UI:CanAccessValue(value)
 end
@@ -37,14 +38,13 @@ local function IsReadableTable(value)
         and type(value) == "table"
 end
 
-local function GetWeaponEnchantSources()
-    if not C_Item or not C_Item.GetWeaponEnchantInfo
-        or not Enum or not Enum.WeaponSlot
-    then
-        return {}
-    end
+local function HasModernWeaponEnchants()
+    return C_Item and C_Item.GetWeaponEnchantInfo
+        and Enum and Enum.WeaponSlot
+end
 
-    local slots = Enum.WeaponSlot
+local function GetWeaponEnchantSources()
+    local slots = Enum and Enum.WeaponSlot or {}
     return {
         { weapon = slots.MainHand, inventory = INVSLOT_MAINHAND or 16,
             name = "Main Hand" },
@@ -56,69 +56,63 @@ local function GetWeaponEnchantSources()
 end
 
 local function ReadWeaponEnchantList()
-    local entries = {}
-    local hasNativeSlots = container and container.AddItemEnchantment
-    local permanent = Enum and Enum.ItemEnchantType
-        and Enum.ItemEnchantType.Permanent or 1
-    local imbueType = Enum and Enum.ItemEnchantType
-        and Enum.ItemEnchantType.Imbue or 3
+    local entries, seen = {}, {}
+    if not HasModernWeaponEnchants() then return entries end
+    local types = Enum.ItemEnchantType or {}
+    local temporary, imbue = types.Temporary or 2, types.Imbue or 3
+
+    local function Add(source, id, remaining, icon, charges, kind)
+        if not IsReadableNumber(id) or id <= 0
+            or not IsReadableNumber(remaining) or remaining <= 0 then return end
+        local key = source.inventory .. ":" .. id
+        if seen[key] then return end
+        seen[key] = true
+        entries[#entries + 1] = {
+            key = key, id = id, inventorySlot = source.inventory,
+            slotName = source.name, kind = kind,
+            icon = IsReadableNumber(icon) and icon > 0 and icon or nil,
+            charges = IsReadableNumber(charges) and charges or 0,
+            remaining = remaining / 1000,
+        }
+    end
 
     for _, source in ipairs(GetWeaponEnchantSources()) do
         if source.weapon ~= nil then
-            local nativeEnchantID
-            local nativeHasEnchant = false
-            if hasNativeSlots and source.weapon ~= (Enum.WeaponSlot.Ranged)
-                and C_PaperDollInfo
-                and C_PaperDollInfo.GetTemporaryEnchantmentInfo
-            then
-                local info = UI:SafeCall(
-                    C_PaperDollInfo.GetTemporaryEnchantmentInfo,
-                    source.inventory
-                )
-                if IsReadableTable(info) then
-                    nativeHasEnchant = true
-                    if IsReadableNumber(info.enchantID) then
-                        nativeEnchantID = info.enchantID
-                    end
-                end
-            end
-
-            local list = UI:SafeCall(
-                C_Item.GetWeaponEnchantInfo, source.weapon
-            )
+            local list = UI:SafeCall(C_Item.GetWeaponEnchantInfo, source.weapon)
             if IsReadableTable(list) then
                 for _, enchant in ipairs(list) do
                     if IsReadableTable(enchant)
                         and IsReadable(enchant.hasEnchant)
                         and enchant.hasEnchant == true
                         and IsReadableNumber(enchant.enchantType)
-                        and enchant.enchantType ~= permanent
-                        and IsReadableNumber(enchant.enchantID)
-                        and IsReadableNumber(enchant.timeLeft)
-                        and enchant.timeLeft > 0
-                        -- The native bar is responsible for its own enchant.
-                        and enchant.enchantID ~= nativeEnchantID
-                        and (not nativeHasEnchant
-                            or enchant.enchantType == imbueType)
+                        and (enchant.enchantType == temporary
+                            or enchant.enchantType == imbue)
                     then
-                        local icon = IsReadableNumber(enchant.enchantIconID)
-                            and enchant.enchantIconID or nil
-                        local charges = IsReadableNumber(enchant.charges)
-                            and enchant.charges or 0
-                        entries[#entries + 1] = {
-                            id = enchant.enchantID,
-                            inventorySlot = source.inventory,
-                            slotName = source.name,
-                            icon = icon,
-                            charges = charges,
-                            remaining = enchant.timeLeft / 1000,
-                        }
+                        Add(source, enchant.enchantID, enchant.timeLeft,
+                            enchant.enchantIconID, enchant.charges,
+                            enchant.enchantType)
                     end
                 end
             end
         end
+        -- Some Forever builds expose the stone/oil via PaperDoll and
+        -- the imbue via C_Item. Merge by equipped slot and enchant ID.
+        if C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo then
+            local info = UI:SafeCall(
+                C_PaperDollInfo.GetTemporaryEnchantmentInfo, source.inventory)
+            if IsReadableTable(info) then
+                Add(source, info.enchantID, info.remainingTimeMs, nil,
+                    info.chargesRemaining, temporary)
+            end
+        end
     end
-
+    table.sort(entries, function(a, b)
+        if a.inventorySlot ~= b.inventorySlot then
+            return a.inventorySlot < b.inventorySlot
+        end
+        if a.kind ~= b.kind then return a.kind < b.kind end
+        return a.id < b.id
+    end)
     return entries
 end
 
@@ -134,12 +128,41 @@ local function FormatEnchantTime(seconds)
 end
 
 local weaponEnchantNames = {}
+-- Stable IDs from the Forever consumable spell data (also used by
+-- ConsumableBar). Only used for names/icons when native metadata is absent.
+local enchantItems = {
+    [1643] = {12404, "Dense Sharpening Stone"},
+    [1703] = {12643, "Dense Weightstone"},
+    [2506] = {18262, "Elemental Sharpening Stone"},
+    [2628] = {20749, "Brilliant Wizard Oil"},
+    [2629] = {20748, "Brilliant Mana Oil"},
+    [2627] = {20750, "Wizard Oil"},
+    [2625] = {20747, "Lesser Mana Oil"},
+}
 
-local function GetEnchantName(entry)
-    if weaponEnchantNames[entry.id] then
-        return weaponEnchantNames[entry.id]
+local function GetGreenLines(tooltip)
+    local lines = {}
+    if not IsReadableTable(tooltip) or not IsReadableTable(tooltip.lines) then
+        return lines
     end
+    for _, line in ipairs(tooltip.lines) do
+        if IsReadableTable(line) and IsReadable(line.leftText)
+            and type(line.leftText) == "string"
+            and IsReadableTable(line.leftColor)
+        then
+            local r, g, b = line.leftColor.r, line.leftColor.g, line.leftColor.b
+            if IsReadableNumber(r) and IsReadableNumber(g)
+                and IsReadableNumber(b) and r < 0.45 and g > 0.65 and b < 0.45
+            then
+                lines[#lines + 1] = line.leftText
+            end
+        end
+    end
+    return lines
+end
 
+local function GetEnchantName(entry, entries)
+    if weaponEnchantNames[entry.id] then return weaponEnchantNames[entry.id] end
     if C_Item and C_Item.GetEnchantInfo then
         local info = UI:SafeCall(C_Item.GetEnchantInfo, entry.id)
         if IsReadableTable(info) and IsReadable(info.name)
@@ -150,41 +173,73 @@ local function GetEnchantName(entry)
         end
     end
 
-    -- The weapon tooltip normally contains a green line such as
-    -- "Rockbiter 3 (28 min)". Only inspect readable tooltip text outside
-    -- combat, and never rely on this optional name for enchant tracking.
-    if not (InCombatLockdown and InCombatLockdown())
-        and C_TooltipInfo and C_TooltipInfo.GetInventoryItem
-    then
-        local tooltip = UI:SafeCall(
-            C_TooltipInfo.GetInventoryItem, "player", entry.inventorySlot
-        )
-        if IsReadableTable(tooltip) and IsReadableTable(tooltip.lines) then
-            for _, line in ipairs(tooltip.lines) do
-                if IsReadableTable(line) and IsReadable(line.leftText)
-                    and type(line.leftText) == "string"
-                    and IsReadableTable(line.leftColor)
-                then
-                    local color = line.leftColor
-                    local r, g, b = color.r, color.g, color.b
-                    if IsReadableNumber(r) and IsReadableNumber(g)
-                        and IsReadableNumber(b)
-                        and r < 0.45 and g > 0.65 and b < 0.45
-                    then
-                        local name = string.match(
-                            line.leftText, "^%s*(.-)%s*%(%d+[^%)]*%)%s*$"
-                        )
-                        if name and name ~= "" then
-                            weaponEnchantNames[entry.id] = name
-                            return name
+    if not (InCombatLockdown and InCombatLockdown()) and C_TooltipInfo then
+        -- Resolve the ID independently of the order of the live tooltip:
+        -- compare the same item link with and without this enchant ID.
+        local itemID = GetInventoryItemID and UI:SafeCall(
+            GetInventoryItemID, "player", entry.inventorySlot)
+        if IsReadableNumber(itemID) and C_TooltipInfo.GetHyperlink then
+            local baseTooltip = UI:SafeCall(C_TooltipInfo.GetHyperlink,
+                "item:" .. itemID .. ":0")
+            local base = GetGreenLines(baseTooltip)
+            local enchanted = GetGreenLines(UI:SafeCall(
+                C_TooltipInfo.GetHyperlink, "item:" .. itemID .. ":" .. entry.id))
+            local existing, difference = {}, {}
+            for _, line in ipairs(base) do existing[line] = true end
+            for _, line in ipairs(enchanted) do
+                if not existing[line] then difference[#difference + 1] = line end
+            end
+            if IsReadableTable(baseTooltip) and IsReadableTable(baseTooltip.lines)
+                and #baseTooltip.lines > 0 and #difference == 1 then
+                weaponEnchantNames[entry.id] = difference[1]
+                return difference[1]
+            end
+        end
+
+        -- Match live tooltip lines only where the duration identifies
+        -- exactly one effect. Never cache the first green line for every ID.
+        if C_TooltipInfo.GetInventoryItem then
+            local lines = GetGreenLines(UI:SafeCall(
+                C_TooltipInfo.GetInventoryItem, "player", entry.inventorySlot))
+            local matches = {}
+            for _, line in ipairs(lines) do
+                local name, amount, unit = line:match(
+                    "^%s*(.-)%s*%((%d+)%s*(%a+)%s*%)%s*$")
+                local multiplier = unit and ({min = 60, sec = 1, hr = 3600})[unit]
+                if name and multiplier then
+                    local seconds = tonumber(amount) * multiplier
+                    local possible, count = nil, 0
+                    for _, candidate in ipairs(entries) do
+                        if candidate.inventorySlot == entry.inventorySlot
+                            and math.abs(candidate.remaining - seconds) < multiplier + 1
+                        then
+                            possible, count = candidate, count + 1
                         end
                     end
+                    if count == 1 and possible == entry then
+                        matches[#matches + 1] = name
+                    end
                 end
+            end
+            if #matches == 1 then
+                weaponEnchantNames[entry.id] = matches[1]
+                return matches[1]
             end
         end
     end
 
-    return entry.slotName .. " Imbue"
+    local item = enchantItems[entry.id]
+    return item and item[2] or entry.slotName .. " Enchant #" .. entry.id
+end
+
+local function GetEnchantIcon(entry)
+    if entry.icon then return entry.icon end
+    local item = enchantItems[entry.id]
+    if item and C_Item and C_Item.GetItemIconByID then
+        local icon = UI:SafeCall(C_Item.GetItemIconByID, item[1])
+        if IsReadableNumber(icon) and icon > 0 then return icon end
+    end
+    return 134400 -- question mark: do not imply the weapon is the enchant
 end
 
 local function CreateWeaponEnchantBar()
@@ -263,13 +318,6 @@ local function CreateWeaponEnchantBar()
         GameTooltip:Hide()
     end)
 
-    button:SetScript("OnUpdate", function(self)
-        if not self.expiration or not self.duration then return end
-        local remaining = math.max(0, self.expiration - GetTime())
-        self.bar:SetValue(remaining)
-        self.timeText:SetText(FormatEnchantTime(remaining))
-    end)
-
     button:Hide()
     return button
 end
@@ -339,7 +387,7 @@ local function UpdatePosition()
     )
 end
 
-local function RefreshWeaponEnchants()
+RefreshWeaponEnchants = function()
     if not container then return end
     local entries = ReadWeaponEnchantList()
     local now = GetTime()
@@ -352,7 +400,7 @@ local function RefreshWeaponEnchants()
             weaponEnchantBars[index] = button
         end
 
-        local key = tostring(entry.inventorySlot) .. ":" .. entry.id
+        local key = entry.key
         local expiration = now + entry.remaining
         local timer = weaponEnchantTimers[key]
         if not timer or expiration > timer.expiration + 1 then
@@ -365,10 +413,9 @@ local function RefreshWeaponEnchants()
         button.inventorySlot = entry.inventorySlot
         button.expiration = expiration
         button.duration = timer.duration
-        button.icon:SetTexture(entry.icon
-            or (GetInventoryItemTexture
-                and GetInventoryItemTexture("player", entry.inventorySlot)))
-        button.nameText:SetText(GetEnchantName(entry))
+        button.icon:SetTexture(GetEnchantIcon(entry))
+        button.nameText:SetText(GetEnchantName(entry, entries))
+        button.timeText:SetText(FormatEnchantTime(entry.remaining))
         button.countText:SetText(entry.charges > 1
             and tostring(entry.charges) or "")
         button.bar:SetMinMaxValues(0, math.max(1, timer.duration))
@@ -390,6 +437,24 @@ local function RefreshWeaponEnchants()
 
     weaponEnchantCount = #entries
     PositionWeaponEnchantBars()
+
+    -- One visual timer for all visible enchant bars, no permanent polling.
+    -- Re-read the APIs only when an effect reaches its predicted expiry.
+    if weaponEnchantCount == 0 then
+        if weaponTicker then weaponTicker:Cancel(); weaponTicker = nil end
+    elseif not weaponTicker then
+        weaponTicker = C_Timer.NewTicker(0.25, function()
+            local current, expired = GetTime(), false
+            for index = 1, weaponEnchantCount do
+                local button = weaponEnchantBars[index]
+                local remaining = math.max(0, button.expiration - current)
+                button.bar:SetValue(remaining)
+                button.timeText:SetText(FormatEnchantTime(remaining))
+                if remaining == 0 then expired = true end
+            end
+            if expired then RefreshWeaponEnchants() end
+        end)
+    end
 end
 
 local function HideBlizzardAuras()
@@ -517,14 +582,10 @@ local function CreateAuraContainer()
     )
     auraContainer:SetFlowLayoutMaximumLineSize(math.huge)
 
-    -- Temporary weapon imbues (Rockbiter, Windfury Weapon, rogue poisons,
-    -- weapon oils, etc.) are not regular HELPFUL unit auras. Let Blizzard's
-    -- AuraContainer own their duration, icon, tooltip and secure cancellation.
-    -- This avoids polling secret enchant data ourselves during combat.
-    --
-    -- The layout grows up from BOTTOMRIGHT: enchantments placed before the
-    -- aura groups therefore occupy the first (bottommost) rows.
-    if auraContainer.AddItemEnchantment
+    -- On older clients without the multi-enchant API, retain Blizzard's
+    -- native weapon rows. Modern Forever uses only our individual rows,
+    -- so the same enchant is never represented by both renderers.
+    if not HasModernWeaponEnchants() and auraContainer.AddItemEnchantment
         and auraContainer.SetItemEnchantmentLayout
     then
         local enchantLayout = {
@@ -533,40 +594,21 @@ local function CreateAuraContainer()
             elementHeight = Layout.HEIGHT,
             groupSpacing = Layout.GROUP_GAP,
         }
-
-        -- Blizzard defaults to BeforeAuraGroups; pass the explicit placement
-        -- when the client exposes its enum.
         if CustomAuraContainerItemEnchantmentPlacement then
             enchantLayout.placement =
                 CustomAuraContainerItemEnchantmentPlacement.BeforeAuraGroups
         end
-
         auraContainer:SetItemEnchantmentLayout(enchantLayout)
-
         local slots = AuraContainerItemEnchantmentSlot or {
-            MainHand = 0,
-            OffHand = 1,
+            MainHand = 0, OffHand = 1,
         }
-
-        local function InitializeWeaponEnchant(button)
-            InitializeAuraButton(
-                button,
-                Palette.auras.weaponEnchant,
-                false
-            )
-        end
-
-        -- Keep Blizzard's own temporary enchants for all native slots.
-        -- Forever imbues not covered by this API use the linked bars below.
-        for _, definition in ipairs({
-            { slot = slots.MainHand },
-            { slot = slots.OffHand },
-            { slot = slots.Ranged },
-        }) do
-            if definition.slot ~= nil then
-                auraContainer:AddItemEnchantment(definition.slot, {
-                    initializeFrame = InitializeWeaponEnchant,
-                    hidePermanent = false,
+        for _, name in ipairs({ "MainHand", "OffHand", "Ranged" }) do
+            if slots[name] ~= nil then
+                auraContainer:AddItemEnchantment(slots[name], {
+                    initializeFrame = function(button)
+                        InitializeAuraButton(button, Palette.auras.weaponEnchant, false)
+                    end,
+                    hidePermanent = true,
                 })
             end
         end
@@ -623,6 +665,14 @@ function Module:Initialize()
 
     UI:RegisterEvent("WEAPON_ENCHANT_CHANGED", RefreshWeaponEnchants)
     UI:RegisterEvent("WEAPON_SLOT_CHANGED", RefreshWeaponEnchants)
+    UI:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", function(_, slot)
+        for key in pairs(weaponEnchantTimers) do
+            if key:match("^(%d+):") == tostring(slot) then
+                weaponEnchantTimers[key] = nil
+            end
+        end
+        RefreshWeaponEnchants()
+    end)
     UI:RegisterEvent("UNIT_INVENTORY_CHANGED", function(_, unit)
         if unit == "player" then RefreshWeaponEnchants() end
     end)
