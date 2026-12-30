@@ -23,7 +23,36 @@ the native CharacterFrame through ShowUIPanel outside combat. Native slots
 and confirmations handle the enchant itself. The targeting checks do not
 verify equipment compatibility; the panel can open without a valid target.
 
-30 x 30 maximum button size, 1-unit spacing and shared neutral chamfered
+The existing chamfered metallic frame is tinted green (#33CC55) when the
+corresponding buff is active and red (#FF3333) otherwise. This is always
+shown, including outside groups/raids and in combat, independently of
+stock or cooldown. No icon, layout or protected button attribute changes
+are needed for status updates. Only confirmed effects turn green.
+
+`BuffStatus.lua` maps every current preparation item to its Forever aura
+or temporary enchant ID. Well Fed uses the triggered aura ID and exact
+actual stat amount (AuraData points, or the matching live English aura
+tooltip line when points are unavailable); the eating/drinking spell is
+not the buff. Equivalent foods, both Firewaters, and Elixir of Sages /
+Elixir of the Whale share status, without treating merely overlapping
+stats or different strengths as interchangeable. Natural flasks use their
+own distinct aura IDs, regardless of zone. Weapon enhancements require
+the corresponding temporary enchant ID and positive remaining time on
+at least one equipped weapon. Permanent enchants and Shaman imbues do
+not count; sharp and blunt +8 damage enchants retain distinct IDs.
+Mapping references: [Forever item/spell data](https://www.wowhead.com/forever),
+[weapon enchant API](https://warcraft.wiki.gg/wiki/API:C_Item.GetWeaponEnchantInfo),
+[native temporary enchant API](https://warcraft.wiki.gg/wiki/API:C_PaperDollInfo.GetTemporaryEnchantmentInfo).
+
+Player UNIT_AURA updates refresh only aura-backed buttons; equipment
+and player inventory events refresh weapon buttons. A one-second weapon
+status ticker catches application/expiry without event delivery, only
+while a weapon enhancement is displayed. Profile refresh and entering
+the world read existing buffs and enchants; unknown/unreadable data
+remains red rather than falsely reporting an active buff. The ticker
+stops when no weapon buttons remain. No permanent frame OnUpdate.
+
+30 x 30 maximum button size, 1-unit spacing and shared chamfered
 metallic slot art; up to 12 full-size buttons per 400-unit row. The first
 button is 2 units above the expanded Damage Meter's left edge.
 Larger selections scale the entire row proportionally to fit that width
@@ -32,4 +61,6 @@ movement or visibility settings. All protected layout and action updates
 are deferred until out of combat; bag counts and cooldowns remain live.
 
 Manual /use and ShowUIPanel tests confirmed native targeting and application
-in Forever. Automatic native CharacterFrame opening with a Whetstone was confirmed in-game by the owner. Other enhancements and broader taint validation remain pending.
+in Forever. Automatic native CharacterFrame opening with a Whetstone was confirmed in-game by the owner. Other enhancements and broader taint validation remain pending. The 0.2.0
+buff status is covered by mocked regression tests; confirm actual aura
+points/tooltip values, enchant state and color visibility in Forever.

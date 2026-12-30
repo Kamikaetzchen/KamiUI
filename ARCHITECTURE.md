@@ -34,7 +34,14 @@ reads the active Account selection through its public accessor; it never
 changes or duplicates profiles. Potions, Runes, Recovery and Explosives
 are filtered only on the HUD. The fixed anchor stays unscaled while its
 child row scales uniformly to fit. Secure item-ID actions and positioning
-are updated out of combat, while counts and cooldowns refresh on events.
+are updated out of combat, while counts, cooldowns and buff status refresh
+without touching protected attributes. The bar's private BuffStatus
+reader maps preparation item IDs to actual aura or temporary enchant IDs;
+Well Fed requires the exact applied stat amount, not the use spell.
+Player aura events drive aura refresh; equipment/inventory events and a
+one-second timer while a weapon button is present drive enchant refresh
+and expiry. Only the shared metallic slot texture is tinted, green if
+confirmed active, red otherwise. Neither status nor timers are persisted.
 Weapon enhancements precede Well Fed food, then remaining preparation items;
 within each group cached prices come from the Auctions provider, with
 unknown prices last. No reserved empty slots. For weapon enhancements,

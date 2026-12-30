@@ -1,6 +1,9 @@
+local _, addon = ...
 local UI = KamiUI
 local Module = UI:NewModule("ConsumableBar", "KamiUI_ConsumableBar")
 local Components = UI.Components
+local BuffStatus = addon.BuffStatus
+local BuffColors = UI.Palette.tooltipReaction
 local Layout = UI.Layout.ConsumableBar
 local Meter = UI.Layout.DamageMeter
 local SIZE = Layout.BUTTON_SIZE
@@ -166,6 +169,50 @@ function Module:RefreshCooldowns()
     end
 end
 
+-- Only tint the existing metallic texture. No protected action attributes,
+-- visibility or geometry changes are needed for live status in combat.
+local function SetBuffStatus(button, active)
+    if button.buffActive == active then return end
+    button.buffActive = active
+    Components:SetItemSlotFrameColor(button,
+        active and BuffColors.friendly or BuffColors.hostile)
+end
+
+function Module:RefreshAuraStatus()
+    local active, food
+    for _, button in ipairs(self.buttons) do
+        local item = UI.Consumables.items[button.itemID]
+        if item and item.layer ~= "weapon" then
+            if not active then active, food = BuffStatus:ReadAuras() end
+            SetBuffStatus(button,
+                BuffStatus:IsAuraActive(button.itemID, item, active, food))
+        end
+    end
+end
+
+function Module:RefreshWeaponStatus()
+    local active
+    for _, button in ipairs(self.buttons) do
+        local item = UI.Consumables.items[button.itemID]
+        if item and item.layer == "weapon" then
+            if not active then active = BuffStatus:ReadWeaponEnchants() end
+            SetBuffStatus(button,
+                BuffStatus:IsWeaponActive(button.itemID, active))
+        end
+    end
+
+    -- Enchant expiry does not reliably emit UNIT_AURA. A lightweight
+    -- one-second timer reads only weapon status while such a slot exists.
+    if active and not self.weaponStatusTicker then
+        self.weaponStatusTicker = C_Timer.NewTicker(1, function()
+            self:RefreshWeaponStatus()
+        end)
+    elseif not active and self.weaponStatusTicker then
+        self.weaponStatusTicker:Cancel()
+        self.weaponStatusTicker = nil
+    end
+end
+
 function Module:Refresh()
     UI:RunOutOfCombat("ConsumableBar.Refresh", function()
         local entries = GetEntries()
@@ -210,6 +257,8 @@ function Module:Refresh()
         self.frame:SetShown(#entries > 0)
         self:RefreshCounts()
         self:RefreshCooldowns()
+        self:RefreshAuraStatus()
+        self:RefreshWeaponStatus()
     end)
 end
 
@@ -232,14 +281,37 @@ function Module:Initialize()
     self:Position()
     UI:RegisterBottomInsetCallback(function() self:Position() end)
 
-    UI:RegisterEvent("PLAYER_ENTERING_WORLD", function() self:Refresh() end)
+    UI:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+        if InCombatLockdown() then
+            self:RefreshAuraStatus()
+            self:RefreshWeaponStatus()
+        end
+        self:Refresh()
+    end)
+    -- Re-read any data that was inaccessible under combat restrictions.
+    UI:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+        self:RefreshAuraStatus()
+        self:RefreshWeaponStatus()
+    end)
     UI:RegisterEvent("AUCTION_HOUSE_CLOSED", function() self:Refresh() end)
     UI:RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, id)
         if IsNumber(id) and IsPreparationItem(UI.Consumables.items[id])
             and UI:GetModule("Account"):GetActiveConsumableSelection()[id]
         then self:Refresh() end
     end)
-    UI:RegisterEvent("BAG_UPDATE_DELAYED", function() self:RefreshCounts() end)
+    UI:RegisterEvent("UNIT_AURA", function(_, unit)
+        if unit == "player" then self:RefreshAuraStatus() end
+    end)
+    UI:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", function()
+        self:RefreshWeaponStatus()
+    end)
+    UI:RegisterEvent("UNIT_INVENTORY_CHANGED", function(_, unit)
+        if unit == "player" then self:RefreshWeaponStatus() end
+    end)
+    UI:RegisterEvent("BAG_UPDATE_DELAYED", function()
+        self:RefreshCounts()
+        self:RefreshWeaponStatus()
+    end)
     UI:RegisterEvent("BAG_UPDATE_COOLDOWN", function() self:RefreshCooldowns() end)
     UI:RegisterEvent("SPELL_UPDATE_COOLDOWN", function() self:RefreshCooldowns() end)
     self:Refresh()

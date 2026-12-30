@@ -9,7 +9,11 @@ edge in one row. Scale buttons proportionally when the selected preparation
 items would exceed the 400-unit width. The anchor uses the shared expanded meter geometry
 and bottom inset, not the live meter frame; collapsing it does not move
 the bar. Counts sit at bottom right above native cooldown swipes. Missing
-items are dimmed. Weapon enhancements lead the row, followed by Well Fed
+items are dimmed. Tint only the existing metallic slot frame using the
+shared item-slot vertex-color helper: green (#33CC55) for confirmed active
+buffs, red (#FF3333) otherwise, independent of combat or group. Keep icon,
+count, cooldown, mask and geometry unchanged. Weapon enhancements lead
+the row, followed by Well Fed
 food, then other preparation items; within each group use ascending cached
 unit prices with unknown prices last. No empty reserved slots. No drag
 handle, independent settings or changes to the ordinary action bars.
