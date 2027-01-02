@@ -435,10 +435,10 @@ They do not require reopening completed design or implementation work.
 - [ ] Verify ObjectiveTracker 0.1.7 per-character position, minimized
   state, height mode and collapsed sections across character switches and
   reloads. Check independent migration from legacy account preferences.
-- [ ] Verify Bags 0.9.12 cached bag-bar item tooltips in Forever:
-  inventory and bank, legacy snapshots, current closed bank, character
-  switching, base/empty slots, and live bag tooltips. Offline regression
-  covers exact link/ID lookup, legacy fallback and bank snapshot mapping.
+- [ ] Verify Core 0.8.1 native merchant refund (currency purchase,
+  single and stacked items) in Forever. Offline regression reproduces
+  the FontString/numeric count collision and checks live stack updates,
+  unreadable state and unchanged custom slots.
 - [ ] Bags/Bank: check deferred layout after new loot enters visible
   native slots during combat. Verify equipment-set membership changes
   and deduplication. Check explicit profession/utility bonuses versus

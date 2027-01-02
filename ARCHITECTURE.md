@@ -336,7 +336,9 @@ dispatch to search, except Shift-left-click on Sell selects a carried
 item. The core resolves Auctions optionally at click time. Never
 replace native container OnClick or directly invoke its saved handler:
 the former wrapper tainted protected UseContainerItem during Comprehend
-Scroll. Preserve the native click stack. PreClick records eligibility
+Scroll. Preserve the native click stack. Native container buttons keep
+numeric lowercase `count` synchronized with readable stack data; style
+only the uppercase `Count` FontString. PreClick records eligibility
 and PostClick handles the AH shortcut after native execution, dismissing
 only the slot's own stack-split popup. Character slots keep native
 action handlers and enchant targeting priority. Preserve focused chat,

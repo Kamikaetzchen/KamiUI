@@ -1,5 +1,12 @@
 # Changelog
 
+## 2027-01-02
+
+- Core 0.8.1: keep native container button stack counts numeric and
+  separate from the styled Count FontString. Restore merchant refund
+  arithmetic and refresh native counts when stack contents change;
+  preserve the existing custom-slot count alias.
+
 ## 2026-12-30
 
 - Bags 0.9.12: show full equipped-bag item tooltips in cached inventory

@@ -696,7 +696,11 @@ function Components:StyleItemSlot(button, options)
             -2,
             2
         )
-        button.count = count
+        -- Blizzard uses lowercase count for a numeric stack size
+        -- (including merchant refunds). Only custom slots use the alias.
+        if not button.KamiNativeContainerSlot then
+            button.count = count
+        end
     end
 
     if options.label ~= nil then
@@ -835,6 +839,7 @@ function Components:CreateContainerItemButton(parent, options)
         parent,
         options.template or "ContainerFrameItemButtonTemplate"
     )
+    button.KamiNativeContainerSlot = true
 
     button:UnregisterAllEvents()
 
@@ -1272,6 +1277,10 @@ function Components:RefreshContainerSlot(button, bagID, slotID, options)
     if button.SetHasItem then
         button:SetHasItem(info ~= nil)
     end
+    -- Visual-only refreshes do not call the native container update.
+    -- Keep its numeric count current independently of the Count widget.
+    local stackCount = info and (info.stackCount or 1) or 0
+    button.count = stackCount
 
     -- The Blizzard filter flag may remain set after Escape clears the
     -- search and only considers names. Use our own current query exclusively.
@@ -1286,7 +1295,7 @@ function Components:RefreshContainerSlot(button, bagID, slotID, options)
     self:SetItemSlotData(button, {
         link = info and info.hyperlink or nil,
         icon = info and info.iconFileID or nil,
-        count = info and (info.stackCount or 1) or 0,
+        count = stackCount,
         quality = info and info.quality or nil,
         -- Keep the native button's itemID field unchanged by classification.
         questItemID = info and info.itemID,
